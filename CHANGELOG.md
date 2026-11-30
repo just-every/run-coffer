@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.2 — 2026-11-30
+
+Release carries the site bundle.
+
+- Newly issued public API keys expire 30 days after issuance, measured by the database clock.
+- The hosted demo deploys when a release is published.
+
+### Upgrade
+
+No database migrations are added in this release.
+
 ## 0.1.1 — 2026-11-25
 
 Coffer 0.1.1 supports hosted setup with mail off and owner sign-in through rer. It pins rer 0.2.134.

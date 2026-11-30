@@ -1,7 +1,7 @@
 {
   "id": "coffer",
   "name": "Coffer",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "maturity": "first release; independently gated on a computer and a hosted Cloudflare Worker on 18 October 2026",
   "category": "fundraising",
   "spine": {
