@@ -21,7 +21,7 @@ test('stewardship uses real cited records, protects the key, and only sends an e
   assert.equal(calls.length, 0)
   const noKeyPage = await h.request('/app/agent/setup')
   assert.equal(noKeyPage.status, 200)
-  assert.match(await noKeyPage.text(), /Deterministic jobs work without AI/)
+  assert.match(await noKeyPage.text(), /Call scripts and handwritten thank-yous are available in Stewardship drafts/)
   const key = 'synthetic-key-for-network-edge-only'
   const initial = await state()
   await h.api(route('setup'), { version:initial.setup.version, key })

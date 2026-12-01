@@ -30,6 +30,8 @@ export async function stewardshipFollowupsJourney(){
   const draftPage=await h.request(page)
   assert.equal(draftPage.status,200)
   assert.match(await draftPage.text(),/Create follow-up draft/)
+  const giftPage='/app/gifts?gift='+gifts.get(cardDonor.id).id
+  assert.match(await (await h.request(giftPage)).text(),/Draft a call or card/)
 
   const draftCall=await h.api(route('draft'),{donorId:callDonor.id,kind:'call_script'})
   const draftCardResponse=await form('draft',{donorId:cardDonor.id,kind:'handwritten_card'})
@@ -68,6 +70,7 @@ export async function stewardshipFollowupsJourney(){
   const cardReview=await (await h.request(page)).text()
   assert.match(cardReview,/I’ve reviewed this draft and its sources/)
   assert.match(cardReview,/Approve and assign/)
+  assert.match(await (await h.request(giftPage)).text(),/Review follow-up/)
   const cardApproval=await form('approve',approval(draftCard,{donorId:cardDonor.id}))
   assert.equal(cardApproval.status,303,await cardApproval.text())
   const concurrent=await Promise.all([

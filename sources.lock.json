@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "37050044b668827ec3477e5f2c517c30586f631fb5fcf8db980d1ce47ac55046",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "c12525efde0a733f62281574fd34a6e32fba91412c156a9577a9deafc42c7a54",
       "executable": false
     },
     "deploy-demo.json": {
@@ -643,7 +643,7 @@
       "executable": false
     },
     "docs/DEVELOPMENT-AGENT.md": {
-      "sha256": "eadad9f8de1b0b853ceceb00f83a3843ddbe6d6b916e0381ce66c25927d39b71",
+      "sha256": "48c73a3462f81b2446fcaad7c1f1463a773ad8efab4274a5e27fe97965252bf6",
       "executable": false
     },
     "docs/direct-mail.md": {
@@ -851,7 +851,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "280b05c53cc9c6ac32cacc1577295dacb61c9eb9474ce147d98d3b3e68f1f787",
+      "sha256": "133973f8d66edf72a6e03774aac4f5269390681e5419b6c300ca3a74bf6a020e",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1636,6 +1636,10 @@
     },
     "migrations/core/0194_coffer_shop_refund_holds.sql": {
       "sha256": "f09669fed2b25106c4fe431166b7e5bd34703e599be5e872488224c116e9bdef",
+      "executable": false
+    },
+    "migrations/core/0195_coffer_stewardship_followups.sql": {
+      "sha256": "f30fbeae19844f3a4a7e24b5dc26e95a399782bd33bcb44d8d1a0d65f0e77bd5",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3135,7 +3139,7 @@
       "executable": false
     },
     "src/coffer/agent/http.ts": {
-      "sha256": "99ce3dd5f55e146f481a975f53b8553dddb2e55d22c7075efc497841f2a5e2c8",
+      "sha256": "24e623c189946fa1dddf364186d73241489afa380787fa41a2bac268caac2749",
       "executable": false
     },
     "src/coffer/agent/hygiene-ui.ts": {
@@ -3215,11 +3219,11 @@
       "executable": false
     },
     "src/coffer/agent/stewardship-ui.ts": {
-      "sha256": "875139188f1c1570e6cbe2f6e4815f9676f42c628d2b432ff55fa2b0470ffeb3",
+      "sha256": "011e0d7c888c2b79ee66955db17858b12618cb8bca098123582427782c72d5e9",
       "executable": false
     },
     "src/coffer/agent/stewardship.ts": {
-      "sha256": "9adc25fdccf81842a3fb9f8b272179776c9ba01479b0128823709e569071d93e",
+      "sha256": "f58b69e0fe0d5cf897b63755c548a8a09655c792c46361794792043400b0f867",
       "executable": false
     },
     "src/coffer/annual-lapses.ts": {
@@ -3351,7 +3355,7 @@
       "executable": false
     },
     "src/coffer/call-tasks.ts": {
-      "sha256": "5960b5155b4ca07deb52cc511596553e93cf70595751b3f3cc6a5149c53007fe",
+      "sha256": "ce4c03ea91f3d592c3d3958d0ffd61b93a2cf99422a5a25fa6d7bf54b37d1ca3",
       "executable": false
     },
     "src/coffer/campaign-progress.ts": {
@@ -4831,7 +4835,7 @@
       "executable": false
     },
     "src/coffer/solicitation-tasks.ts": {
-      "sha256": "829677a838d1decd708ebc56cb8aafc039d6f64e8ade94e0f5153f1916858946",
+      "sha256": "5d05ab1ebda42f9b3880152a01bf9cb853f4fe0995d82d3505d66d40847c3b7e",
       "executable": false
     },
     "src/coffer/solicitation.ts": {
@@ -4919,7 +4923,7 @@
       "executable": false
     },
     "src/coffer/ui/call-tasks.ts": {
-      "sha256": "437479a01784af3e2b6f0dd48b86d90b9d1a0150d499adcf0e3d10ea419e5c6f",
+      "sha256": "57fed8c952459189deefae032ee329191537b53b4cae0d0ce2a5820e5347ed2a",
       "executable": false
     },
     "src/coffer/ui/campaign-progress.ts": {
@@ -5031,7 +5035,7 @@
       "executable": false
     },
     "src/coffer/ui/gift-panel.ts": {
-      "sha256": "f82801194575711d3c3fd80d362675dae17b922495e49741b7b24dee2583479a",
+      "sha256": "9641092f2670478b54a2e66abd3d650750a847d2034e6f4305f782002bc9bdd0",
       "executable": false
     },
     "src/coffer/ui/gift-rules.ts": {
@@ -8362,6 +8366,10 @@
       "sha256": "a54dfea3f741f675a15ad5228dd6156e2a73371c7b8dc193d433f3bb59f2a9ab",
       "executable": false
     },
+    "tests/stewardship-followups-journey.mjs": {
+      "sha256": "09f520d822f161a3ce592376cb11f7b08030c3f0d7bd8903aadad1db83e187d7",
+      "executable": false
+    },
     "tests/stewardship-journeys.mjs": {
       "sha256": "cc9af435e258d1125a5eccf98c128a5a027154b344026979f163291fa0f97c30",
       "executable": false
@@ -8375,7 +8383,7 @@
       "executable": false
     },
     "tests/stewardship.test.mjs": {
-      "sha256": "6038406fc6af452478806b49b8bb3372888a193a099d80a1f0b11ca17d4deb37",
+      "sha256": "1d4518e6a589fe7e8948184f754369df619845c2b8c9589835e3b164fc85cf67",
       "executable": false
     },
     "tests/task-reminders-browser.mjs": {

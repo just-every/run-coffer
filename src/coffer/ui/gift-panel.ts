@@ -6,6 +6,7 @@ import { acknowledgmentStatus, giftAcknowledgmentForms } from './gift-acknowledg
 // card retries, the development agent's place, and contact and consent.
 import type { Row, Context } from '../db'
 import { AGENT } from '../agent/activity'
+import { followupLabel } from '../agent/stewardship'
 import { donorPanelData } from '../gift-list'
 import { STATUS, chip, e, moment, money, shortDate } from './common'
 import { icon, type IconName } from './icons'
@@ -38,10 +39,14 @@ export async function donorPanel(c: Context, donorId: string, timezone: string,s
   ? `<form method="post" action="/app/agent/stewardship/draft">${['donorId', 'kind'].map((k, i) => `<input type="hidden" name="${k}" value="${e(i ? 'thank_you' : d.id)}">`).join('')}<button>Draft a thank-you</button></form>`
   : '<a class="button" href="/app/agent/setup">Set up AI drafting</a>'
  const retried = r?.state === 'recovered' ? `${e(first)}’s monthly card was declined ${e(shortDate(r.created_at))} and Stripe’s retry cleared ${e(shortDate(r.last_checked_at))}. ` : ''
- const review = p.draft ? `/app/agent/stewardship?donorId=${encodeURIComponent(d.id)}#draft-${e(p.draft.id)}` : ''
+ const stewardship = `/app/agent/stewardship?donorId=${encodeURIComponent(d.id)}`
+ const review = p.draft ? stewardship + '#draft-' + e(p.draft.id) : ''
+ const followup = p.draft && followupLabel(p.draft.kind)
  const agent = !p.agent ? '' : `<section class="cf-agent" aria-label="Development agent"><h3>${icon('spark')}Development agent</h3>${p.draft
-  ? `<p>${retried}${p.draft.created_by === AGENT.id ? 'I wrote' : 'I drafted, with AI,'} a ${p.draft.kind === 'impact' ? 'impact note' : 'thank-you'} from ${e(first)}’s recorded gifts, “${e(p.draft.subject)}”, for you to review and send.</p><div class="cf-agent-actions"><a class="button" href="${review}">Review and send</a><a class="button secondary" href="${review}">Edit</a></div>`
-  : `<p>${retried}I can draft a thank-you from ${e(first)}’s gifts, funds and conversations for you to review.</p><div class="cf-agent-actions">${draftButton}</div>`}</section>`
+  ? followup
+   ? `<p>${retried}I drafted a ${e(followup.toLowerCase())} from ${e(first)}’s gift history.</p><div class="cf-agent-actions"><a class="button" href="${review}">Review follow-up</a></div>`
+   : `<p>${retried}${p.draft.created_by === AGENT.id ? 'I wrote' : 'I drafted, with AI,'} a ${p.draft.kind === 'impact' ? 'impact note' : 'thank-you'} from ${e(first)}’s recorded gifts, “${e(p.draft.subject)}”, for you to review and send.</p><div class="cf-agent-actions"><a class="button" href="${review}">Review and send</a><a class="button secondary" href="${review}">Edit</a></div>`
+  : `<p>${retried}I can draft a thank-you from ${e(first)}’s donor history.</p><div class="cf-agent-actions"><a class="button secondary" href="${stewardship}">Draft a call or card</a>${draftButton}</div>`}</section>`
 
  const mail = [d.address_line1, d.address_line2, [[d.city, d.region].filter(Boolean).join(', '), d.postal_code].filter(Boolean).join(' ')].filter(Boolean)
  const details = `<section class="cf-card cf-contact"><h3>Donor details ${tooltipLink(href, 'Edit '+d.name+'’s details', 'Edit details', icon('edit'))}</h3><dl>
