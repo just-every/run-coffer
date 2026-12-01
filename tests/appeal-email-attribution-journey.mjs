@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {createHash,createHmac,randomUUID} from 'node:crypto'
-import {run,donor,reviewed,archive,restore} from './harness.mjs'
+import {run,donor,reviewed,settings,archive,restore} from './harness.mjs'
 import {form,recognitionMember} from './recognition-edge.mjs'
 import {assertAttributionTotals} from './attribution-journey.mjs'
 import {emailAttributionBrowser} from './appeal-email-attribution-browser.mjs'
@@ -168,12 +168,6 @@ export async function appealEmailAttributionJourney(){
     assert.match(receipt,/\$50\.00/);assert.equal(state.mails.filter(m=>m.personalizations.some(p=>p.to.some(t=>t.email===address(9716)))).length,1,'One full paid receipt survives replay')
     assert.notEqual(paid.current.email?.status,'granted','The public source establishes no donor marketing permission')
     assert.equal((await h.get('/api/coffer/donors/'+recipient.id)).gifts.length,0,'The source never identifies its email recipient as the giver')
-    if(provider==='mailchimp'){
-     await h.command('consent.record',{donorId:giver.id,channel:'email',status:'granted',method:'paper form',evidence:'Synthetic impact preview permission',capturedOn:'2026-10-15'})
-     const impact=await h.command('appeal.prepare',{name:'Next year’s impact',channel:'email',impactCost:'1',subject:'Last year',body:'Your gifts helped fund {{impact_units}} meals.'},{headers:{'x-test-now':'2027-10-15T16:00:00Z'}})
-     const impactDetail=await h.get('/api/coffer/appeals/'+impact.id)
-     assert.equal(impactDetail.recipients.find(r=>r.donor_id===giver.id).rendered_body,'Your gifts helped fund 30 meals.','The $20 Stripe refund reduces the estimate from the $50 gross gift')
-    }
     const report=await h.get('/api/coffer/reports/attribution?from=2026-01-01&to=2026-12-31')
     assertAttributionTotals(report,3000)
     for(const [dimension,key] of [['fund','Reading'],['campaign',campaign.id],['appeal',source.code],['channel','email']])assert.equal(report[dimension].find(r=>r.key===key).amountCents,3000)
@@ -227,6 +221,14 @@ export async function appealEmailAttributionJourney(){
      assert.ok(!JSON.stringify(await archive(fresh)).includes(address(9716)),'Erased giver details never return from source custody')
     },{...options,givingProtection:false})
     assert.ok(state.writes.every(w=>['/v1/customers','/v1/checkout/sessions'].includes(w.path)),'Attribution and replay submit no extra provider operation')
+    if(provider==='mailchimp'){
+     await h.command('consent.record',{donorId:giver.id,channel:'email',status:'granted',method:'paper form',evidence:'Synthetic impact preview permission',capturedOn:'2026-10-15'})
+     const current=await h.get('/api/coffer/settings')
+     await h.command('settings.update',{...settings,version:current.version,fiscalYearStart:'10-16'})
+     const impact=await h.command('appeal.prepare',{name:'Next year’s impact',channel:'email',impactCost:'1',subject:'Last year',body:'Your gifts helped fund {{impact_units}} meals.'},afterClose)
+     const impactDetail=await h.get('/api/coffer/appeals/'+impact.id)
+     assert.equal(impactDetail.recipients.find(r=>r.donor_id===giver.id).rendered_body,'Your gifts helped fund 30 meals.','The $20 Stripe refund reduces the estimate from the $50 gross gift')
+    }
    },provider)
   },options)
  }
