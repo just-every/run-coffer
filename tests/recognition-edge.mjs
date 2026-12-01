@@ -25,10 +25,14 @@ export function recognitionEdges(){
  }
  return {outbound,sessions,messages}
 }
-export async function giveRecognition(h,values){
+export async function startRecognitionCheckout(h,values){
  const input={requestId:randomUUID(),frequency:'once','cf-turnstile-response':'synthetic-coffer-security-token',...values},response=await h.request('/give/autumn-reading/checkout',form(input))
  assert.equal(response.status,303,await response.text())
  const sessionId=new URL(response.headers.get('location')).pathname.split('/').at(-1)
+ return {input,sessionId}
+}
+export async function giveRecognition(h,values){
+ const {input,sessionId}=await startRecognitionCheckout(h,values)
  const completed=await h.request('/giving/thanks?session_id='+sessionId);assert.equal(completed.status,200,await completed.text())
  return {input,sessionId}
 }

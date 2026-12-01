@@ -18,7 +18,7 @@ function notificationCopy(tribute:Row, organisation:string, cents:number, saluta
  }
 }
 
-const checkoutPreparer='stripe'
+export const checkoutCardPreparer='stripe'
 export async function checkoutCardStatements(c:Pick<Context,'db'>,intentId:string,giftId:string,cents:number,organisation:string,now:string):Promise<Stmt[]> {
  const tribute=await one(c,`SELECT * FROM cf_giving_tributes WHERE intent_id=? AND kind IS NOT NULL
   AND notified_name IS NOT NULL AND notified_address IS NOT NULL`,intentId)
@@ -31,17 +31,17 @@ export async function checkoutCardStatements(c:Pick<Context,'db'>,intentId:strin
    SELECT ?,t.gift_id,t.version,g.net_cents,'prepared',?,?,t.notified_name,t.notified_email,t.notified_address,?,?
    FROM cf_gift_tributes t JOIN cf_gift_balances g ON g.id=t.gift_id JOIN cf_donors d ON d.id=g.donor_id
    WHERE changes()=1 AND t.gift_id=? AND t.notified_name IS NOT NULL AND t.notified_address IS NOT NULL
-    AND g.net_cents=? AND ${live}`,notificationId,subject,body,now,checkoutPreparer,giftId,cents),
+    AND g.net_cents=? AND ${live}`,notificationId,subject,body,now,checkoutCardPreparer,giftId,cents),
   sql(`INSERT INTO cf_events(at,actor_id,actor_name,actor_role,action,subject_kind,subject_id,donor_id,detail)
    SELECT ?,?,'Stripe','agent','tributeNotification.queue','tribute_notification',n.id,g.donor_id,?
    FROM cf_tribute_notifications n JOIN cf_gifts g ON g.id=n.gift_id WHERE n.id=?`,
-   now,checkoutPreparer,JSON.stringify({giftId}),notificationId),
+   now,checkoutCardPreparer,JSON.stringify({giftId}),notificationId),
  ]
 }
 
 export async function checkoutCardQueue(c:Pick<Context,'db'>) {
  return all(c,`SELECT n.id,n.subject,n.recipient_name,g.donor_id ${notificationGift}
-  WHERE n.status='prepared' AND n.prepared_by=? AND ${current} ORDER BY n.prepared_at,n.id`,checkoutPreparer)
+  WHERE n.status='prepared' AND n.prepared_by=? AND ${current} ORDER BY n.prepared_at,n.id`,checkoutCardPreparer)
 }
 
 export async function tributeNotifications(c:Pick<Context,'db'>,donorId:string) {
@@ -58,6 +58,8 @@ export async function tributeNotificationCommand(c:Context,command:string,p:Row)
   const {subject,body}=notificationCopy(n,s.organisation,n.net_cents,contact?.letter_salutation??n.notified_name)
   await commit(c,[
    guard(`EXISTS(SELECT 1 FROM cf_gift_tributes t JOIN cf_gift_balances g ON g.id=t.gift_id JOIN cf_donors d ON d.id=g.donor_id WHERE t.gift_id=? AND t.version=? AND g.net_cents=? AND ${live})`,'TRIBUTE_CHANGED','The tribute gift changed. Prepare a current notification.',giftId,n.version,n.net_cents),
+   guard(`NOT EXISTS(SELECT 1 ${notificationGift} WHERE n.gift_id=? AND n.prepared_by=? AND ${current})`,
+    'CHECKOUT_CARD_EXISTS','Use the family card already prepared for this checkout gift.',giftId,checkoutCardPreparer),
    sql(`INSERT INTO cf_tribute_notifications(id,gift_id,tribute_version,amount_cents,status,subject,body,recipient_name,recipient_email,recipient_address,prepared_at,prepared_by) VALUES(?,?,?,?,'prepared',?,?,?,?,?,?,?)`,notificationId,giftId,n.version,n.net_cents,subject,body,n.notified_name,n.notified_email,n.notified_address,c.now,c.actor.id),
    ...(contact?[guard('EXISTS(SELECT 1 FROM cf_donors WHERE id=? AND version=? AND erased_at IS NULL)','CONTACT_CHANGED','The family contact changed. Prepare again.',contact.id,contact.version),sql('UPDATE cf_tribute_notifications SET contact_snapshot=? WHERE id=?',JSON.stringify({donorId:contact.id,donorVersion:contact.version,emailContactId:contact.selected_email_contact_id,addressContactId:contact.selected_address_contact_id}),notificationId)]:[]),
    event(c,command,'tribute_notification',notificationId,n.gift_donor_id,{giftId}),

@@ -1,5 +1,5 @@
 import type { Context, Row } from '../db'
-import { checkoutCardQueue, tributeNotifications } from '../tribute-notifications'
+import { checkoutCardPreparer, checkoutCardQueue, tributeNotifications } from '../tribute-notifications'
 import { tributeGroups, tributeKey } from '../tribute-groups'
 import { box,e,empty,form,money } from './common'
 
@@ -18,7 +18,7 @@ export async function tributePanel(c:Context,donorId:string,tributes:Row[],staff
   const group=groups.find(g=>g.key===tributeKey(t.kind,t.honoree))
   const copies=notifications.filter(n=>n.gift_id===t.gift_id)
   const hasContact=t.notification_donor_id||(t.notified_name&&(t.notified_email||t.notified_address))
-  const prepare=staff&&t.active&&hasContact&&!copies.some(n=>n.is_current&&n.prepared_by==='stripe')
+  const prepare=staff&&t.active&&hasContact&&!copies.some(n=>n.is_current&&n.prepared_by===checkoutCardPreparer)
    ? form('tributeNotification.prepare','','Prepare family notification',{giftId:t.gift_id,returnDonorId:donorId})
    : !hasContact?'<p>No family notification contact recorded.</p>':''
   return `<li><strong>In ${t.kind==='memory'?'memory':'honor'} of ${e(t.honoree)}</strong><p>${money(group?.totalCents??0)} remaining across ${group?.giftIds.length??0} gifts in this name. Grouping does not merge people.</p>${t.source_group?`<p>Imported tribute group: ${e(t.source_group)}</p>`:''}<p>Family notification amount: ${t.amount_permission?'Allowed by the donor at checkout':'Withheld; no donor permission recorded'}</p>${prepare}${copies.map(n=>notificationArticle(n,donorId,boss)).join('')}</li>`
