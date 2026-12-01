@@ -1,8 +1,8 @@
-import { sql, today, type Context, type Row } from './db'
+import { sql, today, type Row } from './db'
 import { settings } from './settings'
 
 /** Persist sender acceptance and the linked thank-you fact in one transaction. */
-export async function receiptAcceptance(c: Context, letter: Row, messageId: string) {
+export async function receiptAcceptance(c: { db: D1Database; now: string; actor: { id: string; name: string; role: string } }, letter: Row, messageId: string) {
  const day=today((await settings(c)).timezone,new Date(c.now))
  return [sql("UPDATE cf_acks SET message_id=?,submitted_at=?,delivery_status=CASE WHEN delivery_status='sending' THEN 'submitted' ELSE delivery_status END WHERE id=? AND attempt_id=?",messageId,c.now,letter.id,letter.attempt_id),
  sql(`INSERT INTO cf_gift_acknowledgments(gift_id,status,acknowledged_on,method,batch_id,letter_id,source,updated_at,updated_by,updated_by_id,updated_by_role)

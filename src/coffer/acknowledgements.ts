@@ -17,6 +17,7 @@ const MAX_LETTERS = 500
 // reversed, is in no live letter and its donor has not been erased.
 export const DUE_ANY = `g.kind='gift' AND (g.amount_cents>=min(?,25000) OR (g.amount_cents>7500 AND g.goods='provided' AND g.goods_cents>0 AND g.goods_cents<g.amount_cents)) AND d.erased_at IS NULL
  AND NOT EXISTS(SELECT 1 FROM cf_gifts r WHERE r.reverses=g.id)
+ AND NOT EXISTS(SELECT 1 FROM cf_batch_entries e WHERE e.gift_id=g.id AND e.receipt_pending=1)
  AND NOT EXISTS(SELECT 1 FROM cf_acks a WHERE a.gift_id=g.id AND a.live=1 AND (a.delivery_status NOT IN ('bounced','rejected','complained') OR a.printed_at IS NOT NULL))
  AND NOT ${UNRESOLVED_THANK_YOU}
  AND g.received_on>=COALESCE((SELECT acknowledge_from FROM cf_receipt_autonomy WHERE id=1),'0001-01-01')

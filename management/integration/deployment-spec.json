@@ -1186,6 +1186,12 @@
       "name": "core-0194_coffer_shop_refund_holds.sql",
       "sha256": "f09669fed2b25106c4fe431166b7e5bd34703e599be5e872488224c116e9bdef",
       "sql": "-- A signed refund can precede the provider read. Keep the hold independently\n-- of a refresh result, and invalidate documents without rewriting money.\nALTER TABLE cf_shop_orders ADD COLUMN refund_pending INTEGER NOT NULL DEFAULT 0 CHECK(refund_pending IN (0,1));\nUPDATE cf_shop_orders SET refund_pending=1 WHERE state<>'erased' AND NOT EXISTS(SELECT 1 FROM cf_payment_entries p WHERE p.id='shop-refund-'||cf_shop_orders.id)\n AND (state='refund-held' OR EXISTS(SELECT 1 FROM cf_shop_events e WHERE e.order_key=cf_shop_orders.id AND e.topic='refunds'||'/'||'create'));\nCREATE TRIGGER cf_shop_receipt_hold AFTER UPDATE OF refund_pending,conflicted ON cf_shop_orders\nWHEN NEW.gift_id IS NOT NULL AND (NEW.refund_pending=1 OR NEW.conflicted=1)\nBEGIN\n UPDATE cf_acks SET void_reason=COALESCE(void_reason,'Shop refund or source conflict awaiting review')\n WHERE gift_id=NEW.gift_id OR EXISTS(SELECT 1 FROM json_each(statement_gifts) j WHERE json_extract(j.value,'$.id')=NEW.gift_id);\nEND;\nCREATE TRIGGER cf_shop_receipt_prepare BEFORE INSERT ON cf_acks\nWHEN EXISTS(SELECT 1 FROM cf_shop_orders s WHERE (s.refund_pending=1 OR s.conflicted=1) AND\n (s.gift_id=NEW.gift_id OR EXISTS(SELECT 1 FROM json_each(NEW.statement_gifts) j WHERE json_extract(j.value,'$.id')=s.gift_id)))\nBEGIN SELECT RAISE(ABORT,'COFFER_SHOP_MONEY_HELD'); END;\nUPDATE cf_acks SET void_reason=COALESCE(void_reason,'Shop refund or source conflict awaiting review')\nWHERE EXISTS(SELECT 1 FROM cf_shop_orders s WHERE (s.refund_pending=1 OR s.conflicted=1) AND\n (s.gift_id=cf_acks.gift_id OR EXISTS(SELECT 1 FROM json_each(cf_acks.statement_gifts) j WHERE json_extract(j.value,'$.id')=s.gift_id)));\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0195_coffer_batch_receipts.sql",
+      "sha256": "896fad50e820fa680437079e2662344620e8e38291f752b0e5c1da53ffdd8ebe",
+      "sql": "ALTER TABLE cf_settings ADD COLUMN batch_receipts TEXT NOT NULL DEFAULT 'off' CHECK(batch_receipts IN ('off','automatic'));\nALTER TABLE cf_batch_entries ADD COLUMN receipt_pending INTEGER NOT NULL DEFAULT 0 CHECK(receipt_pending IN (0,1));\nCREATE INDEX cf_batch_receipts_pending ON cf_batch_entries(created_at,id) WHERE receipt_pending=1;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

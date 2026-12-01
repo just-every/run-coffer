@@ -1,5 +1,6 @@
 import { receiptText } from './receipt-format'
 import { receiptReplyAddress } from './receipt-replies'
+import { receiptAcceptance } from './gift-ack-receipt'
 import type { Bindings } from '../auth.server'
 import { donorMailUnavailable, sendDonorMail, DonorMailError } from './outbound-mail'
 // The shared verifier has no TypeScript declaration; it owns strict DER-to-P1363 conversion.
@@ -40,6 +41,24 @@ export async function sendReceipt(env: Bindings, letter: Row): Promise<{ message
  }
  if (!result.providerMessageId) fail('mail_uncertain', 'The mail provider accepted the email without a message ID. Check delivery before sending again.', 502)
  return { messageId: result.providerMessageId }
+}
+
+/** Send a durably claimed letter once and retain the provider outcome. */
+export async function submitClaimedReceipt(c: Parameters<typeof receiptAcceptance>[0] & { env: Bindings }, letter: Row) {
+ try {
+  const sent = await sendReceipt(c.env, letter)
+  await c.db.batch((await receiptAcceptance(c, letter, sent.messageId)).map(s => c.db.prepare(s.sql).bind(...s.params)))
+ } catch (error) {
+  if (error instanceof CofferError && ['mail_rejected','mail_rate_limited','mail_unavailable'].includes(error.code)) {
+   const reason = error.code === 'mail_unavailable' ? error.message : 'The provider did not accept this email.'
+   await c.db.prepare("UPDATE cf_acks SET route='print',delivery_status='rejected',delivery_note=? WHERE id=? AND attempt_id=? AND delivery_status='sending'")
+    .bind(`${reason} This letter is in the print batch.`, letter.id, letter.attempt_id).run()
+   return
+  }
+  // A timeout can mean the provider accepted the message. Never retry this attempt.
+  await c.db.prepare("UPDATE cf_acks SET delivery_status='uncertain',delivery_note='Email submission could not be confirmed. Check the provider before printing; Coffer will not resend automatically.' WHERE id=? AND attempt_id=? AND delivery_status='sending'")
+   .bind(letter.id, letter.attempt_id).run()
+ }
 }
 
 /** Bound the streamed body as well as Content-Length before allocating it. */

@@ -6,6 +6,7 @@ import { runWebhooks } from './coffer/webhooks/delivery'
 import { runScheduledReports } from './coffer/report-scheduler'
 import { runPledgeFollowups } from './coffer/pledge-followups'
 import { prepareJanuaryStatements } from './coffer/annual-scheduler'
+import { runBatchReceipts } from './coffer/batch-receipts'
 import { advanceNcoa } from './coffer/addresses/scheduler'
 import { advanceMeetingBriefs } from './coffer/meeting-briefs'
 import { advanceRecurringTasks } from './coffer/recurring-tasks'
@@ -53,6 +54,7 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
     execution.waitUntil(runWebhooks(runtimeBindings(env),tick))
     execution.waitUntil(runScheduledReports(runtimeBindings(env),tick))
     execution.waitUntil(prepareJanuaryStatements(runtimeBindings(env),tick))
+    execution.waitUntil(runBatchReceipts(runtimeBindings(env),tick))
     execution.waitUntil(advanceNcoa(runtimeBindings(env),tick))
     execution.waitUntil(advanceMeetingBriefs(runtimeBindings(env),tick))
     execution.waitUntil(advanceRecurringTasks(runtimeBindings(env),tick))

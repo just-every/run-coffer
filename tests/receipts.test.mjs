@@ -5,6 +5,8 @@ import {run,donor,reviewed} from './harness.mjs'
 
 const gift=(h,donorId,amount,receivedOn='2025-08-10',extra={})=>h.command('gift.record',{donorId,amount,receivedOn,method:'check',goods:'none',...extra})
 
+test('RCPT-001: balanced cash and check batches queue one transactional receipt per gift with a current email',async()=>{const {batchReceiptsJourney}=await import('./batch-receipts-journey.mjs');await batchReceiptsJourney()})
+
 test('RCPT-002 RCPT-006: approved receipts survive marketing opt-outs, send once, track delivery and route bounces to print',async()=>{const {receiptDeliveryJourney}=await import('./receipt-delivery-journey.mjs');await receiptDeliveryJourney()})
 
 test('a calendar-year statement itemizes every unreversed gift and totals deductible giving',()=>run(async h=>{

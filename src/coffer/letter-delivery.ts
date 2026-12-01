@@ -1,11 +1,10 @@
 import { portalCopyEvents } from './giving/portal-copy-delivery'
 import { ackMailPieces } from './ack-mail-pieces'
-import { receiptAcceptance } from './gift-ack-receipt'
 import { readReceiptDelivery } from './receipt-activity'
 import type { Bindings } from '../auth.server'
 import { batchLetters, letterHash, currentLetterGifts } from './acknowledgements'
 import { all, commit, event, fail, guard, id, integer, newId, one, sql, type Context, type Row } from './db'
-import { assertReceiptMailAvailable, mailSuppressed, sendReceipt, verifySendgridEvents } from './receipt-mail'
+import { assertReceiptMailAvailable, mailSuppressed, submitClaimedReceipt, verifySendgridEvents } from './receipt-mail'
 
 const eligible = `d.erased_at IS NULL AND d.email IS NOT NULL AND (d.email=a.recipient_email OR EXISTS(SELECT 1 FROM cf_contact_points point WHERE point.id=json_extract(a.address,'$.emailContactId') AND point.donor_id=d.id AND point.kind='email' AND point.active=1 AND point.value=a.recipient_email AND point.version=json_extract(a.address,'$.emailContactVersion')))
  AND NOT EXISTS(SELECT 1 FROM cf_acks bad WHERE bad.donor_id=d.id AND bad.recipient_email=d.email AND bad.delivery_status IN ('bounced','complained'))`
@@ -64,18 +63,7 @@ export async function deliveryCommand(c: Context, command: string, p: Row): Prom
     attempt_id=?,delivery_note=NULL WHERE id=? AND route='pending' AND void_reason IS NULL`, attempt, l.id)])
   const letter = await one(c, 'SELECT * FROM cf_acks WHERE id=?', l.id)
   if (!letter || letter.void_reason || letter.attempt_id !== attempt || letter.route !== 'email') continue
-  try {
-   const sent = await sendReceipt(c.env, letter)
-   await c.db.batch((await receiptAcceptance(c,letter,sent.messageId)).map(s=>c.db.prepare(s.sql).bind(...s.params)))
-  } catch (error: any) {
-   if (['mail_rejected','mail_rate_limited'].includes(error?.code)) {
-    await c.db.prepare("UPDATE cf_acks SET route='print',delivery_status='rejected',delivery_note='The provider did not accept this email. This letter is in the print batch.' WHERE id=? AND attempt_id=? AND delivery_status='sending'").bind(l.id, attempt).run()
-    continue
-   }
-   // A timeout can mean accepted by the provider. Keep an uncertain send for
-   // investigation; automatically retrying could send the same receipt twice.
-   await c.db.prepare("UPDATE cf_acks SET delivery_status='uncertain',delivery_note='Email submission could not be confirmed. Check the provider before printing; Coffer will not resend automatically.' WHERE id=? AND attempt_id=? AND delivery_status='sending'").bind(l.id, attempt).run()
-  }
+  await submitClaimedReceipt({ ...c, env:c.env }, letter)
  }
  return { id: batchId, version: version + 1, ...await deliverySummary(c, batchId) }
 }
