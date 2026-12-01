@@ -234,7 +234,7 @@ async function formInput(data: FormData) {
  if(input.command==='communication.preferences')input.topics=data.getAll('topics')
  if(input.command==='ack.sendPostal')input.approvePostage=data.get('approvePostage')==='true'
  if (input.command === 'sms.prepare') input.donorIds=data.getAll('donorIds')
- if (input.command === 'research.screen') input.donorIds=data.getAll('donorIds')
+ if (input.command === 'research.screen' || input.command === 'retention.tasks') input.donorIds=data.getAll('donorIds')
  if (input.command === 'consent.record') input.donorIds = data.getAll('donorIds')
  if (input.command === 'donor.merge') input.fields = Object.fromEntries([...data].filter(([key])=>key.startsWith('field:')).map(([key,value])=>[key.slice(6),value]))
  if (input.command === 'ack.prepare' && data.has('giftIds')) input.giftIds = data.getAll('giftIds')
@@ -564,6 +564,10 @@ function actionPage(command: string, input: any, result: any, actor: Actor, time
  if(command==='inKind.review')return page('Property merge review',`<h2>${esc(result.recipientName)}</h2>${result.fields.length?'<p>Empty fields to correct before approval:</p><ul>'+result.fields.map((f:string)=>'<li>'+esc(f)+'</li>').join('')+'</ul>':'<p>No empty merge fields.</p>'}<h3>${esc(result.subject)}</h3><pre>${esc(result.body)}</pre><p><a href="/app/donors/${encodeURIComponent(result.donorId)}#in-kind">Return to the property record</a></p>`,actor,200,'/app/donors')
  if(command==='list.profileUndo'||command==='list.restorePending'||command==='list.undo')return redirect('/app/exports?list=saved:'+encodeURIComponent(result.listId))
  if(command==='list.tasks')return redirect('/app/calls?owner='+encodeURIComponent(input.ownerId))
+ if(command==='retention.tasks'){
+  const skipped=Object.entries(result.excluded).map(([reason,count])=>`<li>${esc(String(count))} · ${esc(reason)}</li>`).join('')
+  return page('Retention call list',`<p role="status">${esc(String(result.created))} call ${result.created===1?'task':'tasks'} created.</p>${skipped?`<h2>Skipped donors</h2><ul>${skipped}</ul>`:''}<p><a href="/app/calls?owner=${encodeURIComponent(result.ownerId)}&amp;status=all">View assigned calls</a> · <a href="${esc(result.retentionUrl)}">Back to Lapsed donors</a></p>`,actor,200,'/app/retention')
+ }
  if(command==='list.welcome')return redirect('/app/appeals')
  if(command==='contact.save')return redirect('/app/donors/'+encodeURIComponent(result.donorId)+'#contact-points')
  if(command==='list.bulk'||command==='list.profile'||command==='list.solicitation')return page('Bulk list change',`<p>${esc(result.changed)} constituents changed.</p><p><a href="/app/exports?list=saved:${esc(result.listId)}">Return to live list</a></p><form method="post" action="/app/actions"><input type="hidden" name="command" value="${command==='list.bulk'?'list.undo':'list.profileUndo'}"><input type="hidden" name="jobId" value="${esc(result.jobId??result.id)}"><input type="hidden" name="version" value="1"><p>Undo restores records only. Pending tasks and journey work require a separate confirmation afterward.</p><button>Undo this bulk change</button></form>`,actor,200,'/app/exports')

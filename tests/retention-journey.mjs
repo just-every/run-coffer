@@ -54,7 +54,81 @@ export async function retentionJourney(){
   if(process.env.COFFER_RETENTION_BROWSER)await retentionBrowser(h,process.env.COFFER_RETENTION_BROWSER)
   await h.command('donor.erase',{donorId:down.id,confirm:'ERASE'})
   const erased=await h.get(path);assert.equal(erased.groups.retained.rows.some(r=>r.donorId===down.id),false);assert.equal(erased.excluded.currentCents,12500);assert.equal(erased.ledgerTotals.currentCents,erased.totals.currentCents+12500)
+  await retentionCallJourney(h,gift,process.env.COFFER_RETENTION_BROWSER)
  })
+}
+
+async function retentionCallJourney(h,gift,directory){
+ const {year,asOf}=await h.get('/api/coffer/retention')
+ const [first,second,renewed,restricted,unchecked,otherFund]=await Promise.all(
+  ['Alba','Bianca','Celeste','Delia','Edith','Fatima'].map(async givenName=>{
+   const name=givenName+' Call Test'
+   return {...await donor(h,name,{phone:'202-555-0149'}),name}
+  }),
+ )
+ const checked=[first,second,renewed,restricted]
+ for(const d of [...checked,unchecked])await gift(d,'50',`${year-1}-02-01`)
+ await gift(otherFund,'50',`${year-1}-02-01`,{fund:'Meals'})
+ const owner=(await h.get('/auth/session')).operator,member=await h.person('retention-staff@example.test')
+ const filters=new URLSearchParams({year:String(year),basis:'calendar',fund:'Library',list:'lybunt',q:'call test'}).toString()
+ const reportPath='/app/retention?'+filters
+ const preview=await h.request(reportPath,{as:member.cookie});assert.equal(preview.status,200)
+ const html=await preview.text()
+ assert.match(html,/Add to call list/)
+ const checkboxes=[...html.matchAll(/name="donorIds" value="([^"]+)"/g)].map(match=>match[1]).sort()
+ assert.deepEqual(checkboxes,[...checked,unchecked].map(d=>d.id).sort())
+
+ const donorIds=checked.map(d=>d.id),dueOn=`${year+1}-01-15`,input={filters,donorIds,ownerId:owner.id,dueOn}
+ await h.command('retention.tasks',input,{as:'',status:401})
+ await h.command('retention.tasks',{...input,donorIds:[]},{as:member.cookie,status:400})
+ await h.command('retention.tasks',{...input,ownerId:'unknown'},{as:member.cookie,status:409})
+ const changeAfterPreview=async()=>{
+  await gift(renewed,'20',asOf)
+  await h.command('solicitation.set',{donorId:restricted.id,version:0,type:'stop',startsOn:asOf})
+ }
+ const submission=new URLSearchParams({command:'retention.tasks',filters,ownerId:owner.id,dueOn})
+ for(const donorId of donorIds)submission.append('donorIds',donorId)
+ const submit=()=>h.request('/app/actions',{method:'POST',as:member.cookie,headers:{'content-type':'application/x-www-form-urlencoded'},raw:submission.toString()})
+ if(directory){
+  await withBrowserWorker({...h,owner:member.cookie},async(context,origin)=>{
+   const page=await context.newPage();page.setDefaultTimeout(15000)
+   for(const width of [1440,390]){
+    await page.setViewportSize({width,height:1000});await page.goto(origin+reportPath+'#lapsed')
+    const group=page.locator('#lapsed')
+    for(const d of checked)await group.getByRole('checkbox',{name:'Select '+d.name,exact:true}).check()
+    await group.locator('select[name="ownerId"]').selectOption(owner.id)
+    await group.getByLabel('Due on',{exact:true}).fill(dueOn)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await group.screenshot({path:`${directory}/REPORT-002-retention-calls-${width}.png`})
+   }
+   await changeAfterPreview()
+   await page.getByRole('button',{name:'Add to call list',exact:true}).click()
+   await page.getByText('2 call tasks created.',{exact:true}).waitFor()
+   assert.ok(await page.getByText('1 · no longer lapsed in this selection',{exact:true}).isVisible())
+   assert.ok(await page.getByText('1 · do not solicit',{exact:true}).isVisible())
+   assert.equal(await page.getByRole('link',{name:'Back to Lapsed donors'}).getAttribute('href'),reportPath+'#lapsed')
+   await page.getByRole('link',{name:'View assigned calls'}).click()
+   assert.ok(await page.getByRole('heading',{name:first.name,exact:true}).isVisible())
+  })
+ }else{
+  await changeAfterPreview()
+  const posted=await submit();assert.equal(posted.status,200)
+  const result=await posted.text()
+  assert.match(result,/2 call tasks created\./)
+  assert.match(result,/1 · no longer lapsed in this selection/)
+  assert.match(result,/1 · do not solicit/)
+ }
+ const initial=(await h.get('/api/coffer/tasks')).tasks
+ assert.deepEqual(initial.map(t=>t.donor_id).sort(),[first.id,second.id].sort())
+ for(const task of initial)assert.deepEqual([task.owner_id,task.due_on,task.task_kind,task.is_ask],[owner.id,dueOn,'call',1])
+ const replay=await submit();assert.equal(replay.status,200)
+ const replayHtml=await replay.text();assert.match(replayHtml,/0 call tasks created\./);assert.match(replayHtml,/2 · existing retention call/)
+ const outside=await h.command('retention.tasks',{...input,donorIds:[otherFund.id]},{as:member.cookie})
+ assert.deepEqual(outside.excluded,{'no longer lapsed in this selection':1})
+ assert.deepEqual((await h.get('/api/coffer/tasks')).tasks.map(t=>t.id).sort(),initial.map(t=>t.id).sort())
+ const parallel=await Promise.all([1,2].map(()=>h.command('retention.tasks',{...input,donorIds:[unchecked.id]},{as:member.cookie})))
+ assert.deepEqual(parallel.map(result=>result.created).sort(),[0,1])
+ assert.equal((await h.get('/api/coffer/tasks')).tasks.filter(t=>t.donor_id===unchecked.id).length,1)
 }
 
 async function retentionBrowser(h,directory){

@@ -109,7 +109,7 @@ export const ACCESS: Record<string, Role[]> = {
  'giftRule.save': MANAGERS, 'giftRule.publish': MANAGERS, 'giftRule.pause': MANAGERS,
  'sms.registration.refresh': MANAGERS, 'sms.schedule': MANAGERS, 'sms.cancelSchedule': MANAGERS, 'sms.discard': MANAGERS, 'solicitation.set': STAFF, 'sms.preference': STAFF, 'sms.prepare': MANAGERS, 'sms.approve': MANAGERS, 'sms.send': MANAGERS,
  'giftBatch.create': STAFF, 'giftBatch.add': STAFF, 'giftBatch.edit': STAFF, 'giftBatch.close': STAFF,
- 'list.tasks': MANAGERS,'list.welcome': MANAGERS,'list.profile': MANAGERS,'list.profileUndo': MANAGERS, 'list.restorePending': MANAGERS,'list.bulk': MANAGERS, 'list.undo': MANAGERS,
+ 'list.tasks': MANAGERS,'retention.tasks': STAFF,'list.welcome': MANAGERS,'list.profile': MANAGERS,'list.profileUndo': MANAGERS, 'list.restorePending': MANAGERS,'list.bulk': MANAGERS, 'list.undo': MANAGERS,
  'list.solicitation': MANAGERS, 'list.save': MANAGERS, 'person.defaultsPreview': MANAGERS, 'person.defaults': MANAGERS, 'organization.contact': STAFF, 'household.update': STAFF, 'household.confirmNames': STAFF, 'statusNotice.acknowledge': STAFF, 'household.defaultsPreview': MANAGERS, 'household.defaults': MANAGERS, 'donor.profile': STAFF,
  'meeting.question.set': STAFF, 'meeting.schedule': STAFF, 'meeting.cancel': STAFF,
  'calendar.configure': MANAGERS, 'calendar.start': STAFF, 'calendar.disconnect': STAFF, 'calendar.log': STAFF,

@@ -1,8 +1,11 @@
 import { savedLists } from '../saved-lists'
-import { all, type Context } from '../db'
+import { person } from '../auth'
+import { taskOwners } from '../call-tasks'
+import { addDays, all, type Context } from '../db'
 import { campaigns } from '../giving/campaigns'
+import { RETENTION_CALL_LIMIT } from '../list-tasks'
 import { retention, type RetentionKind, type RetentionRow, type SoftCreditRetentionRow } from '../retention'
-import { box, e, empty, field, longDay, money, select } from './common'
+import { box, e, empty, field, form, longDay, money, select } from './common'
 
 const LABELS: Record<RetentionKind, string> = { retained: 'Retained', new: 'New', lapsed: 'Lapsed', recaptured: 'Recaptured' }
 const EXPLANATIONS: Record<RetentionKind, string> = {
@@ -18,17 +21,31 @@ function softCreditTable(rows: SoftCreditRetentionRow[], priorYear: number, year
  return `<table class="stack"><thead><tr><th scope="col">Credited constituent</th><th scope="col">${priorYear} soft credit</th><th scope="col">${year} soft credit</th><th scope="col">Credits</th></tr></thead><tbody>${rows.map(row => `<tr><td class="lead"><a href="/app/donors/${e(row.donorId)}">${e(row.name)}</a></td><td data-label="${priorYear} soft credit">${money(row.priorCents)}</td><td data-label="${year} soft credit">${money(row.currentCents)}</td><td data-label="Credits">${row.creditCount}</td></tr>`).join('')}</tbody></table>`
 }
 
-function donorTable(rows: RetentionRow[], priorYear: number, year: number): string {
+function donorTable(rows: RetentionRow[], priorYear: number, year: number, selectable = false): string {
  if (!rows.length) return empty('No donors in this group.')
- return `<table class="stack"><thead><tr><th scope="col">Donor</th><th scope="col">${priorYear} net received</th><th scope="col">${year} net received</th><th scope="col">Last gift with a positive balance</th></tr></thead><tbody>${rows.map(row => {
+ return `<table class="stack"><thead><tr>${selectable?'<th scope="col"><span class="sr">Select</span></th>':''}<th scope="col">Donor</th><th scope="col">${priorYear} net received</th><th scope="col">${year} net received</th><th scope="col">Last gift with a positive balance</th></tr></thead><tbody>${rows.map(row => {
   const href = `/app/donors/${encodeURIComponent(row.donorId)}`
-  return `<tr><td class="lead"><a href="${href}">${e(row.name)}</a></td><td data-label="${priorYear} net received"><a href="${href}">${money(row.priorCents)}</a></td><td data-label="${year} net received"><a href="${href}">${money(row.currentCents)}</a></td><td data-label="Last gift">${row.lastGift ? longDay(row.lastGift) : 'None with a positive balance'}</td></tr>`
+  const checkbox=selectable?`<td class="pick"><input type="checkbox" name="donorIds" value="${e(row.donorId)}" aria-label="Select ${e(row.name)}"></td>`:''
+  return `<tr>${checkbox}<td class="lead"><a href="${href}">${e(row.name)}</a></td><td data-label="${priorYear} net received"><a href="${href}">${money(row.priorCents)}</a></td><td data-label="${year} net received"><a href="${href}">${money(row.currentCents)}</a></td><td data-label="Last gift">${row.lastGift ? longDay(row.lastGift) : 'None with a positive balance'}</td></tr>`
  }).join('')}</tbody></table>`
+}
+
+async function lapsedCalls(c:Context,report:Awaited<ReturnType<typeof retention>>){
+ const {year,priorYear,basis,asOf,groups}=report,rows=groups.lapsed.rows
+ if(!rows.length||!person(c.actor)||c.actor.teamAccess?.readOnly)return donorTable(rows,priorYear,year)
+ const owners=(await taskOwners(c)).map(o=>[o.id,o.name] as [string,string])
+ const {listYear,...filters}=report.filters
+ const query=new URLSearchParams({year:String(year),basis})
+ for(const [name,value] of Object.entries(filters))if(value)query.set(name,value)
+ return form('retention.tasks',`<p>Select up to ${RETENTION_CALL_LIMIT} donors to assign follow-up calls.</p>
+ ${donorTable(rows,priorYear,year,true)}
+ <div class="fields">${select('Task owner','ownerId',owners,c.actor.id,'required')}${field('Due on','dueOn','date',addDays(asOf,7),'required')}</div>`,'Add to call list',{filters:query.toString()})
 }
 
 export async function retentionPage(c: Context, url: URL): Promise<string> {
  const [report,campaignRows,fundRows] = await Promise.all([retention(c,url),campaigns(c),all<{fund:string}>(c,'SELECT fund FROM cf_fund_ledger UNION SELECT name AS fund FROM cf_funds ORDER BY fund')])
  const { year, priorYear, groups, totals } = report
+ const lapsed = await lapsedCalls(c,report)
  const cohortRows = Object.values(groups).flatMap(group => group.rows)
  const summary = `<table class="stack"><thead><tr><th scope="col">Donor group</th><th scope="col">Donors</th><th scope="col">${priorYear} net received</th><th scope="col">${year} net received</th></tr></thead><tbody>${Object.values(groups).map(group => `<tr><td class="lead">${link(group.kind, LABELS[group.kind])}</td><td data-label="Donors">${link(group.kind, group.count)}</td><td data-label="${priorYear} net received">${link(group.kind, money(group.priorCents))}</td><td data-label="${year} net received">${link(group.kind, money(group.currentCents))}</td></tr>`).join('')}
  <tr><td class="lead">Adjustment-only donors</td><td data-label="Donors">${link('adjustments', report.adjustments.count)}</td><td data-label="${priorYear} net received">${link('adjustments', money(report.adjustments.priorCents))}</td><td data-label="${year} net received">${link('adjustments', money(report.adjustments.currentCents))}</td></tr>
@@ -39,7 +56,7 @@ export async function retentionPage(c: Context, url: URL): Promise<string> {
  <div class="stats"><a class="stat" href="#prior-donors"><strong>${totals.priorDonors}</strong><span>donors giving in ${priorYear}</span></a><a class="stat" href="#current-donors"><strong>${totals.currentDonors}</strong><span>donors giving in ${year}</span></a><a class="stat" href="#retained"><strong>${totals.retentionRate === null ? '—' : `${(totals.retentionRate * 100).toFixed(1)}%`}</strong><span>retained from ${priorYear}</span></a></div>
  ${box('Giving by donor group', summary)}
  <p class="muted">Net received uses contribution ledger dates, including reversals, refunds and recoveries. Processor fees and soft credits are excluded. A later refund appears in its own reporting year. Fund and campaign filters use exact-cent allocations, including signed corrections; cohorts use giving within that scope. Current annual lists use today’s calendar-year membership independently of the reporting year. Last gift uses the latest gift that still has a positive balance, through the selected period.</p>
- ${Object.values(groups).map(group => box(LABELS[group.kind], `<p>${e(EXPLANATIONS[group.kind])}</p>${donorTable(group.rows, priorYear, year)}`, group.kind)).join('')}
+ ${Object.values(groups).map(group => box(LABELS[group.kind], `<p>${e(EXPLANATIONS[group.kind])}</p>${group.kind==='lapsed'?lapsed:donorTable(group.rows,priorYear,year)}`, group.kind)).join('')}
  <p>Retained donor movement: <a href="#upgraded">Upgraded</a> · <a href="#downgraded">Downgraded</a> · <a href="#unchanged">Unchanged</a>. <a href="https://afpglobal.org/sites/default/files/attachments/resource/ABetterMeasureofSuccess_%20HowtoUseAFPsGiGReports.pdf">FEP growth-in-giving definitions</a>.</p>
  ${Object.entries(report.movements).map(([kind,group])=>box(kind[0].toUpperCase()+kind.slice(1),`<p>${group.count} retained donors · ${money(group.priorCents)} before, ${money(group.currentCents)} now · change ${money(group.changeCents)}.</p>${donorTable(group.rows,priorYear,year)}`,kind)).join('')}
  ${box('Adjustment-only donors', `<p>Neither period has positive net giving. These rows can include refunds of older gifts or gifts fully offset by reversals. They reconcile received amounts and are excluded from donor retention counts.</p>${donorTable(report.adjustments.rows, priorYear, year)}`, 'adjustments')}
