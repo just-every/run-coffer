@@ -6,8 +6,9 @@ file. `GET /api/coffer/exports/preview?type={type}` returns its current counts,
 organization time zone, as-of UTC timestamp and withheld-note statement.
 
 `list` is `search`, `lybunt`, `sybunt` or `saved:{list-id}`. Search supports `q`,
-`relationship`, `relatedTo`, `solicitation` and `volunteer` (`all` or `never-given`); annual
-lists also accept a calendar `year`. Each CSV selects live, unpaged membership
+`relationship`, `relatedTo`, `solicitation` and `volunteer` (`all` or `never-given`).
+Pass `customKey` and `customValue` together for a typed custom value match.
+Annual lists also accept a calendar `year`. Each CSV selects live, unpaged membership
 in one database statement, then every chosen-type record of those constituents
 across all dates. Annual membership uses signed calendar-year giving through
 today in the organization's time zone, or the selected historical year-end.
@@ -16,12 +17,17 @@ records, as the current donor-search door does. Saved searches default to active
 constituents under DONOR-012. Erased and merged-away identities never export;
 records moved by a merge export under their survivor.
 
-`list.save` accepts `name` and a `filters` object with those five search fields.
-For a form it also accepts the five flat fields. Updating needs `listId` and
+`list.save` accepts `name` and a `filters` object with the search fields,
+giving, campaign, manager, consent, tag, custom field, acknowledgment, status,
+engagement and lapse filters. Forms can also send the filters as flat fields.
+For example, `filters: {customKey: "community_site", customValue: "North"}`
+matches constituents whose saved field has that choice. Updating needs `listId` and
 the current `version`; a stale version returns 409. `GET /api/coffer/lists`
-lists these definitions. Definitions are backed up, never frozen member IDs;
-membership is evaluated from the saved definition inside the export statement.
-Current saved lists additionally support giving/date/fund/campaign, manager, consent, tags, custom fields, acknowledgment, status, engagement and lapse filters. They feed the current appeal, retention, task, welcome and export doors. Bulk tags, manager, custom values, status and restrictions have private audited history and guarded undo; the native export page provides these controls.
+lists definitions. `GET /api/coffer/lists/{list-id}/members` lists current donor
+IDs. Backups store the definitions, and each export evaluates membership from
+the current records. Saved lists also feed appeals, retention, tasks and
+welcome workflows. Bulk changes to tags, managers, custom values, status and
+restrictions have private audited history and guarded undo on the export page.
 
 Every successful CSV is audited as `export.csv`: actor, source, record type,
 safe selection metadata, count, as-of time and `N confidential staff notes

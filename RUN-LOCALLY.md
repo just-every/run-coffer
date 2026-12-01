@@ -63,6 +63,15 @@ The version commands should print `v22.20.0` and `10.12.4`. Keep the same
 PATH for subsequent commands in this checkout. This also gives the setup
 subprocess the exact Node version when setup is started by `rer dev`.
 
+### Setup reports failure after claiming the owner
+
+If the private setup log ends with **First owner claimed** and **Your
+application is running locally**, the temporary worker may have failed to
+clean up. On Linux containers, check whether PID 1 reaps orphaned child
+processes. Run the same command under a container init (for example, Docker
+`--init`) or a child subreaper and retry with the same owner and port. A retry
+retains the claimed owner and applied migrations.
+
 ## Install for a real owner
 
 To install with a real owner mailbox, run the verbs yourself from the runnable
@@ -117,8 +126,9 @@ and new port. A refusal for a busy port names the process or checkout that
 holds it and gives that exact command with a free port.
 
 Heavy work (install, setup, build, verify) waits in a machine-wide gate in
-`~/.rer/jobs` when 3 jobs are running or available memory is at or below
-2 GiB. Available memory is what the OS can
+`~/.rer/jobs` when all job slots are occupied or available memory is at or
+below 2 GiB. The default is one to three slots based on CPU and RAM.
+Available memory is what the OS can
 reclaim (macOS: free, inactive, speculative and purgeable pages from
 `vm_stat`; Linux: `MemAvailable`), not the small "free" counter. A waiting
 message gives the queue position, the jobs ahead with their checkout paths and
@@ -151,7 +161,9 @@ after the application health check. With dev identity it then prints
 checkout's dev key in its fragment: opening it signs the browser in through a
 real dev session, and the key is removed from the address bar and kept only as a
 host-only cookie. Treat that line as a credential and open it only on this
-computer. The app name and browser title identify Dev mode.
+computer. Local browser automation can read the same URL directly from the
+checkout's owner-only `.rer/local/open-url` file without putting it in logs.
+The app name and browser title identify Dev mode.
 `rer dev --as PERSONA` starts as
 another persona or `signed-out`. Legacy `rer dev --login` uses the same automatic
 sign-in. Captured email and its browser UI have been retired.

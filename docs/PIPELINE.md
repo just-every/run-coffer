@@ -10,7 +10,15 @@ Retention compares a complete prior calendar year with the selected year (year t
 
 Private read APIs: `/api/coffer/lapses`, `/api/coffer/tasks`, `/api/coffer/prospects`, `/api/coffer/retention?year=2026`. Writes use `/api/coffer/commands`: `task.generate`, `task.assign`, `task.snooze`, `task.complete`, `prospect.save`. Staff writes recheck current authority in the database transaction. Updates carry a version to refuse stale forms. These features need no external provider calls; the existing Stripe webhook supplies monthly-plan state and paid-gift associations on self-hosted installs. Provider integrations on RER Managed remain not available yet.
 
-The broader contract still includes work outside these claims: automatic weekly ranking, team capacity and outcome attribution, recurring tasks, reminders/escalations, full portfolio analytics, configurable score weights, fiscal-year/fund/campaign retention and closed-won gift linkage. The contract marks those clauses partial.
+Owners and admins can change the default two-business-day delay under
+**More → Letter settings → Task escalation**. Weekends do not count.
+Overdue work escalates after the last day of the delay to the assignee's
+configured task manager, or to the installation owner if none is active.
+The Calls list shows the escalation even when development mail is suppressed.
+
+The broader contract marks additional work as partial, including full
+portfolio analytics, configurable score weights, fiscal-year/fund/campaign
+retention and closed-won gift linkage.
 
 Checks: `tests/pipeline.test.mjs` exercises an owned lapse call through reassignment, snooze and donor-timeline completion, an overdue pledge, pipeline movement and score inputs, plus donor-level retention reconciliation. `tests/giving.test.mjs` exercises stopped monthly status, linked paid history and recovery through signed Stripe webhooks with only network edges faked.
 

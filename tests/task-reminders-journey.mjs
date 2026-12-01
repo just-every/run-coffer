@@ -32,6 +32,13 @@ export async function taskRemindersJourney(){
   assert.equal(daily.notices.find(n=>n.task_id===thank.id).status,'submitted')
   assert.ok(h.messages.slice(before).some(m=>JSON.stringify(m.to).includes('casey@example.test')&&m.subject==='Your daily task reminder'))
   assert.equal((await get('/api/coffer/tasks?owner='+manager.id,{as:manager.cookie})).tasks.length,0,'weekend and first business day do not trigger escalation')
+  now='2026-10-27T12:00:00Z'
+  const managerTasks=()=>get('/api/coffer/tasks?owner='+manager.id,{as:manager.cookie})
+  assert.equal((await managerTasks()).tasks.length,0,'two business days keep Friday work with its assignee through Tuesday')
+  const shorter=await command('task.policy',{version:1,escalationDays:1})
+  assert.ok((await managerTasks()).tasks.some(t=>t.id===overdue.id&&t.escalated_to===manager.id),'one business day escalates Friday work on Tuesday')
+  await command('task.policy',{version:shorter.version,escalationDays:2})
+  now='2026-10-26T12:00:00Z'
   if(process.env.COFFER_TASK_BROWSER){const {taskRemindersBrowser}=await import('./task-reminders-browser.mjs');await taskRemindersBrowser(h,{d,owner,assignee,manager,unmanaged,thank,overdue,fallback,now,setNow:value=>{now=value},tick},process.env.COFFER_TASK_BROWSER)}
   else await command('task.complete',{taskId:thank.id,version:thank.version,outcome:'connected',notes:'Rosa appreciated the update and asked for the library photos.'},{as:assignee.cookie})
   const history=await get('/api/coffer/donors/'+d.id)

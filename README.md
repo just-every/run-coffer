@@ -38,6 +38,13 @@ The link takes you to a one-time **Finish setup** page: tick the box and continu
 
 To install for a real owner mailbox instead of the automatic local owner, run `npx -y @runeditrun/rer install just-every/run-coffer`, then `rer setup` and answer its prompts from the checkout, then `rer dev`. [RUN-LOCALLY.md](RUN-LOCALLY.md) covers private answers, the Node runtime and recovery; `rer describe` lists every command.
 
+## Adapt Coffer for your organization
+
+Start with [the adaptation guide](docs/ADAPT-COFFER.md) for setup branding,
+public campaign wording, custom fields, saved lists and staff workflows.
+[Brightpath Physio](examples/brightpath-physio/README.md) is a runnable
+community-fundraising example.
+
 ## Your first week in Coffer
 
 The **Today** page lists these steps and ticks each one off as you finish it.

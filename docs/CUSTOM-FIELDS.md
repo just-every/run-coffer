@@ -1,14 +1,16 @@
 # Custom fields
 
-The owner or an admin defines fields under **Letter settings → Custom fields**.
+The owner or an admin defines fields under **More → Letter settings → Custom fields**.
 Choose a stable lowercase key, label, record kind, value type and entry method.
-Current record kinds are constituent, gift and interaction. Text, number, USD
+Record kinds are constituent, gift, pledge, opportunity, interaction and note.
+Text, number, USD
 currency, date, year and checkbox values support free-form, pick-one and
 pick-many entry. Pick-list choices are entered one per line. Existing choices
 must remain when editing a definition; changing its label preserves values.
 
-Open a donor's **Custom record fields** card to choose the constituent, an
-original gift or a logged interaction. Enter its value and source, then save.
+For a new donor, open **Donors → Add a donor → Custom constituent fields**.
+For an existing donor, open their **Custom record fields** card, pick the
+record and save the value and source there.
 Pick-many fields use a multiple selection. Every write checks the field and value
 versions, retains its source and history, and refuses a stale form. **Clear value**
 records a new empty version; it does not delete the history. Members and agents
@@ -28,6 +30,12 @@ values remains pending before any provider handoff and names its recipient and
 field keys on Appeals. Fill the values, then run due steps again. A stored value
 is literal text, including any braces it contains. New fields are not
 automatically synchronized to external provider profiles.
+
+To search, open **More → Export donor records → Filter this list**, choose a
+**Custom field**, enter its exact value or pick-list choice in **Custom field
+value**, then apply the filters. **Save this search** makes a live list whose
+membership follows current values. Pick-many fields match any one choice.
+Choose **Constituents** to download matching donor rows. See [CSV exports](CSV-EXPORTS.md).
 
 Private constituent, gift and interaction CSVs include `custom_fields`; the
 constituent file also includes tags. Currency is entered as USD and exported as
