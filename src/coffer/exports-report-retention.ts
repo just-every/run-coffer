@@ -1,4 +1,4 @@
-import { retentionRecordSelection, retentionMetricSelection } from './retention'
+import { retentionKindSql, retentionRecordSelection, retentionMetricSelection } from './retention'
 import { retentionScope } from './retention-scope'
 import { choice, type Context } from './db'
 import type { ExportSelection } from './exports-selection'
@@ -17,15 +17,14 @@ export async function retentionExportSelection(c:Context,url:URL):Promise<Export
     `(SELECT json_object('priorCents',COALESCE(SUM(CASE WHEN received_on<'${scope.start}' THEN amount_cents ELSE 0 END),0),'currentCents',COALESCE(SUM(CASE WHEN received_on>='${scope.start}' THEN amount_cents ELSE 0 END),0)) FROM report_entries)`,
   })
  }
-  const selected=await retentionRecordSelection(c,url),scope=selected.scope
+  const scope=await retentionScope(c,url),selected=retentionRecordSelection(scope)
   const cohort=choice(url.searchParams.get('cohort')||'all',['all','retained','new','lapsed','recaptured','upgraded','downgraded','unchanged','adjustments'] as const,'cohort')
-  const kind=`CASE WHEN currentCents>0 THEN CASE WHEN priorCents>0 THEN 'retained' WHEN earlierCents>0 THEN 'recaptured' ELSE 'new' END WHEN priorCents>0 THEN 'lapsed' ELSE 'adjustments' END`
   const predicate=cohort==='all'?'1':cohort==='upgraded'||cohort==='downgraded'||cohort==='unchanged'?`kind='retained' AND currentCents${cohort==='upgraded'?'>':cohort==='downgraded'?'<':'='}priorCents`:`kind='${cohort}'`
   return {source:'report',savedId:null,timezone:scope.timezone,year:scope.year,through:scope.end,scoreCurrentSql:scope.scoreCurrentSql,reportType:'constituents',
    ctes:`config AS (SELECT timezone,name_defaults,(${scope.scoreCurrentSql})${scope.basis==='fiscal'?" AND fiscal_year_start='"+scope.monthDay+"'":''} AS selection_current FROM cf_settings WHERE id=1),
     selected_list AS (SELECT NULL AS version,NULL AS name),filters AS (SELECT '{}' AS definition),
     source_records AS MATERIALIZED (${selected.query}),
-    classified AS MATERIALIZED (SELECT r.*,donorId AS donor_id,${kind} AS kind FROM source_records r),
+    classified AS MATERIALIZED (SELECT r.*,donorId AS donor_id,${retentionKindSql} AS kind FROM source_records r),
     report_entries AS MATERIALIZED (SELECT * FROM classified WHERE ${predicate}),
     members AS MATERIALIZED (SELECT donor_id AS id FROM report_entries)`,
    params:selected.params,reportTotalsSql:"(SELECT json_object('count',count(*),'priorCents',COALESCE(SUM(priorCents),0),'currentCents',COALESCE(SUM(currentCents),0)) FROM report_entries)",

@@ -3,6 +3,9 @@ import { retentionScope } from './retention-scope'
 import { longDate } from './settings'
 
 export type RetentionKind = 'retained' | 'new' | 'lapsed' | 'recaptured'
+export const retentionKindSql = `CASE WHEN currentCents>0
+ THEN CASE WHEN priorCents>0 THEN 'retained' WHEN earlierCents>0 THEN 'recaptured' ELSE 'new' END
+ WHEN priorCents>0 THEN 'lapsed' ELSE 'adjustments' END`
 export type RetentionRow = {
  donorId: string; name: string; priorCents: number; currentCents: number; lastGift: string | null
 }
@@ -18,12 +21,11 @@ const summarize = (rows: Pick<RetentionRow, 'priorCents' | 'currentCents'>[]) =>
 
 /** Net contributions are attributed to their ledger dates, including refunds
  * and reversals. Fees and soft credits are not donor contributions. */
-export async function retentionRecordSelection(c:Context,url:URL) {
- const scope=await retentionScope(c,url)
+export function retentionRecordSelection(scope:Awaited<ReturnType<typeof retentionScope>>) {
  const {start,priorStart,end,donorSql,donorParams,fund,campaignId}=scope
  const ledgerSql = `(? IS NULL OR fund=?) AND (? IS NULL OR campaign_id=?)`
  const ledgerParams = [fund,fund,campaignId,campaignId]
- return {scope,query:`WITH ledger AS (SELECT * FROM cf_fund_ledger WHERE ${ledgerSql}), annual AS (
+ return {query:`WITH ledger AS (SELECT * FROM cf_fund_ledger WHERE ${ledgerSql}), annual AS (
    SELECT donor_id,CAST(substr(received_on,1,4) AS INTEGER)-CASE WHEN substr(received_on,6)<'${scope.monthDay}' THEN 1 ELSE 0 END AS year,SUM(amount_cents) AS cents
    FROM ledger WHERE received_on<? GROUP BY donor_id,year
   ), periods AS (
@@ -63,11 +65,12 @@ export function retentionMetricSelection(scope:Awaited<ReturnType<typeof retenti
 }
 
 export async function retention(c: Context, url: URL) {
- const selected=await retentionRecordSelection(c,url),scope=selected.scope
+ const scope=await retentionScope(c,url),selected=retentionRecordSelection(scope)
  const {year,priorYear,asOf,start,priorStart,end,donorSql,donorParams,fund,campaignId}=scope
  const excludedSelection=retentionMetricSelection(scope,'excluded'),recognitionSelection=retentionMetricSelection(scope,'recognition')
  const [donors, excluded, softCreditRows] = await Promise.all([
-  all<RetentionRow & { earlierCents: number }>(c,selected.query,...selected.params),
+  all<RetentionRow & { kind: RetentionKind | 'adjustments' }>(c,
+   `SELECT donorId,name,priorCents,currentCents,lastGift,${retentionKindSql} AS kind FROM (${selected.query})`,...selected.params),
   all<{priorCents:number;currentCents:number}>(c,`SELECT COALESCE(SUM(CASE WHEN received_on<? THEN amount_cents ELSE 0 END),0) AS priorCents,
    COALESCE(SUM(CASE WHEN received_on>=? THEN amount_cents ELSE 0 END),0) AS currentCents FROM (${excludedSelection.query})`,start,start,...excludedSelection.params),
   all<SoftCreditRetentionRow>(c,recognitionSelection.query,...recognitionSelection.params),
@@ -81,12 +84,9 @@ export async function retention(c: Context, url: URL) {
  }
  const adjustmentRows: RetentionRow[] = []
  for (const donor of donors) {
-  const { earlierCents, ...row } = donor
-  const kind = row.currentCents > 0
-   ? row.priorCents > 0 ? 'retained' : earlierCents > 0 ? 'recaptured' : 'new'
-   : row.priorCents > 0 ? 'lapsed' : null
-  if (kind) groups[kind].rows.push(row)
-  else adjustmentRows.push(row)
+  const { kind, ...row } = donor
+  if (kind === 'adjustments') adjustmentRows.push(row)
+  else groups[kind].rows.push(row)
  }
  for (const group of Object.values(groups)) Object.assign(group, summarize(group.rows))
  const movements = Object.fromEntries((['upgraded','downgraded','unchanged'] as const).map(kind=>{

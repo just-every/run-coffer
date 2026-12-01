@@ -1,5 +1,5 @@
 import { acknowledgmentFilterFields } from './acknowledgment-filters'
-import type { Context, Row } from '../db'
+import { all, type Context, type Row } from '../db'
 import { manager } from '../auth'
 import { dashboardReport, dashboardHref, dashboardEntryHref } from '../dashboard'
 import { dashboardEntries } from '../dashboard-ledger'
@@ -44,7 +44,21 @@ function goalSection(c:Context,r:Awaited<ReturnType<typeof dashboardReport>>) {
 }
 
 export async function dashboardEntriesPage(c: Context,url: URL) {
- const r=await dashboardEntries(c,url), href=(page:number)=>{const q=new URLSearchParams(url.searchParams);q.set('page',String(page));return '/app/reports/dashboard?'+q}
+ const r=await dashboardEntries(c,url)
+ const query={year:String(r.year),period:r.period,dimension:r.dimension,key:r.key,...(r.cohort?{cohort:r.cohort}:{}),...r.filters}
+ const href=(page:number)=>'/app/reports/dashboard?'+new URLSearchParams({...query,view:'entries',page:String(page)})
+ const download=r.cohort&&manager(c.actor)
+  ?link('/api/coffer/exports/gifts.csv?'+new URLSearchParams({report:'dashboard',...query}),'Download gifts CSV')
+  :''
+ let filter=''
+ if(r.cohort&&(r.dimension==='organization'||r.dimension==='fund')){
+  const funds=await all<{name:string}>(c,'SELECT name FROM cf_funds UNION SELECT fund AS name FROM cf_fund_ledger ORDER BY name')
+  const fund=r.dimension==='fund'?r.key:'',options=[...new Set([...funds.map(row=>row.name),...(fund?[fund]:[])])]
+  const preserved={year:r.year,view:'entries',cohort:r.cohort,...r.filters}
+  const periodControl=select('Fiscal period','period',[['current','Selected fiscal year'],['prior','Full prior fiscal year']],r.period,'aria-label="Fiscal period"')
+  const fundControl=select('Fund','fund',[['','All funds'],...options],fund,'aria-label="Fund"')
+  filter=`<form method="get" action="/app/reports/dashboard">${Object.entries(preserved).map(([key,value])=>hidden(key,value)).join('')}<div class="fields">${periodControl}${fundControl}</div><button>View entries</button></form>`
+ }
  const rows=r.entries.map((row:Row)=>`<tr><td class="lead">${row.donor_id?link('/app/donors/'+row.donor_id,row.donor_name):'Unidentified donor'}<br>${longDay(row.received_on)}</td><td data-label="Fund">${e(row.fund)}</td><td data-label="Campaign">${e(row.campaign_name||'No campaign')}</td><td data-label="Contribution">${money(row.amount_cents)}</td><td data-label="Gift">${e(row.gift_id)}<br>${e(row.kind)}</td></tr>`).join('')
- return box('Dashboard ledger entries',`<p>${link(dashboardHref(r.year,r.filters),'Back to dashboard')} · Fiscal ${r.year}, ${e(r.period)} period · ${e(r.dimension)} ${e(r.key||'all / unassigned')}.</p><p>${money(r.totalCents)} across ${r.count} signed allocation entries. A split payment appears only for its matching part; refunds and reversals subtract on their entry dates.</p>${rows?`<div class="scroll"><table class="stack"><thead><tr><th>Donor · date</th><th>Fund</th><th>Campaign</th><th>Contribution</th><th>Gift</th></tr></thead><tbody>${rows}</tbody></table></div>`:empty('No ledger entries match.')}<p>${r.page?link(href(r.page-1),'Previous'):''} ${r.more?link(href(r.page+1),'Next'):''}</p>`,'dashboard-entries')
+ return box('Dashboard ledger entries',`<p>${link(dashboardHref(r.year,r.filters),'Back to dashboard')} · Fiscal ${r.year}, ${e(r.period)} period${r.cohort?` · ${e(r.cohort)} donors`:''} · ${e(r.dimension)} ${e(r.key||'all / unassigned')}.</p>${filter}<p>${money(r.totalCents)} across ${r.count} signed allocation entries. A split payment appears only for its matching part; refunds and reversals subtract on their entry dates.</p>${download?`<p>${download} · Includes matching gifts from all pages.</p>`:''}${rows?`<div class="scroll"><table class="stack"><thead><tr><th>Donor · date</th><th>Fund</th><th>Campaign</th><th>Contribution</th><th>Gift</th></tr></thead><tbody>${rows}</tbody></table></div>`:empty('No ledger entries match.')}<p>${r.page?link(href(r.page-1),'Previous'):''} ${r.more?link(href(r.page+1),'Next'):''}</p>`,'dashboard-entries')
 }

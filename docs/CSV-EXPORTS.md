@@ -169,10 +169,13 @@ replace them with a live record export.
 
 Dashboard money exports accept the resolved fiscal `year`, `period` (`current`
 or `prior`), `dimension` and `key` used by its money drilldown. They use the
-same unpaged ledger query as the dashboard. Cohort-specific money, goal,
-commitment and recurring dashboard metrics remain unavailable, with a clear
-400 response for an unsupported cohort selector. This does not mark the whole
-dashboard acceptance complete.
+same unpaged ledger query as the dashboard. Owners and admins can choose a
+fiscal period and fund on the new and retained donor ledger drilldowns and
+select **Download gifts CSV** from any page. The link carries the `cohort`
+and the acknowledgment filters from the dashboard. Cohort membership uses
+organization-wide fiscal giving. The selected fund and acknowledgment filters
+apply to the ledger entries. Each gift appears once, with signed net cents and
+allocations from the selected entries, including any refunds and reversals.
 
 
 Retention exports accept the native report's period and scopes plus `cohort`:

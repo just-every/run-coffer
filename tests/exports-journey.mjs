@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {createHash,createHmac,generateKeyPairSync,randomUUID,sign} from 'node:crypto'
-import {run,donor,reviewed,archive,restore,installation} from './harness.mjs'
+import {run,donor,reviewed,settings,archive,restore,installation} from './harness.mjs'
 import {exportsBrowser} from './exports-browser.mjs'
 
 const types=['constituents','gifts','pledges','plans','consent','interactions','tasks','opportunities']
@@ -293,7 +293,7 @@ async function reportExports(h,{main,split,reversed,property,result,member,admin
  const dashboardFund='report=dashboard-money&year=2024&dimension=fund&key=synthetic-coffer-10'
  const fundFile=await download(h,'gifts',dashboardFund)
  assert.equal(Number(fundFile.rows[0].amount_cents),10001)
- await get('/api/coffer/exports/gifts.csv?report=dashboard-money&cohort=new',{status:400})
+ await get('/api/coffer/exports/gifts.csv?report=dashboard-money&cohort=missing',{status:400})
  const retained=await get('/api/coffer/retention?year=2025')
  for(const cohort of ['all','retained','new','lapsed','recaptured','adjustments','upgraded','downgraded','unchanged']){
   const group=cohort==='all'?retained.totals:cohort==='adjustments'?retained.adjustments:retained.groups[cohort]??retained.movements[cohort]
@@ -431,8 +431,91 @@ async function reportExports(h,{main,split,reversed,property,result,member,admin
   if(!events.more)break
  }
  assert.ok(audit);assert.equal(JSON.parse(audit.detail).rowCount,55);assert.equal(JSON.parse(audit.detail).reportCents,5555)
+ const cohortCases=await dashboardCohortExports(h,{member,admin})
  if(process.env.COFFER_EXPORTS_BROWSER){
   const {reportExportsBrowser}=await import('./exports-browser.mjs')
-  await reportExportsBrowser(h,{headers,query:large},process.env.COFFER_EXPORTS_BROWSER)
+  await reportExportsBrowser(h,{headers,query:large,cohortCases},process.env.COFFER_EXPORTS_BROWSER)
  }
+}
+
+async function dashboardCohortExports(h,{member,admin}){
+ const get=(path,options={})=>h.get(path,{...options,headers})
+ const command=(name,input)=>h.command(name,input,{headers})
+ const current=await get('/api/coffer/settings')
+ await command('settings.update',{...settings,version:current.version,fiscalYearStart:'07-01'})
+ const person=await donor(h,'synthetic-coffer-dashboard-cohort')
+ const fund='Community Programs & Outreach',otherFund='Youth Fund'
+ const gift=(amount,receivedOn,extra={fund})=>command('gift.record',{donorId:person.id,amount,receivedOn,method:'check',goods:'none',...extra})
+ const acknowledge=(giftId,method='letter')=>command('gift.acknowledge',{
+  giftId,version:0,acknowledgedOn:'2025-06-30',method,notes:'Thanked the donor for their contribution.',
+ })
+ const reverse=(giftId,reversedOn)=>command('gift.reverse',{giftId,reversedOn,reason:'Returned contribution'})
+ const split=await gift('5.55','2025-06-29',{allocations:[{fund,amountCents:251},{fund:otherFund,amountCents:304}]})
+ const reversed=await gift('4.01','2024-07-01',{allocations:[{fund,amountCents:177},{fund:otherFund,amountCents:224}]})
+ await acknowledge(split.id)
+ await acknowledge(reversed.id)
+ await reverse(reversed.id,'2025-06-30')
+ const regular=[]
+ for(let i=0;i<50;i++){
+  const record=await gift('1.01','2025-05-01')
+  regular.push(record.id)
+  await acknowledge(record.id)
+ }
+ await gift('2.01','2025-06-30')
+ await acknowledge((await gift('3.01','2025-06-30')).id,'handwritten note')
+ // The donor is retained the following fiscal year through a gift outside both filters.
+ await gift('9.01','2025-07-01',{fund:otherFund})
+ const cases=[
+  {year:'2024',cohort:'new',period:'current'},
+  {year:'2025',cohort:'retained',period:'prior'},
+ ]
+ for(const input of cases){
+  const filters={ackStatus:'acknowledged',ackMethod:'letter',ackFrom:'2025-06-30',ackThrough:'2025-06-30'}
+  const query=new URLSearchParams({...input,dimension:'fund',key:fund,...filters})
+  const path='/api/coffer/reports/dashboard/entries?'+query
+  const first=await get(path),second=await get(path+'&page=1')
+  assert.deepEqual([first.entries.length,first.more,second.entries.length,second.more],[50,true,3,false])
+  const entries=[...first.entries,...second.entries]
+  const total=50*101+251
+  for(const page of [first,second])assert.deepEqual([String(page.year),page.period,page.cohort,page.key,page.filters,page.count,page.totalCents],
+   [input.year,input.period,input.cohort,fund,filters,53,total])
+  assert.deepEqual(entries.map(e=>[e.gift_id,e.amount_cents]).sort(),
+   [[split.id,251],[reversed.id,177],[reversed.id,-177],...regular.map(id=>[id,101])].sort())
+  assert.ok(entries.every(e=>e.fund===fund&&e.donor_id===person.id))
+  assert.equal(new Set(entries.map(e=>e.id)).size,53)
+  const exportQuery=new URLSearchParams({report:'dashboard',...Object.fromEntries(query)})
+  const preview=await get('/api/coffer/exports/preview?type=gifts&'+exportQuery)
+  const file=await download(h,'gifts',exportQuery,{as:admin.cookie,headers:{'x-test-now':'2026-10-18T16:00:01Z'}})
+  const pagedFile=await download(h,'gifts',exportQuery+'&page=1')
+  assert.deepEqual(pagedFile.rows,file.rows)
+  assert.equal(file.rows.length,52,'The two signed entries for the reversed gift produce one gift record')
+  for(const row of file.rows){
+   const selected=entries.filter(e=>e.gift_id===row.id)
+   assert.ok(selected.length)
+   const cents=selected.reduce((sum,e)=>sum+e.amount_cents,0)
+   assert.equal(Number(row.amount_cents),cents)
+   assert.deepEqual(JSON.parse(row.allocations),[{fund,campaign_id:null,amount_cents:cents,net_cents:cents}])
+  }
+  assert.deepEqual(file.rows.map(r=>r.id).sort(),[...new Set(entries.map(e=>e.gift_id))].sort())
+  assert.equal(file.rows.reduce((sum,row)=>sum+Number(row.amount_cents),0),total)
+  assert.equal(preview.reportCents,total)
+  const parameters={year:Number(input.year),period:input.period,dimension:'fund',key:fund,cohort:input.cohort,...filters,metric:'money'}
+  assert.deepEqual(preview.selection.parameters,parameters)
+  const filename=decodeURIComponent(file.response.headers.get('content-disposition'))
+  assert.ok(filename.includes('cohort='+input.cohort)&&filename.includes('period='+input.period))
+  const audit=(await get('/api/coffer/audit?action=export.csv')).rows.map(event=>JSON.parse(event.detail))
+   .find(event=>event.selection.parameters?.cohort===input.cohort&&event.selection.parameters.key===fund)
+  assert.ok(audit)
+  assert.deepEqual([audit.rowCount,audit.reportCents,audit.selection.parameters],[52,total,parameters])
+  await get('/api/coffer/exports/gifts.csv?'+exportQuery,{as:member.cookie,status:403})
+  const memberPage=await h.request('/app/reports/dashboard?'+query+'&view=entries',{as:member.cookie,headers})
+  assert.equal(memberPage.status,200)
+  assert.doesNotMatch(await memberPage.text(),/Download gifts CSV/)
+  Object.assign(input,{filters,fund})
+ }
+ const adjustmentQuery=new URLSearchParams({report:'dashboard-money',year:'2025',cohort:'retained',fund})
+ await reverse(split.id,'2025-07-01')
+ const adjustment=await download(h,'gifts',adjustmentQuery)
+ assert.deepEqual(adjustment.rows.map(r=>[r.id,r.amount_cents]),[[split.id,'-251']])
+ return cases
 }

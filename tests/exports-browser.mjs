@@ -47,7 +47,7 @@ export async function exportsBrowser(h,{listId,headers},directory){
 }
 
 
-export async function reportExportsBrowser(h,{headers,query},directory){
+export async function reportExportsBrowser(h,{headers,query,cohortCases},directory){
  await mkdir(directory,{recursive:true})
  await withBrowserWorker(h,async(context,origin)=>{
   await context.setExtraHTTPHeaders({cookie:h.owner,...headers})
@@ -80,6 +80,34 @@ export async function reportExportsBrowser(h,{headers,query},directory){
    const taxFile=await taxPending;assert.match(taxFile.suggestedFilename(),/report-tax.*report-records/);assert.equal(await taxFile.failure(),null)
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    await page.screenshot({path:`${directory}/report-export-selection-${width}.png`,fullPage:true})
+   for(const {year,cohort,period,filters,fund} of cohortCases){
+    await page.goto(origin+'/app/reports/dashboard?'+new URLSearchParams({year,...filters}))
+    await page.locator(`a[href*="cohort=${cohort}"]`).click()
+    await page.getByRole('heading',{name:'Dashboard ledger entries',exact:true}).waitFor()
+    await page.getByLabel('Fund',{exact:true}).selectOption(fund)
+    await page.getByLabel('Fiscal period',{exact:true}).selectOption(period)
+    await page.getByRole('button',{name:'View entries',exact:true}).click()
+    const download=page.getByRole('link',{name:'Download gifts CSV',exact:true})
+    const firstHref=await download.getAttribute('href')
+    await page.getByRole('link',{name:'Next',exact:true}).click()
+    assert.equal(new URL(page.url()).searchParams.get('page'),'1')
+    assert.equal(await page.getByLabel('Fund',{exact:true}).inputValue(),fund)
+    assert.equal(await page.getByLabel('Fiscal period',{exact:true}).inputValue(),period)
+    assert.equal(await download.getAttribute('href'),firstHref)
+    const selected=new URL(firstHref,origin).searchParams
+    for(const [key,value] of Object.entries({report:'dashboard',year,cohort,period,dimension:'fund',key:fund,...filters}))assert.equal(selected.get(key),value)
+    assert.equal(selected.has('page'),false)
+    assert.equal(await page.locator('#dashboard-entries tbody tr').count(),3)
+    const cohortPending=page.waitForEvent('download')
+    await download.click()
+    const cohortFile=await cohortPending
+    assert.match(cohortFile.suggestedFilename(),/report-dashboard.*report-records/)
+    assert.equal(await cohortFile.failure(),null)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await page.screenshot({path:`${directory}/DATA-004-dashboard-${cohort}-${width}.png`,fullPage:true})
+    await page.getByRole('link',{name:'Previous',exact:true}).click()
+    assert.equal(await page.locator('#dashboard-entries tbody tr').count(),50)
+   }
   }
   await page.close()
  })

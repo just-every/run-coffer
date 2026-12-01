@@ -1,5 +1,6 @@
-import { acknowledgmentFilters, acknowledgmentPredicate } from './acknowledgment-filters'
-import { all, choice, fail, integer, type Context, type Row } from './db'
+import { acknowledgmentPredicate } from './acknowledgment-filters'
+import { all, choice, integer, type Context, type Row } from './db'
+import { retentionKindSql, retentionRecordSelection } from './retention'
 import { retentionScope } from './retention-scope'
 import { DASHBOARD_DIMENSIONS, type DashboardDimension } from './dashboard-goals'
 import { CHANNEL_LABELS } from './attribution'
@@ -28,17 +29,23 @@ export async function dashboardLedger(c: Context, from: string, through: string,
  return all(c,selection.query,...selection.params)
 }
 
-export async function dashboardMoneySelection(c:Context,url:URL) {
- const scope=await dashboardScope(c,url)
+export async function dashboardMoneySelection(c:Context,url:URL,scope?:Awaited<ReturnType<typeof dashboardScope>>) {
+ scope??=await dashboardScope(c,url)
  const period=choice(url.searchParams.get('period')||'current',['current','prior'] as const,'period')
- const dimension=choice(url.searchParams.get('dimension')||'organization',DASHBOARD_DIMENSIONS,'dimension')
- const key=url.searchParams.get('key')??''
- // Cohort exports need the cohort's own consistent membership before they ship.
- if(url.searchParams.get('cohort'))fail('INPUT','Dashboard cohort export is not implemented.',400)
+ const cohort=choice(url.searchParams.get('cohort')||'',['','new','retained','lapsed','recaptured'] as const,'cohort')
+ const fund=cohort?url.searchParams.get('fund')||'':''
+ const dimension=choice(url.searchParams.get('dimension')||(fund?'fund':'organization'),DASHBOARD_DIMENSIONS,'dimension')
+ const key=url.searchParams.get('key')??(dimension==='fund'?fund:'')
  const selection=dashboardLedgerSelection(period==='prior'?scope.priorStart:scope.start,period==='prior'?scope.priorEnd:scope.end,url)
  const column={organization:"''",fund:'r.fund',campaign:"COALESCE(r.campaign_id,'')",appeal:"COALESCE(r.appeal,'')",channel:"COALESCE(r.channel,'')",form:"COALESCE(r.form_id,'')",month:'substr(r.received_on,6,2)'}[dimension]
- return {query:`SELECT * FROM (${selection.query}) r WHERE ${column}=?`,params:[...selection.params,key],
-  parameters:{year:scope.year,period,dimension,key,...selection.parameters},scope}
+ // Determine membership from organization-wide giving. Fund and thank-you filters select the entries.
+ const donors=cohort?retentionRecordSelection(scope):null
+ const predicate=donors?`AND r.donor_name IS NOT NULL AND r.donor_id IN
+  (SELECT donorId FROM (${donors.query}) WHERE (${retentionKindSql})=?)`:''
+ return {query:`SELECT * FROM (${selection.query}) r WHERE ${column}=? ${predicate} ORDER BY r.received_on DESC,r.id,r.position`,
+  params:[...selection.params,key,...(donors?[...donors.params,cohort]:[])],
+  parameters:{year:scope.year,period,dimension,key,...(cohort?{cohort}:{}),...selection.parameters},scope,
+  period,dimension,key,cohort:cohort||null,filters:selection.parameters}
 }
 
 export function dashboardGroup(row: Row, dimension: DashboardDimension): [string,string] {
@@ -55,21 +62,11 @@ export function dashboardGroup(row: Row, dimension: DashboardDimension): [string
 
 /** Same entries and predicate supply both every amount and its public drilldown. */
 export async function dashboardEntries(c: Context, url: URL) {
- const scope = await dashboardScope(c,url)
- const period = choice(url.searchParams.get('period') || 'current', ['current','prior'] as const, 'period')
- const dimension = choice(url.searchParams.get('dimension') || 'organization', DASHBOARD_DIMENSIONS, 'dimension')
- const key = url.searchParams.get('key') ?? '', page = integer(Number(url.searchParams.get('page') ?? 0),'Page',0,100000)
- let entries = (await dashboardLedger(c,period==='prior'?scope.priorStart:scope.start,period==='prior'?scope.priorEnd:scope.end,url))
-  .filter(r => dashboardGroup(r,dimension)[0] === key)
- const cohort = url.searchParams.get('cohort')
- if(cohort) {
-  const { retention } = await import('./retention')
-  const q = new URL(url);q.search='';q.searchParams.set('basis','fiscal');q.searchParams.set('year',String(scope.year))
-  const r = await retention(c,q), kind = choice(cohort,['new','retained','lapsed','recaptured'] as const,'cohort')
-  const ids = new Set(r.groups[kind].rows.map(d=>d.donorId));entries=entries.filter(e=>ids.has(e.donor_id)&&e.donor_name!==null)
- }
+ const page = integer(Number(url.searchParams.get('page') ?? 0),'Page',0,100000)
+ const {query,params,scope,period,dimension,key,cohort,filters}=await dashboardMoneySelection(c,url)
+ const entries=await all(c,query,...params)
  const totalCents = entries.reduce((n,r)=>n+Number(r.amount_cents),0)
  // Anonymous ledger facts reconcile without leaking their donor identity or reference.
- const safe = entries.map(r => r.donor_name === null ? {...r,donor_id:null,reference:null} : r)
- return {filters:acknowledgmentFilters(Object.fromEntries(url.searchParams)),year:scope.year,period,dimension,key,cohort:cohort??null,totalCents,count:entries.length,page,more:entries.length>(page+1)*50,entries:safe.slice(page*50,(page+1)*50)}
+ const safe = entries.slice(page*50,(page+1)*50).map(r => r.donor_name === null ? {...r,donor_id:null,reference:null} : r)
+ return {filters,year:scope.year,period,dimension,key,cohort,totalCents,count:entries.length,page,more:entries.length>(page+1)*50,entries:safe}
 }

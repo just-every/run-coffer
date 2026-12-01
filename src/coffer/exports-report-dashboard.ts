@@ -1,6 +1,5 @@
 import { choice, type Context } from './db'
-import { dashboardScope, dashboardLedgerSelection, dashboardMoneySelection } from './dashboard-ledger'
-import { retentionRecordSelection } from './retention'
+import { dashboardScope, dashboardMoneySelection } from './dashboard-ledger'
 import { prospectRecordSelection } from './major-gifts'
 import { retentionExportSelection } from './exports-report-retention'
 import { recurringExportSelection } from './exports-report-recurring'
@@ -37,15 +36,13 @@ export async function dashboardExportSelection(c:Context,url:URL) {
     'forecastCents',COALESCE(SUM(CASE WHEN closed_on IS NULL THEN (expected_amount_cents*probability_percent+50)/100 ELSE 0 END),0)) FROM report_entries)`,
   })
  }
- if(metric==='money'){
-  const source=await dashboardMoneySelection(c,url)
-  return selectedReport(c,'dashboard','gifts',{...source,timezone:scope.timezone,current,parameters:{...source.parameters,metric}})
+ const moneyUrl=new URL(url)
+ if(metric==='new-donor-money'){
+  moneyUrl.searchParams.set('cohort','new')
+  moneyUrl.searchParams.set('period','current')
+  moneyUrl.searchParams.set('dimension','organization')
+  moneyUrl.searchParams.set('key','')
  }
- const cohort=await retentionRecordSelection(c,query),ledger=dashboardLedgerSelection(scope.start,scope.end,url)
- return selectedReport(c,'dashboard','gifts',{
-  query:`WITH cohorts AS MATERIALIZED (${cohort.query}) SELECT l.* FROM (${ledger.query}) l
-   WHERE l.donor_name IS NOT NULL AND l.donor_id IN(SELECT donorId FROM cohorts WHERE currentCents>0 AND priorCents<=0 AND earlierCents<=0)`,
-  params:[...cohort.params,...ledger.params],timezone:scope.timezone,current,
-  parameters:{year:scope.year,metric,...ledger.parameters},
- })
+ const source=await dashboardMoneySelection(c,moneyUrl,scope)
+ return selectedReport(c,'dashboard','gifts',{...source,timezone:scope.timezone,current,parameters:{...source.parameters,metric}})
 }
