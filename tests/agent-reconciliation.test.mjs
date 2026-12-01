@@ -144,7 +144,7 @@ test('DEV-001: scheduled reconciliation flags unconfirmed cash and check deposit
    return id
   }
   const check=await makeBatch('check',[['Reading','25'],['Meals','15']])
-  const cash=await makeBatch('cash',[['Reading','10']])
+  const cash=await makeBatch('cash',[['Reading','6'],['Reading','4']])
   await makeBatch('cash',[['Meals','5']],false)
   const reconcile='/api/coffer/agent/reconcile',deposit='/app/payouts/batches/'+check
   const postings=async()=> (await h.get(reconcile)).issues.filter(i=>i.kind==='batch_posting')
@@ -164,6 +164,7 @@ test('DEV-001: scheduled reconciliation flags unconfirmed cash and check deposit
   assert.equal(checkIssue.evidence.depositUrl,deposit)
   assert.equal(checkIssue.evidence.amountCents,4000)
   assert.deepEqual(checkIssue.evidence.funds,[{fund:'Meals',amountCents:1500},{fund:'Reading',amountCents:2500}])
+  assert.deepEqual(cashIssue.evidence.funds,[{fund:'Reading',amountCents:1000}])
   assert.doesNotMatch(JSON.stringify(checkIssue.evidence),/Batch Supporter|batch-check-/)
   assert.equal(checkIssue.proposed.action,'review')
   await h.api(reconcile+'/apply',{id:checkIssue.id},{status:409})
@@ -211,6 +212,14 @@ test('DEV-001: scheduled reconciliation flags unconfirmed cash and check deposit
   await tick('2026-10-19T13:00:00Z')
   assert.equal((await postings()).length,2,'A confirmed posting stays cleared on replay')
   assert.match(await (await h.request('/app/agent/reconcile')).text(),/Batch posting confirmed/)
+
+  const backlog=[]
+  for(let i=0;i<51;i++)backlog.push(await makeBatch('cash',[['Meals','1']]))
+  await tick('2026-10-20T13:00:00Z')
+  const scan=await h.get(reconcile)
+  assert.equal(JSON.parse(scan.lastRun.summary).checkedBatches,53)
+  assert.deepEqual(scan.issues.filter(i=>i.kind==='batch_posting'&&i.state==='open').map(i=>i.source_id).sort(),backlog.sort(),
+   'The scheduler records every unconfirmed deposit across result pages')
  },{entry:'tests/automation-worker.ts',triggerHandlers:true,outbound,bindings})
 })
 

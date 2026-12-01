@@ -3191,7 +3191,7 @@
       "executable": false
     },
     "src/coffer/agent/reconciliation.ts": {
-      "sha256": "4091bdd308ec09ac207c76344f70e4d6370cecd67526119af5e20a314f47a888",
+      "sha256": "e6b78089ba00e49f24333420dc2d9d988d1f28da1e6cb3a98f60ca125afc7ce2",
       "executable": false
     },
     "src/coffer/agent/recovery-notices-rules.ts": {
@@ -4363,7 +4363,7 @@
       "executable": false
     },
     "src/coffer/payments/batch-deposits.ts": {
-      "sha256": "aad479a80ef89b05483b926965acfcd512df674f8472ca9de341d4fc27616143",
+      "sha256": "48e6d5f6ce30c00b32dff1439c7e2c7410b53093e6bb8a2a53e17e710bd9236d",
       "executable": false
     },
     "src/coffer/payments/batch-ui.ts": {
@@ -7343,7 +7343,7 @@
       "executable": false
     },
     "tests/agent-reconciliation.test.mjs": {
-      "sha256": "eb716a2f6dc8b01c44bdc83e636e5524db60907952e216d68f021099719d13ac",
+      "sha256": "dbb9fef8a79970336d9116b20a590e4c3ac67d62003fe0d8148d603d86190c49",
       "executable": false
     },
     "tests/agent-recovery.test.mjs": {

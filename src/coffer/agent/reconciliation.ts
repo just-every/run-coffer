@@ -7,7 +7,7 @@ import { syncCharge } from '../payments/charges'
 import { settings } from '../settings'
 import { payoutDetail } from '../payments/payouts'
 import { payoutJournal } from '../payments/exports'
-import { batchDeposit, batchPostingConfirmed, closedBatchAccounting } from '../payments/batch-deposits'
+import { batchPostingConfirmed, countClosedBatchDeposits, unconfirmedBatchDeposits } from '../payments/batch-deposits'
 import { reconciliationPosting, type PaymentsEnv } from '../payments/pantry'
 import { activityStatement } from './activity'
 import { quickbooksKinds, scanQuickbooks } from './reconcile-quickbooks'
@@ -30,7 +30,7 @@ async function findingStatement(c: Context, finding: Finding, when=sql('1')): Pr
 async function save(c: Context, finding: Finding) {
  await commit(c,[await findingStatement(c,finding)])
 }
-const resolveFindings = (sourceId:string,kinds:string[],findings:Finding[],when=sql('1')) => sql(`UPDATE cf_agent_issues SET state='resolved' WHERE state='open' AND source_id=? AND kind IN (SELECT value FROM json_each(?)) AND kind NOT IN (SELECT value FROM json_each(?)) AND (${when.sql})`,sourceId,JSON.stringify(kinds),JSON.stringify(findings.map(f=>f.kind)),...when.params)
+const resolveFindings = (sourceId:string,kinds:string[],findings:Finding[]) => sql(`UPDATE cf_agent_issues SET state='resolved' WHERE state='open' AND source_id=? AND kind IN (SELECT value FROM json_each(?)) AND kind NOT IN (SELECT value FROM json_each(?))`,sourceId,JSON.stringify(kinds),JSON.stringify(findings.map(f=>f.kind)))
 async function observed(c: Context, sourceId:string, kinds:string[], findings:Finding[]) {
  await commit(c,[resolveFindings(sourceId,kinds,findings)])
  for(const finding of findings) await save(c,finding)
@@ -39,27 +39,28 @@ const review=(sourceId:string,kind:string,summary:string,why:string,evidence:Row
 const batchPostingKind='batch_posting'
 
 async function checkBatchPostings(c: Context) {
- const batches=await closedBatchAccounting(c)
- const open=new Set((await all(c,"SELECT source_id FROM cf_agent_issues WHERE kind=? AND state='open'",batchPostingKind)).map(row=>row.source_id))
- for(const {id,confirmed} of batches) {
-  if(confirmed) {
-   if(open.has(id))await observed(c,id,[batchPostingKind],[])
-   continue
-  }
-  const {batch,splits,posting,qboPosting}=await batchDeposit(c,id)
-  const method=batch.method==='check'?'Check':'Cash'
-  const finding=review(id,batchPostingKind,`${method} batch ${posting || qboPosting?'posting is unconfirmed':'has no accounting posting'}.`,
-   'Coffer has a closed deposit but no confirmed Pantry journal or QuickBooks deposit for it.',{
-    batchId:id,method:batch.method,receivedOn:batch.received_on,amountCents:batch.expected_cents,
-    funds:splits.map(split=>({fund:split.fund,amountCents:split.gross_cents})),
-    postingStates:{pantry:posting?.state??null,quickbooks:qboPosting?.state??null},
-    depositUrl:'/app/payouts/batches/'+encodeURIComponent(id),
-   },'Review or submit the deposit through Payments.')
-  // A posting may be confirmed in Payments while this check reads the fund evidence.
-  const posted=batchPostingConfirmed(id)
-  await commit(c,[resolveFindings(id,[batchPostingKind],[],posted),await findingStatement(c,finding,sql(`NOT ${posted.sql}`,...posted.params))])
+ const checkedBatches=await countClosedBatchDeposits(c)
+ let after=''
+ for(;;) {
+  const batches=await unconfirmedBatchDeposits(c,after)
+  if(!batches.length)break
+  const statements=await Promise.all(batches.map(batch=>{
+   const method=batch.method==='check'?'Check':'Cash'
+   const state=batch.pantry_state || batch.quickbooks_state?'posting is unconfirmed':'has no accounting posting'
+   const finding=review(batch.id,batchPostingKind,`${method} batch ${state}.`,
+    'Coffer has a closed deposit but no confirmed Pantry journal or QuickBooks deposit for it.',{
+     batchId:batch.id,method:batch.method,receivedOn:batch.received_on,amountCents:batch.expected_cents,
+     funds:batch.funds,postingStates:{pantry:batch.pantry_state,quickbooks:batch.quickbooks_state},
+     depositUrl:'/app/payouts/batches/'+encodeURIComponent(batch.id),
+    },'Review or submit the deposit through Payments.')
+   // A posting can be confirmed after the fund evidence is read.
+   return findingStatement(c,finding,sql(`NOT ${batchPostingConfirmed('?')}`,batch.id))
+  }))
+  await commit(c,statements)
+  after=batches[batches.length-1].id
  }
- return batches.length
+ await commit(c,[sql(`UPDATE cf_agent_issues SET state='resolved' WHERE state='open' AND kind=? AND ${batchPostingConfirmed('cf_agent_issues.source_id')}`,batchPostingKind)])
+ return checkedBatches
 }
 
 async function* authorizedPages(c:Context,env:PaymentsEnv,path:string) {
