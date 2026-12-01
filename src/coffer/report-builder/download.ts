@@ -1,6 +1,7 @@
 import { requireRole } from '../auth'
 import { csv } from '../csv'
 import { commit, event, fail, type Context } from '../db'
+import { exportCampaignSlugs } from './campaign-filters'
 import { readBuilderReport } from './read'
 import { savedReport } from './store'
 import { workbook } from './workbook'
@@ -11,8 +12,9 @@ export async function builderDownload(c:Context,url:URL):Promise<Response|null> 
  requireRole(c.actor,['owner','admin'],'export saved reports')
  const saved=await savedReport(c,url.searchParams.get('id')||'')
  if(format==='json'){
+  const campaignSlugs=await exportCampaignSlugs(c,saved.definition)
   await commit(c,[event(c,'report.definitionExport','saved_report',saved.id,null,{version:saved.version})])
-  return new Response(JSON.stringify({format:'coffer-report',name:saved.name,definition:saved.definition},null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="coffer-report-definition.json"'}})
+  return new Response(JSON.stringify({format:'coffer-report',name:saved.name,definition:saved.definition,...campaignSlugs},null,2),{headers:{...headers,'content-type':'application/json','content-disposition':'attachment; filename="coffer-report-definition.json"'}})
  }
  if(!['csv','xlsx'].includes(format))fail('INPUT','Choose CSV, Excel or JSON.',400)
  const data=await readBuilderReport(c,url),columns=data.definition.columns,rows=data.rows.map(r=>columns.map(k=>{

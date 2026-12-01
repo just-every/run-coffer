@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "905089c2fe76cd9aa7721bfba7988d7cb223462952f7b7582beb6ea6fa9a30b0",
+      "sha256": "1f5e29491657a748dce7ad76f9c7b1553ca4412e064a8364a2ae7bbcbc882f06",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "01f469c1018f6e8f4569ea2af432b133dda857c30154c76b3413d4aab9dcd50f",
+      "sha256": "e0f779b328843784ecda27460ef0c354719b1439fc0f5b73e1b020f614389945",
       "executable": false
     },
     "deploy-demo.json": {
@@ -627,7 +627,7 @@
       "executable": false
     },
     "docs/CSV-EXPORTS.md": {
-      "sha256": "8d32b064356f9cf96aa8ef3f835d1070cacf724458f5a28fd30638b5accfaa4b",
+      "sha256": "3ab44a3354476ef7a1308f18a9e44eacc893f83610fe36787085008b48635774",
       "executable": false
     },
     "docs/CUSTOM-FIELDS.md": {
@@ -4714,6 +4714,10 @@
       "sha256": "052b6191be777f63fc508c989fb9aa62e2fe0ad23e95e2a03aa1c66ec77eb59e",
       "executable": false
     },
+    "src/coffer/report-builder/campaign-filters.ts": {
+      "sha256": "0d7dc1967bdf03740382caaa413d297288ad362183c5021d746a5ecb55f59484",
+      "executable": false
+    },
     "src/coffer/report-builder/choice-renames.ts": {
       "sha256": "7c102d57f4472c6819eaafbd6e5128b1bce04b88f11d8be5c6ba6e9992636c87",
       "executable": false
@@ -4727,7 +4731,7 @@
       "executable": false
     },
     "src/coffer/report-builder/download.ts": {
-      "sha256": "b5d8eafdf2f1baecdd034c4a8167648b0ab4f80077a8aaa3867b02339b3dfb6b",
+      "sha256": "0e19ebd30f620660f7395dc4883c0cc156a799594a90965a32b23d157d29e59f",
       "executable": false
     },
     "src/coffer/report-builder/read.ts": {
@@ -4735,7 +4739,7 @@
       "executable": false
     },
     "src/coffer/report-builder/store.ts": {
-      "sha256": "d65759c9823d49e7e6f93b4d074717765cf0bbd94c0ce11b23c5651ce58c3345",
+      "sha256": "30c7892a3decf3472afb00f085c1c2bc89845cf87b6b4bcf58edc5a381c45bca",
       "executable": false
     },
     "src/coffer/report-builder/workbook.ts": {
@@ -8235,7 +8239,7 @@
       "executable": false
     },
     "tests/report-builder-journey.mjs": {
-      "sha256": "e68b390e738e6dbe6d263d2e594909f9b52cc82721fce1ed56bd00973eb887d6",
+      "sha256": "1cf06f4434c64444dbaceeba92643ae1423e1f6143ebcde0b4dee71d4a8708e7",
       "executable": false
     },
     "tests/report-schedules-browser.mjs": {

@@ -7,6 +7,7 @@ import {builderBrowser,campaignSplitBrowser,periodBalanceBrowser} from './report
 
 const headers={'x-test-now':'2026-10-18T02:00:00.000Z'},options={headers}
 const definition={recordType:'gifts',columns:['id','received_on','fund','amount_cents'],groupBy:['fund','month'],totals:['amount_cents'],from:'2025-01-01',through:'2025-12-31',filters:[]}
+const readingCampaign=(h,name,slug)=>h.api('/api/coffer/giving/campaigns',{name,slug,fund:'Library',description:'Library support',goal:'1000'},options)
 async function seed(h){
  await reviewed(h)
  const d=await donor(h,'Marisol Alvarez',{email:null})
@@ -20,8 +21,7 @@ async function seed(h){
 
 async function campaignSplitJourney(h){
  const d=await donor(h,'Campaign split donor',{email:null})
- const campaign=(name,slug)=>h.api('/api/coffer/giving/campaigns',{name,slug,fund:'Library',description:'Library support',goal:'1000'},options)
- const spring=await campaign('Spring reading','spring-reading'),summer=await campaign('Summer reading','summer-reading')
+ const spring=await readingCampaign(h,'Spring reading','spring-reading'),summer=await readingCampaign(h,'Summer reading','summer-reading')
  const gift=(amount,split)=>h.command('gift.record',{donorId:d.id,amount,receivedOn:'2024-11-10',method:'check',goods:'none',...split},options)
  const split=await gift('123.45',{allocations:[{campaignId:spring.id,amountCents:10001},{campaignId:summer.id,amountCents:2344}]})
  const direct=await gift('7.03',{fund:'Library',campaignId:spring.id})
@@ -67,10 +67,31 @@ async function campaignSplitJourney(h){
  await assertReport(grouped,[[split.id,null,0],[direct.id,spring.id,703],[unattributed.id,null,29]],
   [...november,[spring.id,'2025-02',1,-10001],[summer.id,'2025-02',1,-2344]])
  const springOnly=await save('Spring split amount',{through:'2024-11-30',filters:[
-  {field:'amount_cents',operator:'eq',value:10001},{field:'campaign_id',operator:'eq',value:spring.id},{field:'fund',operator:'eq',value:'Library'},
+  {field:'amount_cents',operator:'eq',value:10001},{field:'campaign_id',operator:'eq',value:spring.id},
+  {field:'fund',operator:'eq',value:'Library'},{field:'campaign_id',operator:'neq',value:summer.id},
  ]})
  const springData=await assertReport(springOnly,[[split.id,spring.id,10001]],[[spring.id,'2024-11',1,10001]])
  assert.deepEqual(JSON.parse(springData.rows[0].allocations).map(a=>[a.campaign_id,a.net_cents]),[[spring.id,10001]])
+ const portable=await h.get('/api/coffer/reports/builder?id='+springOnly.id+'&download=json',options)
+ assert.deepEqual(portable.definition,springData.definition)
+ assert.deepEqual(portable.campaignSlugs,{[spring.id]:spring.slug,[summer.id]:summer.slug})
+ await run(async destination=>{
+  await destination.get('/api/coffer/reports/builder?id='+springOnly.id,{...options,status:404})
+  const missing=await destination.command('report.import',{name:'Imported spring report',document:portable},{...options,status:400})
+  assert.equal(missing.error,'REPORT_CAMPAIGN_MISSING')
+  assert.match(missing.message,/spring-reading/)
+  const campaign=await readingCampaign(destination,'Spring reading elsewhere','spring-reading')
+  const excluded=await readingCampaign(destination,'Summer reading elsewhere','summer-reading')
+  assert.notEqual(campaign.id,spring.id)
+  const person=await donor(destination,'Destination donor',{email:null})
+  const credit=await destination.command('gift.record',{donorId:person.id,amount:'100.01',receivedOn:'2024-11-10',method:'check',goods:'none',fund:'Library',campaignId:campaign.id},options)
+  const imported=await destination.command('report.import',{name:'Imported spring report',document:portable},options)
+  const data=await destination.get('/api/coffer/reports/builder?id='+imported.id,options)
+  const campaignIds={[spring.id]:campaign.id,[summer.id]:excluded.id}
+  assert.deepEqual(data.definition,{...portable.definition,filters:portable.definition.filters.map(f=>f.field==='campaign_id'?{...f,value:campaignIds[f.value]}:f)})
+  assert.deepEqual(data.rows.map(r=>[r.id,r.campaign_id,r.amount_cents]),[[credit.id,campaign.id,10001]])
+  assert.equal(data.totals.amount_cents,springData.totals.amount_cents)
+ })
  const summerOnly=await save('Summer reversal',{from:'2025-02-01',filters:[{field:'campaign_id',operator:'eq',value:summer.id}]})
  const summerData=await assertReport(summerOnly,[[split.id,summer.id,-2344]],[[summer.id,'2025-02',1,-2344]])
  assert.deepEqual(JSON.parse(summerData.rows[0].allocations).map(a=>[a.campaign_id,a.net_cents]),[[summer.id,-2344]])

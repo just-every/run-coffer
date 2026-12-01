@@ -1,5 +1,6 @@
 import { manager, requireRole } from '../auth'
 import { all, commit, event, fail, guard, id, integer, newId, one, sql, text, type Context, type Row } from '../db'
+import { importCampaignFilters } from './campaign-filters'
 import { definition, type Definition } from './definition'
 
 export const shareSql=`EXISTS(SELECT 1 FROM cf_report_shares s JOIN oa_operators o ON o.id=s.approved_by JOIN oa_operators recipient ON recipient.id=s.operator_id WHERE s.report_id=r.id AND s.operator_id=? AND s.report_version=r.version AND o.status='active' AND o.version=s.approver_version AND o.role IN ('owner','admin') AND recipient.status='active')`
@@ -20,12 +21,14 @@ export async function builderCommand(c:Context,command:string,p:Row):Promise<Row
  requireRole(c.actor,['owner','admin'],'manage saved reports')
  if(command==='report.save'||command==='report.import') {
   let input=p.definition
+  let campaignSlugs:unknown
   if(command==='report.import'){
    if(typeof p.document==='string'){try{input=JSON.parse(p.document)}catch{fail('INPUT','Choose a Coffer report JSON definition.',400)}}else input=p.document
    if(input?.format!=='coffer-report')fail('INPUT','Choose a Coffer report JSON definition.',400)
+   campaignSlugs=input.campaignSlugs
    input=input.definition
   }
-  const d=await definition(c,input),name=text(p.name,'Report name',120),reportId=command==='report.save'&&p.reportId?id(p.reportId,'Report'):newId()
+  const d=await importCampaignFilters(c,await definition(c,input),campaignSlugs),name=text(p.name,'Report name',120),reportId=command==='report.save'&&p.reportId?id(p.reportId,'Report'):newId()
   const existing=await one(c,'SELECT version FROM cf_saved_reports WHERE id=?',reportId)
   if(p.reportId&&!existing)fail('NOT_FOUND','This report does not exist.',404)
   const version=existing?integer(Number(p.version),'Report version',1):0

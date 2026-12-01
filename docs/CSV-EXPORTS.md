@@ -197,12 +197,15 @@ spending, releases and held balances.
 
 The report builder saves columns, filters, grouping and numeric totals for
 constituents, gifts, pledges, opportunities and interactions. Defined custom
-fields are selectable for each record type. Gift periods select signed ledger movements;
-fund grouping uses the actual allocations. The record download includes each
-original gift once. CSV and Excel contain the same selected records; cents stay
+fields are selectable for each record type. Gift periods select signed ledger movements.
+Fund and campaign filters and groupings use the credited allocations. The record
+download includes each original gift once. CSV and Excel contain the same selected records; cents stay
 numeric and spreadsheet text cannot become a formula. JSON definitions contain
 field selectors rather than captured result rows and can be imported into another
-installation whose matching custom fields have already been defined.
+installation whose matching custom fields have already been defined. Exported
+gift reports carry campaign page addresses for exact campaign comparisons. The
+import uses the campaign with that address in the destination and names any
+missing address before saving the report.
 
 Owners and admins export, explicitly share with an active member, and approve
 scheduled disclosures. Shared members read the current report without export or
