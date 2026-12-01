@@ -39,12 +39,15 @@ let claims=readFileSync('docs/CLAIMS.md','utf8')
 const claimMappings={
  // This clause's source evidence changes without changing approved homepage copy.
  'COMM-002':{},
+ 'GIVE-001':{
+  1:['in code','Self-hosted campaign and standalone donation forms take gifts through Stripe and write each paid gift once to the ledger with its fund, form and matched donor. Standalone forms can be embedded and record the reviewed receipt template version without attributing the gift to a campaign (`GIVE-001`, `tests/standalone-form-journey.mjs`). Managed integrations are not available yet.'],
+ },
  'GIVE-004':{
   24:['partly','Card and Link use Stripe Checkout on the installation’s own account, once or on a subscription; Apple Pay is offered on eligible devices. Ordinary one-time campaign forms now offer hosted ACH with instant verification requested, current-state settlement and return reconciliation. Live ACH qualification and broader bank, wallet and PayPal acceptance remain owed (`GIVE-004`, `tests/ach-checkout-journey.mjs`).'],
   31:['partly','The native bank checkout stays pending without a gift, receipt, recognition or raised total until independently verified success; a late insufficient-funds return appends a reversal and an owned non-ask task. A predicted clearing date and live settlement qualification remain unclaimed (`GIVE-004`, `tests/ach-checkout-journey.mjs`, `tests/ach-checkout-browser.mjs`).'],
  },
 }
-for(const id of ids)if(claims.includes('`'+id+'`')){
+for(const id of ids)if(claimMappings[id] || claims.includes('`'+id+'`')){
  const mapping=claimMappings[id]
  if(!mapping)throw Error('A changed homepage claim needs its mapped source generator: '+id)
  claims=claims.split('\n').map(line=>{

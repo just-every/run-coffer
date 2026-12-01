@@ -5,12 +5,13 @@ import { publicMembershipResponse } from '../memberships/http'
 import { fundraisingEvent } from '../fundraising-events'
 import { registrationPage } from '../ui/fundraising-events'
 import { givingEmbedScript } from './form-embed'
+import { standaloneGivingForm } from './form-configuration'
 import { givingConnection } from './connections'
 import { startPledgeCheckout, validatePledgeLink, completePledgeCheckout } from '../pledge-checkout'
 import { usd } from '../money'
 import { textLink } from './text'
 import { runtimeBindings, type Bindings } from '../../auth.server'
-import { CofferError, fail, type Context } from '../db'
+import { CofferError, fail, one, type Context } from '../db'
 import { requireRole, originGuard } from '../auth'
 import { staffPlans, staffPlanState, changeStaffPlan } from './staff-plans'
 import { createStaffPlan, staffPlanCreateState } from './staff-plan-create'
@@ -24,7 +25,7 @@ import { completed, webhook } from './webhooks'
 import { portalResponse } from './portal'
 import { campaignPage } from './ui'
 import { settings } from '../settings'
-import { campaignMediaResponse } from './media'
+import { campaignMediaResponse, givingImageResponse } from './media'
 
 const publicPath = /^\/(give(?:\/|$)|giving(?:\/|$)|api\/coffer\/giving\/webhook$)/
 const headers = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' }
@@ -95,6 +96,12 @@ export async function givingResponse(request: Request, original: Bindings): Prom
   }
   const peer = await peerResponse(request, env); if (peer) return peer
   const portal = await portalResponse(request, env); if (portal) return portal
+  const formMedia = path.match(/^\/give\/forms\/([a-z0-9-]+)\/media\/image$/)
+  if (formMedia && ['GET', 'HEAD'].includes(request.method)) {
+   const row = await one({db:env.DB},'SELECT i.* FROM cf_standalone_form_images i JOIN cf_standalone_forms f ON f.id=i.form_id WHERE f.slug=? AND f.active=1',formMedia[1])
+   if (!row) fail('not_found','That form image is not available.',404)
+   return givingImageResponse(request,row)
+  }
   const media = path.match(/^\/give\/([a-z0-9-]+)\/media\/(image|video)$/)
   if (media && ['GET', 'HEAD'].includes(request.method)) return await campaignMediaResponse(request, { db: env.DB, env }, media[1], media[2])
   if (path === '/giving/thanks' && request.method === 'GET') {
@@ -102,23 +109,28 @@ export async function givingResponse(request: Request, original: Bindings): Prom
    const response = await page(result.bankStatus==='returned'?'Bank payment returned':result.bankStatus==='failed'?'Bank payment failed':result.paid ? 'Thank you for your gift' : 'Payment is still processing', result.bankStatus==='returned'?'<p>The bank returned this payment. Its contribution has been reversed. The organization will review the return; no new debit has been requested.</p>':result.bankStatus==='failed'?'<p>The bank payment failed. No gift or receipt was created. No new debit has been requested.</p>':result.paid ? `<p>Your ${result.recurring ? 'recurring ' : ''}gift has been recorded. Thank you for your support.</p><p><a href="/giving/portal">Manage my giving</a></p>` : result.bankStatus==='processing'?'<p>Your bank payment is pending settlement. No gift or receipt is created until Stripe confirms funds. Please check this page again shortly.</p>':'<p>Stripe has not confirmed payment yet. Please check this page again shortly.</p>')
    response.headers.set('referrer-policy', 'strict-origin'); return response
   }
-  const embed = path.match(/^\/give\/([a-z0-9-]+)\/embed\.js$/)
-  if(embed && request.method==='GET') return givingEmbedScript(await campaign({db:env.DB},embed[1]))
-  const m = path.match(/^\/give\/([a-z0-9-]+)(\/checkout)?$/)
-  if (m && !m[2] && ['GET', 'HEAD'].includes(request.method)) {
-   const peerPage=url.searchParams.get('peer')?await publicPage({db:env.DB},url.searchParams.get('peer')!):null
-   if(peerPage&&peerPage.campaign.slug!==m[1])fail('peer_campaign','Choose a page in this campaign.',409)
-   const linkedText=await textLink(env,m[1],url.searchParams.get('text'))
-   const linkedEmail=await emailSource({db:env.DB},m[1],url.searchParams.get('emailSource'),url.searchParams.get('appeal'))
-   if(linkedEmail&&(peerPage||linkedText))fail('email_source','Email appeal links support ordinary campaign gifts.',409)
-   return campaignPage(await campaign({ db: env.DB }, m[1]), env, (await settings({ db: env.DB })).organisation, url.searchParams.has('cancelled'), linkedEmail?.code??await trackedAppeal({ db: env.DB }, linkedText ? linkedText.appeal : url.searchParams.get('appeal')), linkedText ? { phone: linkedText.phone, token: url.searchParams.get('text')! } : null, url.searchParams.get('embed')==='1', peerPage?.page ?? null,linkedEmail?.id??null)
+  const embed = path.match(/^\/give\/(forms\/)?([a-z0-9-]+)\/embed\.js$/)
+  if(embed && request.method==='GET') return givingEmbedScript(await (embed[1] ? standaloneGivingForm : campaign)({db:env.DB},embed[2]))
+  const m = path.match(/^\/give\/(forms\/)?([a-z0-9-]+)(\/checkout)?$/)
+  if (m?.[1] && !m[3] && ['GET','HEAD'].includes(request.method)) {
+   const source = await standaloneGivingForm({db:env.DB},m[2])
+   return campaignPage(source,env,(await settings({db:env.DB})).organisation,url.searchParams.has('cancelled'),null,null,url.searchParams.get('embed')==='1')
   }
-  if (m?.[2] && request.method === 'POST') {
+  if (m && !m[3] && ['GET', 'HEAD'].includes(request.method)) {
+   const peerPage=url.searchParams.get('peer')?await publicPage({db:env.DB},url.searchParams.get('peer')!):null
+   if(peerPage&&peerPage.campaign.slug!==m[2])fail('peer_campaign','Choose a page in this campaign.',409)
+   const linkedText=await textLink(env,m[2],url.searchParams.get('text'))
+   const linkedEmail=await emailSource({db:env.DB},m[2],url.searchParams.get('emailSource'),url.searchParams.get('appeal'))
+   if(linkedEmail&&(peerPage||linkedText))fail('email_source','Email appeal links support ordinary campaign gifts.',409)
+   return campaignPage(await campaign({ db: env.DB }, m[2]), env, (await settings({ db: env.DB })).organisation, url.searchParams.has('cancelled'), linkedEmail?.code??await trackedAppeal({ db: env.DB }, linkedText ? linkedText.appeal : url.searchParams.get('appeal')), linkedText ? { phone: linkedText.phone, token: url.searchParams.get('text')! } : null, url.searchParams.get('embed')==='1', peerPage?.page ?? null,linkedEmail?.id??null)
+  }
+  if (m?.[3] && request.method === 'POST') {
    if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) fail('form_required', 'Send the donation form.', 415)
    const values = new URLSearchParams(await givingBody(request)), input: Record<string, any> = Object.fromEntries(values)
    input.answers = Object.fromEntries([...new Set([...values.keys()].filter(k=>k.startsWith('answer.')))].map(k=>[k.slice(7),values.getAll(k).length>1?values.getAll(k):values.get(k)]))
    for(const key of Object.keys(input))if(key.startsWith('answer.'))delete input[key]
-   const session = await checkout(env, request, m[1], input)
+   const source = m[1] ? await standaloneGivingForm({db:env.DB},m[2]) : m[2]
+   const session = await checkout(env, request, source, input)
    if (typeof session.url !== 'string' || new URL(session.url).hostname !== 'checkout.stripe.com') fail('checkout_unavailable', 'This checkout is no longer available. Reload the donation page.', 409)
    return givingRedirect(session.url)
   }

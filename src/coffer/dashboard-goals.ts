@@ -27,7 +27,9 @@ export async function dashboardCommand(c: Context, command: string, p: Row): Pro
  if (p.fiscalStart !== s.fiscal_year_start) fail('VERSION', 'The fiscal calendar changed. Refresh before saving.')
  if (dimension === 'channel') choice(key, CHANNELS, 'channel')
  if (dimension === 'month' && !/^(0[1-9]|1[0-2])$/.test(key)) fail('INPUT', 'Choose a calendar month from 01 to 12.', 400)
- const reference = dimension === 'campaign' || dimension === 'form' ? guard('EXISTS(SELECT 1 FROM cf_campaigns WHERE id=?)','INPUT','Choose an existing campaign or giving form.',key) : dimension === 'appeal' ? guard('EXISTS(SELECT 1 FROM cf_appeal_codes WHERE code=?)','INPUT','Choose an existing appeal.',key) : null
+ const reference = dimension === 'form' ? guard('EXISTS(SELECT 1 FROM cf_giving_form_sources WHERE id=?)','INPUT','Choose an existing giving form.',key)
+  : dimension === 'campaign' ? guard('EXISTS(SELECT 1 FROM cf_campaigns WHERE id=?)','INPUT','Choose an existing campaign.',key)
+  : dimension === 'appeal' ? guard('EXISTS(SELECT 1 FROM cf_appeal_codes WHERE code=?)','INPUT','Choose an existing appeal.',key) : null
  await commit(c, [
   ...(reference ? [reference] : []),
   guard('EXISTS(SELECT 1 FROM cf_settings WHERE id=1 AND fiscal_year_start=?)', 'VERSION', 'The fiscal calendar changed. Refresh before saving.', s.fiscal_year_start),

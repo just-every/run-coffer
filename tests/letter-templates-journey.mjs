@@ -32,7 +32,7 @@ export async function letterTemplatesJourney(){
   // All current RCPT-007 kinds accept household tokens without changing required receipt facts.
   for(const {kind,required} of catalog.templates) {
    const sample={kind,name:'Household fields '+kind,subject:'Thank you {{household_formal_salutation|Supporter}}',body:required.map(f=>'{{'+f+'}}').join(' ')+'\n'+householdLine,...(kind==='major_gift'?{minAmount:'1000'}:{})}
-   if(kind==='campaign')continue // The real campaign template below proves the same fields.
+   if(kind==='campaign'||kind==='form')continue // These kinds require a campaign or standalone form.
    const saved=await save(sample)
    const stored=(await h.get('/api/coffer/letter-templates')).templates.find(t=>t.id===saved.id)
    assert.ok(stored.body.includes('{{household_addressee|Individual donor}}'))

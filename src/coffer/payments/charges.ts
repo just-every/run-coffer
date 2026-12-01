@@ -2,7 +2,7 @@ import { shopStripeBound } from './shops/service'
 import { bankCheckoutState } from '../giving/bank-checkout'
 import { erasureHash } from '../imports/snapshots'
 import { pledgeSessionForCharge } from '../pledge-checkout'
-import { identify, recordGift } from '../giving/recording'
+import { givingIntentSource, givingSourceAttribution, identify, recordGift } from '../giving/recording'
 import { runGiftRules } from '../gift-rules'
 import { canonicalDonor } from '../donor-merge'
 import { approvedMatch, emailCandidates, holdDonorMatch, holdErasedMatch, matchGuards } from './donor-match'
@@ -35,7 +35,7 @@ export async function syncCharge(env: GivingEnv, chargeId: string, authority?: C
  }
  const gross = cents(charge.amount), customerId = stripeId(charge.customer), pi = stripeId(charge.payment_intent)
  const refs = [charge.id, pi, stripeId(charge.invoice)].filter(Boolean)
- const savedIntent = customerId ? await one(c, 'SELECT i.*,c.fund FROM cf_giving_intents i JOIN cf_campaigns c ON c.id=i.campaign_id WHERE i.customer_id=? ORDER BY i.created_at DESC LIMIT 1', customerId) : null
+ const savedIntent = customerId ? await one(c, givingIntentSource + ' WHERE i.customer_id=? ORDER BY i.created_at DESC LIMIT 1', customerId) : null
  // Newer Stripe versions keep the recurring invoice association on InvoicePayment.
  const givingCustomer = customerId && await one(c, 'SELECT donor_id FROM cf_giving_customers WHERE customer_id=?', customerId)
  if ((givingCustomer || savedIntent) && pi) {
@@ -49,14 +49,12 @@ export async function syncCharge(env: GivingEnv, chargeId: string, authority?: C
  const now = new Date().toISOString()
  let match: any = null
  if (!gift) {
-  let intent = charge.metadata?.coffer_intent ? await one(c, 'SELECT i.*,c.fund FROM cf_giving_intents i JOIN cf_campaigns c ON c.id=i.campaign_id WHERE i.id=?', charge.metadata.coffer_intent) : savedIntent
+  let intent = charge.metadata?.coffer_intent ? await one(c, givingIntentSource + ' WHERE i.id=?', charge.metadata.coffer_intent) : savedIntent
   if (!intent && pi) {
    const payment = await stripe(env, '/payment_intents/' + encodeURIComponent(pi))
-   if (payment.metadata?.coffer_intent) intent = await one(c, 'SELECT i.*,c.fund FROM cf_giving_intents i JOIN cf_campaigns c ON c.id=i.campaign_id WHERE i.id=?', payment.metadata.coffer_intent)
+   if (payment.metadata?.coffer_intent) intent = await one(c, givingIntentSource + ' WHERE i.id=?', payment.metadata.coffer_intent)
   }
   if(intent?.payment_method==='us_bank_account'){
-   const capture=await one(c,'SELECT fund FROM cf_giving_form_intents WHERE intent_id=?',intent.id)
-   intent={...intent,fund:capture?.fund??intent.fund}
    const bank=await bankCheckoutState(env,intent,undefined,charge)
    if(bank.status!=='succeeded'&&bank.status!=='returned')return null
    if(intent.donor_id&&!(await one(c,'SELECT id FROM cf_donors WHERE id=? AND erased_at IS NULL',intent.donor_id)))return null
@@ -111,7 +109,7 @@ export async function syncCharge(env: GivingEnv, chargeId: string, authority?: C
    ...(match?matchGuards(match):[]),
    sql(`INSERT OR IGNORE INTO cf_gifts(id,version,donor_id,kind,received_on,amount_cents,method,reference,fund,goods,goods_cents,source,created_at,created_by)
     VALUES(?,1,?,'gift',?,?,'card',?,?,?,0,'stripe',?,?)`, giftId, donor.id, day(charge.created, (await settings(c)).timezone), gross, reference, fund, intent ? 'none' : 'unknown', now,intent?.staff_actor_name??'Stripe'),
-   ...(intent ? [sql('INSERT OR IGNORE INTO cf_campaign_gifts(gift_id,campaign_id) SELECT id,? FROM cf_gifts WHERE source=\'stripe\' AND reference=?', intent.campaign_id, reference), ...onlineAttribution(intent, reference), ...(!intent.staff_channel?[sql("INSERT OR IGNORE INTO cf_dashboard_gift_forms(gift_id,form_id) SELECT id,? FROM cf_gifts WHERE source='stripe' AND reference=? AND kind='gift'",intent.campaign_id,reference)]:[])] : []),
+   ...(intent ? [...givingSourceAttribution(intent,reference,true),...onlineAttribution(intent,reference)] : []),
    sql(`INSERT INTO cf_events(at,actor_id,actor_name,actor_role,action,subject_kind,subject_id,donor_id,detail)
     SELECT ?,'stripe','Stripe','agent','payments.gift','gift',id,donor_id,? FROM cf_gifts WHERE source='stripe' AND reference=? AND kind='gift'
     AND NOT EXISTS(SELECT 1 FROM cf_events WHERE action='payments.gift' AND subject_id=cf_gifts.id)`, now, JSON.stringify({ chargeId, amountCents: gross }), reference),

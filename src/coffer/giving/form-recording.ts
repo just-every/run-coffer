@@ -10,17 +10,17 @@ export function givingFormGiftStatements(intentId: string, giftId: string, donor
   WHERE g.id=? AND d.id=? AND d.erased_at IS NULL
   AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id))
   AND NOT EXISTS(SELECT 1 FROM cf_giving_form_redactions WHERE intent_id=?)`
- const pending = `SELECT f.*,i.campaign_id FROM cf_giving_form_gifts f JOIN cf_giving_form_intents i USING(intent_id)
+ const pending = `SELECT f.*,COALESCE(i.standalone_form_id,i.campaign_id) AS form_id FROM cf_giving_form_gifts f JOIN cf_giving_form_intents i USING(intent_id)
   WHERE f.gift_id=? AND f.values_applied=0 AND (${live})`
  const params = [giftId,intentId,giftId,donorId,intentId]
  const answers = `SELECT json_extract(a.value,'$.key') AS field_key,json_extract(a.value,'$.value') AS answer,
-   q.value AS question,p.form_version,p.campaign_id
+   q.value AS question,p.form_version,p.form_id
   FROM (${pending}) p,json_each(p.snapshot,'$.answers') a,json_each(p.snapshot,'$.form.questions') q
   WHERE json_extract(a.value,'$.key')=json_extract(q.value,'$.key')`
  const candidates = `SELECT a.*,CASE f.kind WHEN 'constituent' THEN ? ELSE ? END AS record_id
   FROM (${answers}) a JOIN cf_custom_fields f ON f.key=a.field_key
   AND f.kind=json_extract(a.question,'$.kind') AND f.type=json_extract(a.question,'$.type') AND f.entry=json_extract(a.question,'$.entry')`
- const source = `'Giving form '||campaign_id||' version '||form_version`
+ const source = `'Giving form '||form_id||' version '||form_version`
  return [
   sql(`INSERT OR IGNORE INTO cf_giving_form_gifts(gift_id,intent_id,form_version,snapshot,recorded_at)
    SELECT ?,intent_id,form_version,snapshot,? FROM cf_giving_form_intents WHERE intent_id=? AND (${live})`,giftId,now,intentId,intentId,giftId,donorId,intentId),

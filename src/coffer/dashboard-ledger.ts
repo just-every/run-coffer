@@ -14,12 +14,12 @@ export const dashboardScope = (c: Context, url: URL) => {
 export function dashboardLedgerSelection(from: string, through: string, url?:URL) {
  const acknowledgment=url?acknowledgmentPredicate(url,'l.gift_id'):{sql:'1',params:[],filters:{}}
  return {query:`SELECT l.*,CASE WHEN d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id) THEN d.name ELSE NULL END AS donor_name,
-  cm.name AS campaign_name,ga.appeal,a.name AS appeal_name,ch.channel,f.form_id,fc.name AS form_name
+  cm.name AS campaign_name,ga.appeal,a.name AS appeal_name,ch.channel,COALESCE(f.standalone_form_id,f.form_id) AS form_id,fc.name AS form_name
   FROM cf_fund_ledger l JOIN cf_donors d ON d.id=l.donor_id
   LEFT JOIN cf_campaigns cm ON cm.id=l.campaign_id
   LEFT JOIN cf_gift_appeals ga ON ga.gift_id=l.gift_id LEFT JOIN cf_appeal_codes a ON a.code=ga.appeal
   LEFT JOIN cf_gift_channels ch ON ch.gift_id=l.gift_id
-  LEFT JOIN cf_dashboard_gift_forms f ON f.gift_id=l.gift_id LEFT JOIN cf_campaigns fc ON fc.id=f.form_id
+  LEFT JOIN cf_dashboard_gift_forms f ON f.gift_id=l.gift_id LEFT JOIN cf_giving_form_sources fc ON fc.id=COALESCE(f.standalone_form_id,f.form_id)
   WHERE l.received_on>=? AND l.received_on<=? AND ${acknowledgment.sql} ORDER BY l.received_on DESC,l.id,l.position`,params:[from,through,...acknowledgment.params],parameters:acknowledgment.filters}
 }
 

@@ -10,12 +10,12 @@ import { amount } from './money'
 import { checkTemplate, LETTER, LETTER_REQUIRED, renderLetter, type Settings } from './settings'
 
 /** Gift-letter kinds in selection precedence: the first that applies wins. */
-export const GIFT_TEMPLATE_KINDS = ['daf', 'qcd', 'campaign', 'tribute', 'major_gift', 'first_gift', 'recurring_start'] as const
+export const GIFT_TEMPLATE_KINDS = ['daf', 'qcd', 'form', 'campaign', 'tribute', 'major_gift', 'first_gift', 'recurring_start'] as const
 export const TEMPLATE_KINDS = ['stock', ...GIFT_TEMPLATE_KINDS, 'in_kind', 'year_end'] as const
 export type TemplateKind = typeof TEMPLATE_KINDS[number]
 export const TEMPLATE_LABELS: Record<TemplateKind | 'default', string> = {
  stock: 'Publicly traded stock', daf: 'DAF sponsor grant', qcd: 'IRA distribution',
- campaign: 'Form or campaign', tribute: 'Tribute gift', major_gift: 'Major gift', first_gift: 'First gift', recurring_start: 'Recurring start',
+ form: 'Standalone donation form', campaign: 'Form or campaign', tribute: 'Tribute gift', major_gift: 'Major gift', first_gift: 'First gift', recurring_start: 'Recurring start',
  in_kind: 'In-kind gift', year_end: 'Year-end statement', default: 'Settings letter',
 }
 export const IN_KIND_FIELDS = [...GIFT_DETAIL_MERGE_FIELDS,...GIVING_DESCRIPTIVE_FIELDS,...RECOGNITION_MERGE_FIELDS,...NAME_MERGE_FIELDS, ...CONTACT_MERGE_FIELDS, ...HOUSEHOLD_MERGE_FIELDS, 'date', 'donor_name', 'gift_date', 'description', 'quantity', 'goods_statement', 'organization', 'ein']
@@ -33,8 +33,9 @@ export type TemplateUse = { template_kind: string; template_id: string | null; t
 export const settingsUse = (s: Settings): TemplateUse => ({ template_kind: 'default', template_id: null, template_version: s.version })
 export const templateUse = (t: Row | null | undefined, s: Settings): TemplateUse => t ? { template_kind: t.kind, template_id: t.id, template_version: t.version } : settingsUse(s)
 
-export const letterTemplates = (c: { db: D1Database }) => all(c, `SELECT t.*,cp.name AS campaign_name FROM cf_letter_templates t LEFT JOIN cf_campaigns cp ON cp.id=t.campaign_id
- WHERE t.active=1 ORDER BY CASE t.kind ${TEMPLATE_KINDS.map((k, i) => `WHEN '${k}' THEN ${i}`).join(' ')} END,cp.name,t.name`)
+export const letterTemplates = (c: { db: D1Database }) => all(c, `SELECT t.*,cp.name AS campaign_name,f.name AS form_name FROM cf_letter_templates t
+ LEFT JOIN cf_campaigns cp ON cp.id=t.campaign_id LEFT JOIN cf_standalone_forms f ON f.id=t.form_id
+ WHERE t.active=1 ORDER BY CASE t.kind ${TEMPLATE_KINDS.map((k, i) => `WHEN '${k}' THEN ${i}`).join(' ')} END,COALESCE(f.name,cp.name),t.name`)
 export const templateFor = (c: { db: D1Database }, kind: 'in_kind' | 'year_end' | 'stock') => one(c, 'SELECT * FROM cf_letter_templates WHERE active=1 AND kind=?', kind)
 
 /** Every save or retirement raises one template's version, so the sum moves on any change. */
@@ -57,6 +58,7 @@ export async function giftTemplates(c: { db: D1Database }, gifts: Row[]): Promis
  const earlier = (a: string) => `(${a}.received_on<g.received_on OR (${a}.received_on=g.received_on AND (${a}.created_at<g.created_at OR (${a}.created_at=g.created_at AND ${a}.id<g.id))))`
  const facts = await all(c, `SELECT g.id,g.amount_cents,
    COALESCE((SELECT campaign_id FROM cf_campaign_gifts WHERE gift_id=g.id),(SELECT form_id FROM cf_dashboard_gift_forms WHERE gift_id=g.id)) AS campaign_id,
+   (SELECT standalone_form_id FROM cf_dashboard_gift_forms WHERE gift_id=g.id) AS form_id,
    EXISTS(SELECT 1 FROM cf_gift_tributes t WHERE t.gift_id=g.id) AS tribute,
    NOT EXISTS(SELECT 1 FROM cf_gifts e WHERE e.donor_id=g.donor_id AND e.kind='gift' AND ${earlier('e')} AND NOT EXISTS(SELECT 1 FROM cf_gifts r WHERE r.reverses=e.id)) AS first_gift,
    EXISTS(SELECT 1 FROM cf_subscription_gifts sg WHERE sg.gift_id=g.id AND NOT EXISTS(SELECT 1 FROM cf_subscription_gifts o JOIN cf_gifts e ON e.id=o.gift_id WHERE o.subscription_id=sg.subscription_id AND ${earlier('e')})) AS recurring_start
@@ -68,7 +70,7 @@ export async function giftTemplates(c: { db: D1Database }, gifts: Row[]): Promis
    if (selected) chosen.set(f.id, selected)
    continue // Missing typed templates use typed built-in wording, never generic precedence.
   }
-  const applies = (t: Row) => t.kind === 'campaign' ? t.campaign_id === f.campaign_id : t.kind === 'major_gift' ? f.amount_cents >= t.min_cents : !!f[t.kind]
+  const applies = (t: Row) => t.kind === 'form' ? t.form_id === f.form_id : t.kind === 'campaign' ? t.campaign_id === f.campaign_id : t.kind === 'major_gift' ? f.amount_cents >= t.min_cents : !!f[t.kind]
   const match = GIFT_TEMPLATE_KINDS.map(kind => templates.find(t => t.kind === kind && applies(t))).find(Boolean)
   if (match) chosen.set(f.id, match)
  }
@@ -97,8 +99,10 @@ export async function letterTemplateCommand(c: Context, command: string, p: Row)
  const kind = choice(p.kind ?? existing?.kind, TEMPLATE_KINDS, 'Template kind')
  if (existing && existing.kind !== kind) fail('INPUT', 'A template keeps its kind. Retire it and add a new one instead.', 400)
  const campaignId = kind === 'campaign' ? id(p.campaignId ?? existing?.campaign_id, 'Form or campaign') : null
+ const formId = kind === 'form' ? id(p.formId ?? existing?.form_id, 'Standalone donation form') : null
  if (campaignId && !await one(c, 'SELECT id FROM cf_campaigns WHERE id=?', campaignId)) fail('NOT_FOUND', 'That form or campaign does not exist.', 404)
- if (existing && campaignId !== existing.campaign_id) fail('INPUT', 'A template keeps its form or campaign. Retire it and add a new one instead.', 400)
+ if (formId && !await one(c, 'SELECT id FROM cf_standalone_forms WHERE id=?', formId)) fail('NOT_FOUND', 'That standalone donation form does not exist.', 404)
+ if (existing && (campaignId !== existing.campaign_id || formId !== existing.form_id)) fail('INPUT', 'A template keeps its form or campaign. Retire it and add a new one instead.', 400)
  const t = {
   id: existing?.id ?? newId(), kind, campaign_id: campaignId, version: version + 1,
   min_cents: kind === 'major_gift' ? amount(p, 'minAmount', 'Major gift minimum') : null,
@@ -110,9 +114,9 @@ export async function letterTemplateCommand(c: Context, command: string, p: Row)
  checkContributionTemplate(kind, t.subject, t.body)
  await commit(c, [
   ...(existing ? [current!, sql('UPDATE cf_letter_templates SET min_cents=?,name=?,subject=?,body=?,version=?,reviewed_at=?,reviewed_by=? WHERE id=?', t.min_cents, t.name, t.subject, t.body, t.version, c.now, c.actor.name, t.id)]
-   : [guard("NOT EXISTS(SELECT 1 FROM cf_letter_templates WHERE active=1 AND kind=? AND COALESCE(campaign_id,'')=COALESCE(?,''))", 'TEMPLATE_EXISTS', 'An active template of this kind already exists. Edit it, or retire it first.', kind, campaignId),
-    sql('INSERT INTO cf_letter_templates(id,kind,campaign_id,min_cents,name,subject,body,version,active,reviewed_at,reviewed_by) VALUES(?,?,?,?,?,?,?,1,1,?,?)', t.id, kind, campaignId, t.min_cents, t.name, t.subject, t.body, c.now, c.actor.name)]),
-  history(t, 1), event(c, command, 'letterTemplate', t.id, null, { kind, campaignId, version: t.version }),
+   : [guard("NOT EXISTS(SELECT 1 FROM cf_letter_templates WHERE active=1 AND kind=? AND campaign_id IS ? AND form_id IS ?)", 'TEMPLATE_EXISTS', 'An active template of this kind already exists. Edit it, or retire it first.', kind, campaignId, formId),
+    sql('INSERT INTO cf_letter_templates(id,kind,campaign_id,form_id,min_cents,name,subject,body,version,active,reviewed_at,reviewed_by) VALUES(?,?,?,?,?,?,?,?,1,1,?,?)', t.id, kind, campaignId, formId, t.min_cents, t.name, t.subject, t.body, c.now, c.actor.name)]),
+  history(t, 1), event(c, command, 'letterTemplate', t.id, null, { kind, campaignId, ...(formId ? {formId} : {}), version: t.version }),
  ])
- return { id: t.id, kind, campaignId, minCents: t.min_cents, version: t.version, active: true }
+ return { id: t.id, kind, campaignId, ...(formId ? {formId} : {}), minCents: t.min_cents, version: t.version, active: true }
 }

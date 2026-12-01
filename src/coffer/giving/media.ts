@@ -76,6 +76,10 @@ export async function campaignMediaResponse(request: Request, c: { db: D1Databas
  const row = await one(c, 'SELECT m.* FROM cf_campaign_media m JOIN cf_campaigns c ON c.id=m.campaign_id WHERE c.slug=? AND c.active=1 AND m.kind=?', slug, kind)
  if (!row) fail('not_found', 'That campaign upload is not available.', 404)
  if (row.kind === 'video') return campaignVideoResponse(request, c, row)
+ return givingImageResponse(request,row)
+}
+
+export function givingImageResponse(request: Request, row: Row) {
  const bytes = Uint8Array.from(atob(row.content_base64), ch => ch.charCodeAt(0))
  const headers: Record<string, string> = { 'content-type': row.media_type, 'content-length': String(bytes.length), 'accept-ranges': 'bytes', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'referrer-policy': 'no-referrer' }
  const range = request.headers.get('range')

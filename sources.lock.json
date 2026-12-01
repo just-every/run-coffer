@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "19ca5496b15a496b0ae282b53f63d0c6251b7b8edc676b87999f4b7f5c1ddd2e",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "008725572d8c96fe11bd3a756c0f51883d1ac8d9d586dc92f4e8f79e99ddc98e",
       "executable": false
     },
     "deploy-demo.json": {
@@ -615,7 +615,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7075c2ede07a845e610bcb158356e785b1fcb3145bfbab57d4dea59c618cfbe9",
+      "sha256": "c9ddeb34e52ce6fa42cf4344757a8e103cce6c1555a3be4d20c46120dde0bbf0",
       "executable": false
     },
     "docs/COMMUNICATIONS.md": {
@@ -851,7 +851,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "280b05c53cc9c6ac32cacc1577295dacb61c9eb9474ce147d98d3b3e68f1f787",
+      "sha256": "b49ef1af65f20448a23ea01445c02d28de2f055e2d8bae4994e732efca1d7815",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1638,6 +1638,10 @@
       "sha256": "f09669fed2b25106c4fe431166b7e5bd34703e599be5e872488224c116e9bdef",
       "executable": false
     },
+    "migrations/core/0195_coffer_standalone_forms.sql": {
+      "sha256": "09cbf8fc06e4ae3c8ad39bc4ef6dda24bd5e714facd5c7bce528d1b7b8aca474",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -2087,7 +2091,7 @@
       "executable": false
     },
     "scripts/contract-docs.mjs": {
-      "sha256": "97edaab310218caee57e6005f7eae98bf52fef2b4b4b6dbbab21f58ac879cf9a",
+      "sha256": "0ea553e1f21079b8268acc02b674ff1ada6f2e7eae5ca13ec262818fb6601399",
       "executable": false
     },
     "scripts/delivery/base/artifact.mjs": {
@@ -3515,15 +3519,15 @@
       "executable": false
     },
     "src/coffer/dashboard-goals.ts": {
-      "sha256": "54e8908fbb37ba65a4a49f59f2ec5abb9bbe0f609aed1ea57494c9f411005251",
+      "sha256": "50da301b9f59dbecf9b96f0b619b24cc63f6999b90e7e02c46222b22290a8c58",
       "executable": false
     },
     "src/coffer/dashboard-ledger.ts": {
-      "sha256": "7ec3537edd25084f02e11308bdf58a5bc7ae13c0463665d42574f93403f29689",
+      "sha256": "b6fe2ad5e3c2bd55d2369f96e4c65f80aed58683402cbd047ec1e6ad1c895730",
       "executable": false
     },
     "src/coffer/dashboard.ts": {
-      "sha256": "88fc5f1ce41ae42711d5de441efa0ac7bb9d08e8b99e136bd2c11fb9b6c8674e",
+      "sha256": "6df3103be1c667ecb409838d0eb9df5e328dc6f2a1de120ba1122f69b3fc9507",
       "executable": false
     },
     "src/coffer/db.ts": {
@@ -3715,7 +3719,7 @@
       "executable": false
     },
     "src/coffer/giving/checkout.ts": {
-      "sha256": "874269daf12bc3aa32acc54356fc2a7ddf2ab1a546b04d9aba37ffc44bab62a5",
+      "sha256": "4cad1e1ba40110d53662ec40cf70101a67940d8aa7b8dac10df4878c0dfa4683",
       "executable": false
     },
     "src/coffer/giving/connections-ui.ts": {
@@ -3735,31 +3739,31 @@
       "executable": false
     },
     "src/coffer/giving/form-configuration.ts": {
-      "sha256": "013aec696d8a38065a2d58b16e3bd49c409e933f70e0912d02ce9ff723330ab7",
+      "sha256": "b066d05335d99b3a84cdb37c8088429b35ccea3bda18d6d372a381efb600dba9",
       "executable": false
     },
     "src/coffer/giving/form-embed.ts": {
-      "sha256": "afd1065d9207857289e98f6808323e44480940aee7655ac02a683845067d9766",
+      "sha256": "6faa4dc01a3948585ca7c7f2ff86ff9deb786849afc0201898ac8d651625f039",
       "executable": false
     },
     "src/coffer/giving/form-fields.ts": {
-      "sha256": "e7c5569982a2c9104d84eb5e1d07b320ec209c004c12ea2042eeb2cd63fc958e",
+      "sha256": "be52e006db71384c4e2bc8eb2ec1aa6347827ec2b9c9aee8566fc8cf9800ece9",
       "executable": false
     },
     "src/coffer/giving/form-manage-ui.ts": {
-      "sha256": "5543b79348b736f821319beea1f73294ec0de1c28c38373540be1e36b8dd534d",
+      "sha256": "effebacdf2577af46ada4b7a30fdd53c2b7269eb98d9da112f1aeedd349ad498",
       "executable": false
     },
     "src/coffer/giving/form-recording.ts": {
-      "sha256": "ffee9bf636b148c62effec424ab091ce90193be1a63a8453d9fbed2c169022dd",
+      "sha256": "006d58a95b7083ef94d1b846aaf515b119691e628afff3d754149c623e97d7d7",
       "executable": false
     },
     "src/coffer/giving/form-response.ts": {
-      "sha256": "3c825709ad01b7c0f8d2932a9e146cefef252a09e6eed529fbc5a27121438228",
+      "sha256": "a8171be5871971cfe0eeff62bdd651de04b5c6168efc473de3597459c0ea38f3",
       "executable": false
     },
     "src/coffer/giving/form-responses.ts": {
-      "sha256": "67095879a0e07a355642a28219e3a94ede04a4d4b72dce814f3406d48d835538",
+      "sha256": "e36fb7d3275a3a1d998c2d7600f4cbbe48f998a5d738fb548f9e24b49a61f589",
       "executable": false
     },
     "src/coffer/giving/form-ui.ts": {
@@ -3767,7 +3771,7 @@
       "executable": false
     },
     "src/coffer/giving/http.ts": {
-      "sha256": "5f2fd4885d6cc236871d8139564fff05301378d1c580ead9a44463cb2d22398b",
+      "sha256": "2e417158fda4aeac6bac42a40d6a28ed569aff5ff4bdc4867c0e80bbe2b7a240",
       "executable": false
     },
     "src/coffer/giving/image-metadata.ts": {
@@ -3783,7 +3787,7 @@
       "executable": false
     },
     "src/coffer/giving/media.ts": {
-      "sha256": "76e1b72e5deb75ca88e7ad8e0208c05ad703ccb9e324e9b29406d9d7672aab4d",
+      "sha256": "f9ef925b6440d818c2c0daf957ae0c6bb4b78f150e0da3174ef8d6797130d8ce",
       "executable": false
     },
     "src/coffer/giving/online-receipt.ts": {
@@ -3847,11 +3851,11 @@
       "executable": false
     },
     "src/coffer/giving/protection.ts": {
-      "sha256": "65631349ccabc3e3b9b392547482af6f3734b7b47c4f67a6ec7531cafdf1ae73",
+      "sha256": "1bf8a4106bcdbbffd0c61e4be6479ab02a9287a76134ffb4dac294b251cde946",
       "executable": false
     },
     "src/coffer/giving/recording.ts": {
-      "sha256": "38495f61bf683bb1ae7dd46ce6df9f9a1a0b09a668fbbd46410cab14245b1d9d",
+      "sha256": "e998f7c513f083e86a1b2cb0b89095f6ec01606ba7aedc0235f94556f98784cf",
       "executable": false
     },
     "src/coffer/giving/saved-card-consent.ts": {
@@ -3891,7 +3895,7 @@
       "executable": false
     },
     "src/coffer/giving/ui.ts": {
-      "sha256": "ec6c639509a618ce0987ce88a732bc7ee4fb1a3f6c09fc071638d5595d05e8a1",
+      "sha256": "9264ad5c763c9dfb5fbd0500c2120d4f227c559206bfc8b3ad62ad5f69a48e87",
       "executable": false
     },
     "src/coffer/giving/video.ts": {
@@ -3923,7 +3927,7 @@
       "executable": false
     },
     "src/coffer/http.ts": {
-      "sha256": "9e09b8acc0e3f15f9a522157b060868d948403a7f3ab65a0642ffeb325e2e842",
+      "sha256": "4c7c2b078c5880b14c6a50b016710cddab16a9efe252e1bcccb9b3f562412bc4",
       "executable": false
     },
     "src/coffer/imports/context.ts": {
@@ -3991,7 +3995,7 @@
       "executable": false
     },
     "src/coffer/letter-templates.ts": {
-      "sha256": "b0b2254755e25aa711c5c7fee80ab20a38b92a35ee3267e72693cd90af6527a9",
+      "sha256": "5b2ed702bbcde3759f7a072d116741c67e233e43c5941bff67085ee8947eac69",
       "executable": false
     },
     "src/coffer/list-bulk.ts": {
@@ -4371,7 +4375,7 @@
       "executable": false
     },
     "src/coffer/payments/charges.ts": {
-      "sha256": "b6ceebd2e655aa9d2a808403d23396535675e6180445d8842c256b28c6a80385",
+      "sha256": "2f3419f71b2e2d0493bb253a9606c1c090800f40de89245dcad62440caf68d7f",
       "executable": false
     },
     "src/coffer/payments/disputes.ts": {
@@ -4403,7 +4407,7 @@
       "executable": false
     },
     "src/coffer/payments/fee-report.ts": {
-      "sha256": "baccc90281a3bdb58b4253c3229024ee9b2d6837272065607ab36196af156996",
+      "sha256": "ab3ab65bba1710f0e566e75e31b4bcc870689d774c56d903fd65bc3fa218f008",
       "executable": false
     },
     "src/coffer/payments/http.ts": {
@@ -4967,7 +4971,7 @@
       "executable": false
     },
     "src/coffer/ui/dashboard.ts": {
-      "sha256": "022b0beb7cb76c3fe97b2d937f08cf0021da5beffc2d1263b7dbccfe3f0d6d9c",
+      "sha256": "95f0dfd4be3d16243b622f93bcd57a5bce0c4f77165f831544c649900ccc73b2",
       "executable": false
     },
     "src/coffer/ui/development-followups.ts": {
@@ -5083,7 +5087,7 @@
       "executable": false
     },
     "src/coffer/ui/letter-templates.ts": {
-      "sha256": "95c46266b52d414594392c2493c5bfe34a4c1578359c9f132338bf87719fda5a",
+      "sha256": "fb20f1b3b9385bdc7523542c86e998953399e45c06ef8b2ca51a26455dce12ee",
       "executable": false
     },
     "src/coffer/ui/letters.ts": {
@@ -5103,7 +5107,7 @@
       "executable": false
     },
     "src/coffer/ui/more.ts": {
-      "sha256": "be4a8b70d509fa1a7d4e87d33a08133793f5cdda549ece8eb73e73ad5001ed1b",
+      "sha256": "0fa9dca99b8242443f6d25729998ee6b0a1b40267233d26e10e0eb8410ea424d",
       "executable": false
     },
     "src/coffer/ui/move-in-checklist.ts": {
@@ -7831,7 +7835,7 @@
       "executable": false
     },
     "tests/giving.test.mjs": {
-      "sha256": "a445d2f459356667377a4e78d92ab25bb6aad73d19f46f309d2d7e92e7da303d",
+      "sha256": "88c40bedc00c69199ec946835b7ed59daff45c9e663e1c5710fd6672d9b1f82b",
       "executable": false
     },
     "tests/grants-journey.mjs": {
@@ -7915,7 +7919,7 @@
       "executable": false
     },
     "tests/letter-templates-journey.mjs": {
-      "sha256": "63a03a9f89975ab78f0244e4d1d4e4633b1e14c02c4fd4981cb5c245d6a49fd2",
+      "sha256": "ca7c6cd387c19cc44d98784493e761154cde59d462b622ffe027297ba79d7475",
       "executable": false
     },
     "tests/list-pending-browser.mjs": {
@@ -8352,6 +8356,10 @@
     },
     "tests/staff-plan-create-journey.mjs": {
       "sha256": "6107dcb101a27e4a5e9f12c3ec494c2c5b923f9c0ebbaac42335586f9ccaf921",
+      "executable": false
+    },
+    "tests/standalone-form-journey.mjs": {
+      "sha256": "dfaf651ea78bcf43753ab0698c949220f2892e9f811ac6152fe0937632c5981f",
       "executable": false
     },
     "tests/state-report-journey.mjs": {

@@ -34,27 +34,29 @@ function capture(form: GivingForm, p: Row): GivingFormSnapshot {
 /** Append these statements after the parent intent insert, in the same batch.
  * Saved captures are the only source for paid answers; caller copies are never
  * trusted on replay. A field or configuration edit during checkout aborts the batch. */
-export async function prepareGivingForm(db: D1Database, campaign: Row, p: Row, prior?: Row | null): Promise<{ fund: string; snapshot: GivingFormSnapshot; statements: Stmt[] }> {
+export async function prepareGivingForm(db: D1Database, source: Row, p: Row, prior?: Row | null): Promise<{ fund: string; snapshot: GivingFormSnapshot; statements: Stmt[] }> {
  const id = p.requestId
+ const campaignId = source.standalone ? null : source.id, standaloneId = source.standalone ? source.id : null
  const saved = await one({db},'SELECT * FROM cf_giving_form_intents WHERE intent_id=?',id)
  if (await one({db},'SELECT intent_id FROM cf_giving_form_redactions WHERE intent_id=?',id)) fail('donor_unavailable','This checkout is no longer available.',409)
- if (saved && saved.campaign_id !== campaign.id) fail('checkout_changed','Reload before changing the campaign.',409)
+ if (saved && (saved.campaign_id !== campaignId || saved.standalone_form_id !== standaloneId)) fail('checkout_changed','Reload before changing the giving form.',409)
  if (prior && !saved) fail('checkout_changed','Reload the giving form to start a new checkout.',409)
  const previous: GivingFormSnapshot | null = saved ? JSON.parse(saved.snapshot) : null
- const form = previous?.form ?? await getGivingForm({db},campaign)
- // The campaign fund stays the default regardless of picker order.
- if (!previous) form.designations = [campaign.fund,...form.designations.filter(f=>f!==campaign.fund)]
+ const form = previous?.form ?? await getGivingForm({db},source)
+ if (!previous) form.designations = [source.fund,...form.designations.filter(f=>f!==source.fund)]
  const snapshot = capture(form,p), payload = JSON.stringify(snapshot)
  if (saved && saved.snapshot !== payload) fail('checkout_changed','Reload before changing the answers or designation for this gift.',409)
  const statements: Stmt[] = [
   guard('NOT EXISTS(SELECT 1 FROM cf_giving_form_redactions WHERE intent_id=?)','ERASED','This checkout is no longer available.',id),
-  guard('EXISTS(SELECT 1 FROM cf_giving_intents i WHERE i.id=? AND i.campaign_id=? AND (i.donor_id IS NULL OR EXISTS(SELECT 1 FROM cf_donors d WHERE d.id=i.donor_id AND d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id))))','DONOR_CHANGED','The checkout identity changed.',id,campaign.id),
+  guard('EXISTS(SELECT 1 FROM cf_giving_intents i WHERE i.id=? AND i.campaign_id IS ? AND i.standalone_form_id IS ? AND (i.donor_id IS NULL OR EXISTS(SELECT 1 FROM cf_donors d WHERE d.id=i.donor_id AND d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id))))','DONOR_CHANGED','The checkout identity changed.',id,campaignId,standaloneId),
   ...(!saved?[
-   guard('COALESCE((SELECT version FROM cf_giving_forms WHERE campaign_id=?),0)=?','FORM_CHANGED','The giving form changed. Reload before giving.',campaign.id,form.version),
-   guard('EXISTS(SELECT 1 FROM cf_campaigns WHERE id=? AND fund=?)','FORM_CHANGED','The campaign changed. Reload before giving.',campaign.id,campaign.fund),
+   ...(source.standalone
+    ? [guard('EXISTS(SELECT 1 FROM cf_standalone_forms WHERE id=? AND active=1 AND version=?)','FORM_CHANGED','The giving form changed. Reload before giving.',standaloneId,form.version)]
+    : [guard('COALESCE((SELECT version FROM cf_giving_forms WHERE campaign_id=?),0)=?','FORM_CHANGED','The giving form changed. Reload before giving.',campaignId,form.version),
+       guard('EXISTS(SELECT 1 FROM cf_campaigns WHERE id=? AND fund=?)','FORM_CHANGED','The campaign changed. Reload before giving.',campaignId,source.fund)]),
    ...form.questions.map(q=>guard('EXISTS(SELECT 1 FROM cf_custom_fields WHERE key=? AND version=?)','FIELD_CHANGED','A question changed. Reload before giving.',q.key,q.version)),
   ]:[]),
-  sql('INSERT OR IGNORE INTO cf_giving_form_intents(intent_id,campaign_id,form_version,fund,snapshot) VALUES(?,?,?,?,?)',id,campaign.id,form.version,snapshot.fund,payload),
+  sql('INSERT OR IGNORE INTO cf_giving_form_intents(intent_id,campaign_id,form_version,fund,snapshot,standalone_form_id) VALUES(?,?,?,?,?,?)',id,campaignId,form.version,snapshot.fund,payload,standaloneId),
   guard('EXISTS(SELECT 1 FROM cf_giving_form_intents WHERE intent_id=? AND snapshot=?)','CHECKOUT_CHANGED','This checkout’s answers changed.',id,payload),
  ]
  return {fund:snapshot.fund,snapshot,statements}

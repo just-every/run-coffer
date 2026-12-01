@@ -13,7 +13,7 @@ export async function protectionCommand(c: Context, command: string, p: Row): Pr
  await commit(c,[sql('DELETE FROM cf_giving_attempt_windows WHERE campaign_id=?',campaignId),event(c,command,'giving',campaignId,null)])
  return {resumed:true}
 }
-export const protectionState=(c:Pick<Context,'db'>)=>all(c,'SELECT w.*,c.name FROM cf_giving_attempt_windows w JOIN cf_campaigns c ON c.id=w.campaign_id ORDER BY alerted_at DESC')
+export const protectionState=(c:Pick<Context,'db'>)=>all(c,'SELECT w.*,c.name FROM cf_giving_attempt_windows w JOIN cf_giving_form_sources c ON c.id=w.campaign_id ORDER BY alerted_at DESC')
 export async function failedAttempt(env: GivingEnv,campaignId: string) {
  const minute=Math.floor(Date.now()/60000)
  await env.DB.prepare(`INSERT INTO cf_giving_attempt_windows VALUES(?,?,1,1,0,NULL) ON CONFLICT(campaign_id) DO UPDATE SET failures=CASE WHEN minute=excluded.minute THEN failures+1 ELSE 1 END,attempts=CASE WHEN minute=excluded.minute THEN attempts ELSE 1 END,minute=excluded.minute`).bind(campaignId,minute).run()
@@ -76,21 +76,21 @@ export async function radarFailure(env: GivingEnv,event: Row) {
  if(!intentId)return
  const customer=typeof object.customer==='string'?object.customer:object.customer?.id
  if(!customer)return
- const saved=await one({db:env.DB},'SELECT campaign_id,staff_channel FROM cf_giving_intents WHERE id=? AND customer_id=?',intentId,customer)
+ const saved=await one({db:env.DB},'SELECT COALESCE(standalone_form_id,campaign_id) AS form_id,staff_channel FROM cf_giving_intents WHERE id=? AND customer_id=?',intentId,customer)
  if(!saved||saved.staff_channel)return
  const payment=charge?object.payment_intent:object.id
  const paymentId=typeof payment==='string'?payment:payment?.id
  const failedCharge=charge?object.id:object.last_payment_error?.charge
  const chargeId=typeof failedCharge==='string'?failedCharge:failedCharge?.id
  // A charge identifies a particular retry; the payment intent may be reused.
- await providerFailure(env,saved.campaign_id,chargeId?'charge:'+chargeId:'payment:'+paymentId+':'+event.id)
+ await providerFailure(env,saved.form_id,chargeId?'charge:'+chargeId:'payment:'+paymentId+':'+event.id)
 }
 
 export async function checkoutFailure(env: GivingEnv, sessionId: string) {
- const saved=await one({db:env.DB},'SELECT campaign_id,customer_id FROM cf_giving_intents WHERE session_id=?',sessionId)
+ const saved=await one({db:env.DB},'SELECT COALESCE(standalone_form_id,campaign_id) AS form_id,customer_id FROM cf_giving_intents WHERE session_id=?',sessionId)
  if(!saved)return
  const session=await stripe(env,'/checkout/sessions/'+encodeURIComponent(sessionId))
  const customer=typeof session.customer==='string'?session.customer:session.customer?.id
  if(session.id!==sessionId||session.currency!=='usd'||session.payment_status!=='unpaid'||customer!==saved.customer_id)return
- await providerFailure(env,saved.campaign_id,'checkout:'+sessionId)
+ await providerFailure(env,saved.form_id,'checkout:'+sessionId)
 }

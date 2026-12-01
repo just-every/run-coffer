@@ -34,7 +34,8 @@ function goalSection(c:Context,r:Awaited<ReturnType<typeof dashboardReport>>) {
  const rows=r.goals.map(g=>`<li>${e(g.dimension)} · ${e(r.dimensions[g.dimension as keyof typeof r.dimensions].find(x=>x.key===g.dimension_key)?.label||'Organization')}: ${money(g.amount_cents)} · saved ${longDay(g.updated_at)}</li>`).join('')
  const targets: [string,string,string][] = [['organization','','Organization'],
   ...r.options.funds.map(x=>['fund',x.name,'Fund · '+x.name] as [string,string,string]),
-  ...r.options.campaigns.flatMap(x=>[['campaign',x.id,'Campaign · '+x.name],['form',x.id,'Giving form · '+x.name]] as [string,string,string][]),
+  ...r.options.campaigns.map(x=>['campaign',x.id,'Campaign · '+x.name] as [string,string,string]),
+  ...r.options.forms.map(x=>['form',x.id,'Giving form · '+x.name] as [string,string,string]),
   ...r.options.appeals.map(x=>['appeal',x.code,'Appeal · '+x.name] as [string,string,string]),
   ...['form','event','mail','email','text'].map(x=>['channel',x,'Channel · '+x] as [string,string,string]),
   ...r.dimensions.month.map(x=>['month',x.key,'Month · '+x.label] as [string,string,string])]

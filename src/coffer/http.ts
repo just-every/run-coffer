@@ -442,8 +442,9 @@ async function cofferHandler(request: Request, original: Bindings): Promise<Resp
     if(!manager(actor))fail('FORBIDDEN','Only an owner or admin edits templates.',403)
     const catalog=await publishedTemplateFields(c),entry=catalog.templates.find(t=>t.kind===input.kind),field=String(input.fieldKey)
     if(!entry?.fields.includes(field))fail('TEMPLATE','Choose a field supported by this template kind.',400)
-    const target=input.fieldTarget==='subject'?'subject':'body',draft={...input,id:input.templateId??null,_draft:!input.templateId,min_cents:Math.round(Number(input.minAmount||0)*100),[target]:String(input[target]??'')+'{{'+field+'}}'}
-    return page('Template draft',templateForm(draft,await all(c,'SELECT id,name FROM cf_campaigns ORDER BY name'),entry.fields),actor,200,'/app/settings')
+    const target=input.fieldTarget==='subject'?'subject':'body',draft={...input,id:input.templateId??null,_draft:!input.templateId,campaign_id:input.campaignId,form_id:input.formId,min_cents:Math.round(Number(input.minAmount||0)*100),[target]:String(input[target]??'')+'{{'+field+'}}'}
+    const [campaigns,forms]=await Promise.all([all(c,'SELECT id,name FROM cf_campaigns ORDER BY name'),all(c,'SELECT id,name FROM cf_standalone_forms ORDER BY name')])
+    return page('Template draft',templateForm(draft,campaigns,entry.fields,forms),actor,200,'/app/settings')
    }
    let result
    try { result = command === 'donor.erase' ? await eraseDonor(c, auth.authority, input) : await execute(c, command, input) }

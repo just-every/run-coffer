@@ -13,6 +13,11 @@ test('GIVE-001: branded campaign forms embed at desktop and phone widths, retain
  await givingFormJourney()
 })
 
+test('GIVE-001: an admin publishes a standalone form and an embedded $50 gift retains its fund, form and receipt template', async () => {
+ const {standaloneFormJourney} = await import('./standalone-form-journey.mjs')
+ await standaloneFormJourney()
+})
+
 // Only Stripe and mail are faked. Payment state, donor matching, ledger entries,
 // campaign totals and portal authorization all run through the real HTTP handlers.
 function stripeEdge() {
