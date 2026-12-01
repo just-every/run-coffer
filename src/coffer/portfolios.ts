@@ -5,6 +5,16 @@ const liveDonor = (donorId: string) => guard(`EXISTS(SELECT 1 FROM cf_donors d W
  AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id))`, 'DONOR_CHANGED', 'Choose a current donor.', donorId)
 const activeManager = (managerId: string) => guard("EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin','member'))", 'OWNER_CHANGED', 'Choose an active staff relationship manager.', managerId)
 
+/** Bind the fundraiser and apply this to the current donor inside the query or write batch. */
+export const fundraiserPortfolio = `EXISTS(SELECT 1 FROM cf_portfolio_members m
+ JOIN cf_team_access_portfolios a ON a.portfolio_id=m.portfolio_id WHERE m.donor_id=d.id AND a.operator_id=?)`
+
+export function fundraiserDonorGuard(c: Context, donorId: string) {
+ return guard(`EXISTS(SELECT 1 FROM cf_donors d WHERE d.id=? AND d.erased_at IS NULL
+  AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id) AND ${fundraiserPortfolio})`,
+  'PORTFOLIO_SCOPE', 'That current record is unavailable.', donorId, c.actor.id)
+}
+
 export async function portfolioCommand(c: Context, command: string, p: Row): Promise<Row | undefined> {
  if (command === 'portfolio.save') {
   const existing = optional(p.portfolioId, 'Portfolio'), portfolioId = existing ?? newId()

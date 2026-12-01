@@ -2,6 +2,8 @@ import { giftAcknowledgmentWrite } from './gift-ack-write'
 import { manager, requireRole } from './auth'
 import { all, choice, commit, date, event, fail, guard, id, longText, newId, one, optional, sql, text, today, type Context, type Row, type Stmt } from './db'
 import { settings } from './settings'
+import { fundraiserDonorGuard } from './portfolios'
+import { restrictedRefusal } from './team-access'
 
 export const RELATIONSHIP_TYPES = ['spouse', 'parent', 'friend', 'advisor', 'employer', 'board_member', 'foundation_officer', 'introduced_by'] as const
 export type RelationshipType = typeof RELATIONSHIP_TYPES[number]
@@ -34,7 +36,10 @@ const liveDonor = (donorId: string) => guard('EXISTS(SELECT 1 FROM cf_donors WHE
 
 export async function donorDepthCommand(c: Context, command: string, p: Row): Promise<Row | undefined> {
  if (!['relationship.create', 'relationship.remove', 'interaction.record'].includes(command)) return undefined
- requireRole(c.actor, ['owner', 'admin', 'member'], `run ${command}`)
+ const fundraiser=c.actor.teamAccess?.fundraiser
+ if (fundraiser) {
+  if (c.actor.role!=='member'||command!=='interaction.record'||p.kind!=='call'||p.acknowledgeGift||p.acknowledgeGiftId||p.openQuestion) return restrictedRefusal(c.actor)
+ } else requireRole(c.actor, ['owner', 'admin', 'member'], `run ${command}`)
  const donorId = id(p.donorId, 'Donor')
  if (command === 'relationship.create') {
   const relatedId = id(p.relatedDonorId, 'Related donor'), type = choice(p.type, RELATIONSHIP_TYPES, 'relationship')
@@ -76,7 +81,10 @@ export async function donorDepthCommand(c: Context, command: string, p: Row): Pr
   await commit(c,[liveDonor(donorId),sql('INSERT INTO cf_donor_notes(id,donor_id,occurred_on,body,source,recorded_at,recorded_by,kind,confidential,who,next_step,recorded_by_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',interactionId,donorId,occurred,notes,'Coffer',c.now,c.actor.name,kind,confidential?1:0,who,nextStep,c.actor.id),event(c,command,'note',interactionId,donorId,{kind,occurredOn:occurred,confidential}),...(thank?.statements??[])])
   return {id:interactionId,donorId,kind,occurredOn:occurred,confidential}
  }
- await commit(c, [liveDonor(donorId),
+ // The scoped exception can write only one ordinary call and its audit row.
+ // Keep the native authority and check the donor's current portfolio in the same batch.
+ const writer=fundraiser?{db:c.db,authority:c.authority}:c
+ await commit(writer, [fundraiser?fundraiserDonorGuard(c,donorId):liveDonor(donorId),
   sql('INSERT INTO cf_interactions(id,donor_id,kind,occurred_on,who,notes,next_step,recorded_at,recorded_by,recorded_by_id,open_question) VALUES(?,?,?,?,?,?,?,?,?,?,?)', interactionId, donorId, kind, occurred, who, notes, nextStep, c.now, c.actor.name, c.actor.id,openQuestion),
   event(c, command, 'interaction', interactionId, donorId, { kind, occurredOn: occurred }),...(thank?.statements??[])])
  return { id: interactionId, donorId, kind, occurredOn: occurred }

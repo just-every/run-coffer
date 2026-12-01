@@ -35,7 +35,7 @@ export function interactionItem(i: DonorInteraction, tz: string) {
  return `<li>${e(i.kind[0].toUpperCase() + i.kind.slice(1))} · ${longDay(i.occurred_on)}<p><strong>Who:</strong> ${e(i.who)}</p><p>${e(i.notes).replace(/\n/g, '<br>')}</p>${i.next_step ? `<p><strong>Next step:</strong> ${e(i.next_step).replace(/\n/g, '<br>')}</p>` : ''}<span class="muted">Recorded by ${e(i.recorded_by)} · ${when(i.recorded_at, tz)}</span></li>`
 }
 
-function quickLog(donorId:string,actorName:string,day:string,kind:string,confidential=false){
+export function quickLog(donorId:string,actorName:string,day:string,kind:string,confidential=false){
  const label=confidential?'Add confidential note':kind==='note'?'Add note':kind==='meeting'?'Log a meeting':'Log a call'
  return `<details class="edit"><summary>${label}</summary>${form('interaction.record',area(confidential?'Confidential note':kind==='note'?'Note':'Call or meeting notes','notes','','required maxlength="8000"'), 'Save '+(confidential?'confidential note':kind),{donorId,kind,occurredOn:day,who:actorName,confidential:confidential?'1':'0',returnTo:'donor'})}</details>`
 }

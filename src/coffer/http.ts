@@ -1,7 +1,7 @@
 import { shopWebhook } from './payments/shops/service'
 import { shopSettingsPanel } from './payments/shops/http'
 import { restrictedRead, teamAccessState } from './team-access'
-import { readOnlyPage, teamAccessPage } from './ui/team-access'
+import { restrictedPage, teamAccessPage } from './ui/team-access'
 import { membershipResponse } from './memberships/http'
 import { reportExportsPage } from './ui/report-exports'
 import { builderDownload } from './report-builder/download'
@@ -144,7 +144,7 @@ import { runtimeBindings } from '../auth.server'
 import { createPortability } from '@runeditrun/rer/modules/portability'
 import { createPortabilityHandler } from './portability/http.mjs'
 import policy from './archive-policy.mjs'
-import { identity, manager, originGuard, person, requireRole, type Actor, type Authority } from './auth'
+import { identity, manager, originGuard, person, requireRole, restricted, type Actor, type Authority } from './auth'
 import { all, commit, CofferError, fail, today, type Context, type Row } from './db'
 import { canonicalDonor } from './donor-merge'
 import { execute } from './commands'
@@ -231,6 +231,7 @@ async function formInput(data: FormData) {
  if(input.command==='custom.set'&&data.has('customMany'))input.value=data.getAll('customValues')
  if(input.command==='webhook.subscribe')input.events=data.getAll('events')
  if(input.command==='agentGrant.save')input.permissions=data.getAll('permissions')
+ if(input.command==='team.access')input.portfolioIds=data.getAll('portfolioIds')
  if(input.command==='communication.preferences')input.topics=data.getAll('topics')
  if(input.command==='ack.sendPostal')input.approvePostage=data.get('approvePostage')==='true'
  if (input.command === 'sms.prepare') input.donorIds=data.getAll('donorIds')
@@ -301,9 +302,14 @@ async function cofferHandler(request: Request, original: Bindings): Promise<Resp
   } else originGuard(request, env, auth.bearer, request.method === 'GET' && path === '/app/settings/quickbooks/callback')
   const c: Context = { db: env.DB, actor, authority: auth.authority, now: new Date().toISOString(), requestId: crypto.randomUUID(), env }
   responseAuthorities.set(request,c)
-  if(actor.teamAccess?.readOnly){
+  if(restricted(actor)){
+   if(actor.teamAccess?.fundraiser&&request.method==='POST'&&(path==='/app/actions'||path==='/api/coffer/commands')){
+    const data=isApi?await jsonBody(request):await formInput(await formBody(request))
+    const result=await execute(c,String(data.command),data.input??data)
+    return isApi?json(result):redirect('/app/donors/'+encodeURIComponent(result.donorId)+'#timeline')
+   }
    const read=await restrictedRead(c,request)
-   return isApi?json(read.result):readOnlyPage(actor,read.resource,read.result,path)
+   return isApi?json(read.result):restrictedPage(c,read.resource,read.result,url)
   }
   if(path==='/app/settings/team-access'&&request.method==='GET')return page('Team access',await teamAccessPage(c),actor,200,path)
   if(path==='/api/coffer/team-access'&&request.method==='GET')return json(await teamAccessState(c))

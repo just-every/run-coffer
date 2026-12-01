@@ -397,7 +397,7 @@ test('API-001: scoped versioned records enforce acknowledgment authority and ato
 
 test('API-003: packaged Zapier action creates one owned non-ask task and preserves native authority and custody', async () => { const {zapierJourney}=await import('./zapier-journey.mjs'); await zapierJourney() })
 
-test('TEAM-001: native read-only restrictions preserve ordinary views and refuse mutations, disclosure and stale authority', async () => {
+test('TEAM-001: native read-only and portfolio fundraiser access enforce current record and write authority', async () => {
  const {teamAccessJourney}=await import('./team-access-journey.mjs')
  await teamAccessJourney()
 })

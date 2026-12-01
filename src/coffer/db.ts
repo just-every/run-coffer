@@ -40,10 +40,11 @@ export async function commit(c: { db: D1Database; authority: Authority; actor?: 
 
 /** Return transaction results when a caller needs its own atomic reservation. */
 export async function commitResults(c: { db: D1Database; authority: Authority; actor?: {id:string;teamAccess?:Actor['teamAccess']}; transactionPlan?: TransactionPlan }, statements: Stmt[]) {
- // Restricted reads may retain access audit and rate accounting only. This
- // second boundary also protects services invoked without the HTTP dispatcher.
- if(c.actor?.teamAccess?.readOnly&&statements.some(s=>!s.check&&!/^INSERT INTO cf_(access_events|api_rate_windows)\b/i.test(s.sql.trim())))
-  fail('READ_ONLY','Your Coffer access is read-only. Ask an owner or admin to change it.',403)
+ // Restricted reads may select records, retain access audit and account for API rates.
+ // Keep the write boundary for services invoked outside the HTTP dispatcher as well.
+ const access=c.actor?.teamAccess
+ if((access?.readOnly||access?.fundraiser)&&statements.some(s=>!s.check&&!/^(?:SELECT\b|INSERT INTO cf_(access_events|api_rate_windows)\b)/i.test(s.sql.trim())))
+  fail(access.fundraiser?'PORTFOLIO_ACCESS':'READ_ONLY','Your Coffer access does not permit this change.',403)
  if(c.transactionPlan){
   // Preserve stronger authority supplied by a native service while staging.
   c.transactionPlan.statements.push(guard(c.authority.sql, 'SESSION_CHANGED', 'Your access changed. Sign in again.', ...c.authority.params), ...statements)
@@ -57,7 +58,7 @@ export async function commitResults(c: { db: D1Database; authority: Authority; a
    for (const s of batch) {
     if (!s.check) continue
     const row = await one<{ ok: number }>(c, `SELECT CASE WHEN (${s.check.condition}) THEN 1 ELSE 0 END AS ok`, ...s.params)
-    if (row?.ok !== 1) fail(s.check.code, s.check.message, s.check.code === 'SESSION_CHANGED' ? 401 : 409)
+    if (row?.ok !== 1) fail(s.check.code, s.check.message, s.check.code === 'SESSION_CHANGED' ? 401 : s.check.code === 'PORTFOLIO_SCOPE' ? 404 : 409)
    }
    fail('CONCURRENT_CHANGE', 'Records changed while saving. Refresh and try again.')
   }

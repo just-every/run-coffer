@@ -1,4 +1,4 @@
-import { teamAccessCommand, readOnlyRefusal } from './team-access'
+import { teamAccessCommand, restrictedRefusal } from './team-access'
 import { peerNoticeCommand } from './peer/notices'
 import { builderCommand } from './report-builder/store'
 import { journeyCommand } from './communications/journeys'
@@ -141,7 +141,11 @@ export const ACCESS: Record<string, Role[]> = {
 }
 
 export async function execute(c: Context, command: string, input: unknown): Promise<Row> {
- if(c.actor.teamAccess?.readOnly)return readOnlyRefusal()
+ if(c.actor.teamAccess?.readOnly)return restrictedRefusal(c.actor)
+ if(c.actor.teamAccess?.fundraiser){
+  if(command!=='interaction.record')return restrictedRefusal(c.actor)
+  return (await donorDepthCommand(c,command,object(input)))!
+ }
  if(c.actor.role==='agent' && c.actor.grant) return executeGranted(c,command,object(input))
  if(c.actor.preparationGrant&&['ack.prepare','appeal.prepare'].includes(command))await reservePreparationGrant(c,'prepare')
  const allowed = Object.hasOwn(ACCESS, command) ? ACCESS[command] : undefined
