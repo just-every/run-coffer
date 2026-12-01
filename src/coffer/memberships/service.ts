@@ -34,7 +34,7 @@ export async function membershipCapture(db:D1Database,intentId:string,level:Row)
 export async function holdMembershipPrice(c:{db:D1Database},subscription:string){
  if(await one(c,'SELECT 1 FROM cf_memberships WHERE subscription_id=? UNION ALL SELECT 1 FROM cf_membership_intents i JOIN cf_giving_intents g ON g.id=i.intent_id JOIN cf_subscriptions s ON s.customer_id=g.customer_id WHERE s.id=?',subscription,subscription))fail('MEMBERSHIP_TERMS','Membership price and term are fixed to the donor’s authorization. Cancel this plan and join the new level to change them.',409)
 }
-function endOfTerm(start:string,months:number){
+export function endOfTerm(start:string,months:number){
  const d=new Date(start+'T00:00:00Z'),day=d.getUTCDate()
  d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+months)
  const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()
@@ -62,7 +62,7 @@ export async function recordMembershipPayment(env:GivingEnv,intent:Row,sub:Row,i
 export async function membershipState(c:Context){
  membershipStaff(c)
  const day=today((await settings(c)).timezone,new Date(c.now))
- const levels=await all(c,'SELECT l.*,c.name AS campaign_name FROM cf_membership_levels l JOIN cf_campaigns c ON c.id=l.campaign_id ORDER BY lower(l.name),l.id')
+ const levels=await all(c,'SELECT l.*,c.name AS campaign_name,c.active AS campaign_active FROM cf_membership_levels l JOIN cf_campaigns c ON c.id=l.campaign_id ORDER BY lower(l.name),l.id')
  const rows=await all(c,`SELECT m.*,q.level_id,q.price_cents,q.term_months,q.benefit_cents,q.benefit_description,q.grace_days,l.name AS level_name,d.name AS donor_name,
  s.status AS subscription_status,s.cancel_at_period_end,COALESCE(p.collection_paused,0) AS collection_paused,
  (s.amount_cents<>q.price_cents OR (p.interval IS NOT NULL AND CASE p.interval WHEN 'year' THEN p.interval_count*12 WHEN 'month' THEN p.interval_count ELSE 0 END<>q.term_months)) AS terms_changed,
@@ -70,7 +70,16 @@ export async function membershipState(c:Context){
  (SELECT MAX(mp.expires_on) FROM cf_membership_payments mp JOIN cf_gift_balances b ON b.id=mp.gift_id WHERE mp.membership_id=m.id AND b.net_cents>=q.price_cents AND mp.starts_on<=?) AS expires_on
  FROM cf_memberships m JOIN cf_membership_intents q ON q.intent_id=m.intent_id JOIN cf_membership_levels l ON l.id=q.level_id
  JOIN cf_donors d ON d.id=m.donor_id JOIN cf_subscriptions s ON s.id=m.subscription_id LEFT JOIN cf_portal_subscription_settings p ON p.subscription_id=s.id
- WHERE d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=d.id) ORDER BY lower(d.name),m.id`,day)
+ WHERE d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=d.id)`,day)
+ const offline=await all(c,`SELECT m.*,l.name AS level_name,l.price_cents,l.term_months,l.benefit_cents,l.benefit_description,l.grace_days,
+ d.name AS donor_name,NULL AS subscription_id,
+ (SELECT mp.gift_id FROM cf_offline_membership_payments mp WHERE mp.membership_id=m.id ORDER BY mp.sequence DESC LIMIT 1) AS latest_gift_id,
+ (SELECT MAX(mp.expires_on) FROM cf_offline_membership_payments mp JOIN cf_gift_balances b ON b.id=mp.gift_id
+  WHERE mp.membership_id=m.id AND b.net_cents>=l.price_cents AND mp.starts_on<=?) AS expires_on
+ FROM cf_offline_memberships m JOIN cf_membership_levels l ON l.id=m.level_id JOIN cf_donors d ON d.id=m.donor_id
+ WHERE d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=d.id)`,day)
+ rows.push(...offline)
+ rows.sort((a,b)=>a.donor_name.localeCompare(b.donor_name)||a.id.localeCompare(b.id))
  for(const row of rows){
   row.grace_ends_on=row.expires_on?addDays(row.expires_on,row.grace_days):null
   row.state=row.uncertain||row.terms_changed?'review':!row.expires_on?'lapsed':day<row.expires_on?'active':day<row.grace_ends_on?'grace':'lapsed'
@@ -91,7 +100,7 @@ export async function membershipState(c:Context){
 export async function prepareMembershipReminders(c:Context){
  const state=await membershipState(c),statements:Stmt[]=[]
  for(const m of state.memberships){
-  if(!m.expires_on||m.state==='review'||state.asOf<addDays(m.expires_on,-30))continue
+  if(!m.subscription_id||!m.expires_on||m.state==='review'||state.asOf<addDays(m.expires_on,-30))continue
   statements.push(sql('INSERT OR IGNORE INTO cf_membership_reminders(id,membership_id,expires_on,prepared_at) VALUES(?,?,?,?)',newId(),m.id,m.expires_on,c.now))
  }
  await commit(c,[...statements,event(c,'membership.remindersPrepared','membership', 'review',null,{prepared:statements.length,submitted:0})])

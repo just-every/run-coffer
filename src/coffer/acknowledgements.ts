@@ -13,9 +13,9 @@ import { csv } from './csv'
 import { tributeReceiptText } from './gift-depth'
 
 const MAX_LETTERS = 500
-// A gift is due for a letter when it reaches the threshold, has not been
-// reversed, is in no live letter and its donor has not been erased.
-export const DUE_ANY = `g.kind='gift' AND (g.amount_cents>=min(?,25000) OR (g.amount_cents>7500 AND g.goods='provided' AND g.goods_cents>0 AND g.goods_cents<g.amount_cents)) AND d.erased_at IS NULL
+export const OFFLINE_MEMBERSHIP_GIFT = 'EXISTS(SELECT 1 FROM cf_offline_membership_payments mp WHERE mp.gift_id=g.id)'
+// Offline dues get a receipt at any amount. Other gifts follow the usual threshold.
+export const DUE_ANY = `g.kind='gift' AND (g.amount_cents>=min(?,25000) OR (g.amount_cents>7500 AND g.goods='provided' AND g.goods_cents>0 AND g.goods_cents<g.amount_cents) OR ${OFFLINE_MEMBERSHIP_GIFT}) AND d.erased_at IS NULL
  AND NOT EXISTS(SELECT 1 FROM cf_gifts r WHERE r.reverses=g.id)
  AND NOT EXISTS(SELECT 1 FROM cf_acks a WHERE a.gift_id=g.id AND a.live=1 AND (a.delivery_status NOT IN ('bounced','rejected','complained') OR a.printed_at IS NOT NULL))
  AND NOT ${UNRESOLVED_THANK_YOU}
@@ -26,9 +26,12 @@ export const DUE_ANY = `g.kind='gift' AND (g.amount_cents>=min(?,25000) OR (g.am
 // A deceased donor's gift is still receipted, addressed to the estate or the surviving household (letterRecipient).
 export const DUE = `${DUE_ANY} AND d.constituent_status<>'inactive'`
 
-export async function dueGifts(c: { db: D1Database }) {
+export async function dueGifts(c: { db: D1Database }, selected?: Set<string> | null) {
  const s = await settings(c), day = today(s.timezone)
- const rows = await all(c, `SELECT g.*,d.name AS donor_name,d.email AS donor_email FROM cf_gift_balances g JOIN cf_donors d ON d.id=g.donor_id WHERE ${DUE} ORDER BY g.received_on,g.id LIMIT 2000`, s.threshold_cents)
+ const rows = await all(c, `SELECT g.*,d.name AS donor_name,d.email AS donor_email,${OFFLINE_MEMBERSHIP_GIFT} AS offline_membership
+  FROM cf_gift_balances g JOIN cf_donors d ON d.id=g.donor_id WHERE ${DUE}
+  AND (? IS NULL OR g.id IN (SELECT value FROM json_each(?))) ORDER BY g.received_on,g.id LIMIT 2000`,
+  s.threshold_cents, selected ? 1 : null, JSON.stringify([...(selected ?? [])]))
  await withReceiptBenefits(c, rows)
  await receiptFundLabels(c,rows)
  const held = await one<{ n: number }>(c, `SELECT count(*) AS n FROM cf_gift_balances g JOIN cf_donors d ON d.id=g.donor_id WHERE ${DUE_ANY} AND d.constituent_status='inactive'`, s.threshold_cents)
@@ -50,8 +53,8 @@ export async function ackCommand(c: Context, command: string, p: Row): Promise<R
   if (!s.reviewed_at || !s.organisation) fail('SETTINGS_UNREVIEWED', 'A person must review and save the organization name and letter wording in Settings before letters are prepared.')
   const selectedDonor=p.donorId?id(p.donorId,'Donor'):null
   const wanted = Array.isArray(p.giftIds) ? new Set(p.giftIds.map((x: unknown) => id(x, 'Gift'))) : null
-  const { gifts } = await dueGifts(c), day = today(s.timezone, new Date(c.now))
-  const chosen = gifts.filter(g => g.goods !== 'unknown' && g.net_cents > g.goods_cents && (!selectedDonor||g.donor_id===selectedDonor) && (!wanted || wanted.has(g.id))).slice(0, MAX_LETTERS).map((g): Row => ({ ...g, amount_cents: g.net_cents }))
+  const { gifts } = await dueGifts(c, wanted), day = today(s.timezone, new Date(c.now))
+  const chosen = gifts.filter(g => g.goods !== 'unknown' && (g.net_cents > g.goods_cents || g.offline_membership && g.net_cents === g.amount_cents) && (!selectedDonor||g.donor_id===selectedDonor)).slice(0, MAX_LETTERS).map((g): Row => ({ ...g, amount_cents: g.net_cents }))
   if (wanted && chosen.length !== wanted.size) fail('NOT_DUE', 'A selected gift is not waiting for a letter, or still needs its goods or services answer.')
   if (!chosen.length) fail('NOTHING_DUE', 'No gifts are waiting for an acknowledgement letter.')
   const donors = new Map((await all(c, 'SELECT * FROM cf_donors WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify([...new Set(chosen.map(g => g.donor_id))]))).map(d => [d.id, d]))

@@ -18,13 +18,14 @@ function goods(p: Row, giftCents: number) {
 }
 
 /** Prepare a ledger write so a balanced deposit can publish all its gifts atomically. */
-export async function prepareGiftRecord(c: Context, p: Row, suppliedId?: string) {
+export async function prepareGiftRecord(c: Context, p: Row, suppliedId?: string, quotedGoods?: { cents: number; description: string }) {
   const donorId = id(p.donorId, 'Donor'), giftId = suppliedId ?? newId(), cents = amount(p, 'amount', 'Gift amount'), received = date(p.receivedOn, 'Received on')
   const s = await settings(c), benefit = receiptBenefit(p, cents, received, s)
   if (received > today(s.timezone,new Date(c.now))) fail('INPUT', 'A gift records money already received; its date cannot be in the future.', 400)
   const allocations = await prepareGiftAllocations(c, p, cents)
   const method = choice(p.method, METHODS, 'how the gift was paid'), reference = optional(p.reference, 'Reference', 100), fund = allocations.length ? allocations[0].fund : optional(p.fund, 'Fund', 100) ?? 'Unrestricted'
-  const pledgeId = optional(p.pledgeId, 'Pledge', 100), g = benefit ? { kind: 'none', cents: 0, description: null } : goods(p, cents), note = optional(p.note, 'Note', 1000)
+  const pledgeId = optional(p.pledgeId, 'Pledge', 100), note = optional(p.note, 'Note', 1000)
+  const g = quotedGoods ? { kind: 'provided', ...quotedGoods } : benefit ? { kind: 'none', cents: 0, description: null } : goods(p, cents)
   const attribution = await entryAttribution(c, p, fund, allocations.length > 0)
   const statements = [
    guard("EXISTS(SELECT 1 FROM cf_donors WHERE id=? AND erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=?))", 'NOT_FOUND', 'That donor does not exist.', donorId, donorId),

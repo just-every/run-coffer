@@ -519,6 +519,7 @@ async function eraseSingleDonor(c: Context, authority: Authority, donorId: strin
   {sql:'DELETE FROM cf_membership_reminders WHERE membership_id IN (SELECT id FROM cf_memberships WHERE donor_id=?)',params:[donorId]},
   {sql:'DELETE FROM cf_membership_payments WHERE membership_id IN (SELECT id FROM cf_memberships WHERE donor_id=?)',params:[donorId]},
   {sql:'DELETE FROM cf_memberships WHERE donor_id=?',params:[donorId]},
+  {sql:'DELETE FROM cf_offline_memberships WHERE donor_id=?',params:[donorId]},
   {sql:'UPDATE cf_single_letters SET donor_id=? WHERE donor_id=?',params:[placeholder,donorId]},
   ...eventRegistrationErasureStatements(donorId,placeholder,[donor.email,...aliases.results.map(a=>a.email)].filter((value):value is string=>Boolean(value))),
   {sql:'DELETE FROM cf_saved_card_consents WHERE donor_id=?',params:[donorId]},

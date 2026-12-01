@@ -17,7 +17,7 @@ export const giftLetter = (g: Row, thresholdCents: number, date: ((day: string) 
  const ack=g.acknowledgment
  if(g.before_acknowledge_from&&ack?.status==='not acknowledged')return chip('Before acknowledgment cutoff')
  if(ack && (ack.status!=='not acknowledged'||ack.outcome_unknown||ack.delivery))return acknowledgmentStatus(g)
- return g.ack_status ? `<a href="/app/letters/${e(g.ack_batch)}">${g.ack_status === 'prepared' ? chip('Awaiting approval', 'warn') : letterStatus(g.ack_status)}</a>${g.ack_sent_on && date ? ` ${date(g.ack_sent_on)}` : ''}` : g.reversed_by ? chip('Reversed') : (g.amount_cents >= Math.min(thresholdCents,25000) || g.amount_cents>7500 && g.goods==='provided' && g.goods_cents>0) ? chip('Letter due', 'warn') : '<span class="muted">Below threshold</span>'
+ return g.ack_status ? `<a href="/app/letters/${e(g.ack_batch)}">${g.ack_status === 'prepared' ? chip('Awaiting approval', 'warn') : letterStatus(g.ack_status)}</a>${g.ack_sent_on && date ? ` ${date(g.ack_sent_on)}` : ''}` : g.reversed_by ? chip('Reversed') : (g.offline_membership || g.amount_cents >= Math.min(thresholdCents,25000) || g.amount_cents>7500 && g.goods==='provided' && g.goods_cents>0 && g.goods_cents<g.amount_cents) ? chip('Letter due', 'warn') : '<span class="muted">Below threshold</span>'
 }
 
 export async function lettersPage(c: Context) {

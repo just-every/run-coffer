@@ -5,7 +5,7 @@ import { acknowledgmentPredicate } from './acknowledgment-filters'
 // card-retry history and the overnight work line.
 import { withGiftAcknowledgments } from './gift-acknowledgments'
 import { manager } from './auth'
-import { DUE } from './acknowledgements'
+import { DUE, OFFLINE_MEMBERSHIP_GIFT } from './acknowledgements'
 import { addDays, all, one, today, type Context, type Row } from './db'
 import { fundTotals } from './gift-splits'
 import { lapses } from './lapses'
@@ -18,7 +18,8 @@ export const GIFT_PAGE = 12
 /** The strip's figures are the ledger's rows for one campaign, or for one fund in one calendar year. */
 export type GiftScope = { campaign: string } | { fund: string; year: string } | null
 
-const COLUMNS = `SELECT g.id,g.donor_id,g.kind,g.received_on,g.amount_cents,g.method,g.reference,g.fund,g.goods,g.source,g.pledge_id,g.created_at,
+const COLUMNS = `SELECT g.id,g.donor_id,g.kind,g.received_on,g.amount_cents,g.method,g.reference,g.fund,g.goods,g.goods_cents,g.source,g.pledge_id,g.created_at,
+ ${OFFLINE_MEMBERSHIP_GIFT} AS offline_membership,
  d.name AS donor_name,d.city,d.region,
  (SELECT r.id FROM cf_gifts r WHERE r.reverses=g.id) AS reversed_by,
  s.id AS plan_id,s.status AS plan_status,s.failed_attempts,s.recovered,
