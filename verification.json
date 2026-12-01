@@ -16,7 +16,7 @@
         "pnpm run check --profile first-party",
         "node --test tests/ci-shards.test.mjs",
         "node --test scripts/ci/shards.test.mjs",
-        "node scripts/contract-docs.mjs check REPORT-004 DATA-004 MOVE-004 MOVE-010 MOVE-012",
+        "node scripts/contract-docs.mjs check REPORT-004 DATA-004 MOVE-004 MOVE-010 MOVE-012 APPEAL-001 COMM-002",
         "node --test --test-name-pattern=\"^MOVE-010: Bloomerang\" tests/move-in.test.mjs"
       ]
     },
@@ -47,7 +47,7 @@
       "commands": [
         "npm ci --prefix integrations/zapier --no-audit --no-fund",
         "npm run validate --prefix integrations/zapier",
-        "COFFER_ORGANIZATION_BROWSER=.cache/organizations COFFER_REST_API_BROWSER=.cache/rest-api node --test --test-concurrency=1 --test-skip-pattern='^(DONOR-015|DONOR-009|DONOR-004|DONOR-005|DONOR-007|DONOR-013|DATA-002|GIFT-002|GIFT-010|STEW-005|MOBILE-001|API-002):' tests/coffer.test.mjs"
+        "COFFER_ROUTED_APPEAL_BROWSER=1 COFFER_ORGANIZATION_BROWSER=.cache/organizations COFFER_REST_API_BROWSER=.cache/rest-api node --test --test-concurrency=1 --test-skip-pattern='^(DONOR-015|DONOR-009|DONOR-004|DONOR-005|DONOR-007|DONOR-013|DATA-002|GIFT-002|GIFT-010|STEW-005|MOBILE-001|API-002):' tests/coffer.test.mjs"
       ]
     },
     {

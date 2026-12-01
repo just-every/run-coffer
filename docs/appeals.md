@@ -1,5 +1,15 @@
 An appeal's audience only ever includes donors whose latest answer for that channel is yes. Coffer builds the list and a person approves it. You then send the email through Mango or Mailchimp, or download the list for any other email or mailing tool.
 
+## Route an appeal across three lists
+
+Open **Appeals → Route one appeal** as an owner or admin. If you plan to mail letters, complete an address pass in **Addresses** before preparing the preview.
+
+1. Enter the appeal name and choose the last-gift date that gives calls priority. The default is one year ago. Coffer tries email, postal mail and phone in order for donors with more recent gifts. Every route checks current permissions and contact details.
+2. Select **Preview email, print and calls**. Review the three lists and open **View exclusion reasons** to see who was left out.
+3. Select **Approve and release lists** once, then download the CSVs for your email tool, mail merge and callers. Exporting the email or postal list records an ask once per donor. A call list download leaves the ask slot unused.
+
+If giving, consent or other reviewed details change, prepare a new preview before downloading the lists.
+
 ## Prepare an audience
 
 On **Appeals**, an owner or admin fills in **Prepare an appeal**:

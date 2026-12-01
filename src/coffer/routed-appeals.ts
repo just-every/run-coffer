@@ -12,7 +12,7 @@ export const routedChannels = ['email', 'mail', 'phone'] as const
 type Channel = typeof routedChannels[number]
 const runKind = 'routed-appeal'
 const runId = (appealId: string, channel: Channel) => appealId + ':' + channel
-const maxDonors = 10000
+const maxDonors = 20000
 const stale = 'Giving, contact, consent or permission details changed. Prepare a new preview before releasing this appeal.'
 
 type RoutedAppeal = {
@@ -34,7 +34,9 @@ type Exclusion = { id: string; name: string; reason: NonContactReason | Record<C
 // This data also serves as an optimistic guard inside the release transaction.
 // Changes to *any* of the reviewed consent answers require a new preview.
 const donorQuery = `
- SELECT d.*,g.received_on AS last_gift,g.net_cents AS ask_cents,
+ SELECT d.id,d.name,d.constituent_kind,d.constituent_status,d.email,d.phone,
+  d.address_line1,d.address_line2,d.city,d.region,d.postal_code,d.country,
+  g.received_on AS last_gift,g.net_cents AS ask_cents,
   e.status AS email_consent,m.status AS mail_consent,p.status AS phone_consent,
   json_array(d.id,d.version,d.constituent_status,g.id,g.received_on,g.net_cents,e.id,m.id,p.id,s.version,
    (SELECT SUM(r.version) FROM cf_solicitation r WHERE r.donor_id=d.id OR r.donor_id IN
@@ -59,10 +61,12 @@ function reviewGuards(donors: Row[], day: string): Stmt[] {
  for (let offset = 0; offset < Math.max(1, donors.length); offset += 500) {
   const group = donors.slice(offset,offset + 500)
   const through = offset + 500 < donors.length ? group.at(-1)!.id : null
-  checks.push(guard(`(WITH reviewed AS (${donorQuery}
-   AND (? IS NULL OR d.id>?) AND (? IS NULL OR d.id<=?))
+  const lower = after ? 'AND d.id>?' : ''
+  const upper = through ? 'AND d.id<=?' : ''
+  const bounds = [after,through].filter(bound => bound !== null)
+  checks.push(guard(`(WITH reviewed AS (${donorQuery} ${lower} ${upper})
    SELECT json_group_array(json(stamp) ORDER BY id) FROM reviewed)=?`,
-   'ROUTED_APPEAL_CHANGED',stale,day,after,after,through,through,'[' + group.map(d => d.stamp).join(',') + ']'))
+   'ROUTED_APPEAL_CHANGED',stale,day,...bounds,'[' + group.map(d => d.stamp).join(',') + ']'))
   after = through
  }
  return checks
@@ -90,7 +94,7 @@ export function callPriorityDate(day: string) {
 }
 
 async function route(c: Context, appeal: Pick<RoutedAppeal,'id' | 'name' | 'call_before' | 'approved_at'> & {postal_pass_id?: string | null}) {
- const {timezone,fiscal_year_start} = await settings(c)
+ const {timezone,version:settingsVersion} = await settings(c)
  const day = today(timezone,new Date(c.now))
  const [donors, pass] = await Promise.all([
   all(c,`${donorQuery} ORDER BY d.id LIMIT ${maxDonors + 1}`,day),
@@ -176,8 +180,8 @@ async function route(c: Context, appeal: Pick<RoutedAppeal,'id' | 'name' | 'call
   AND r.consumed_routed_appeal_id IS ?)`,
   'ROUTED_APPEAL_CHANGED',stale,appeal.approved_at ? appeal.id : null,mailPassCutoff(c),c.now,postalPassId,
   lists.mail.length && appeal.approved_at ? appeal.id : null)] : []
- const calendarGuard = guard('EXISTS(SELECT 1 FROM cf_settings WHERE id=1 AND timezone=? AND fiscal_year_start=?)',
-  'ROUTED_APPEAL_CHANGED',stale,timezone,fiscal_year_start)
+ const calendarGuard = guard('EXISTS(SELECT 1 FROM cf_settings WHERE id=1 AND version=?)',
+  'ROUTED_APPEAL_CHANGED',stale,settingsVersion)
  return {lists,excluded,hash,postalPassId,guards:[calendarGuard,...reviewGuards(donors,day),...postalGuard]}
 }
 

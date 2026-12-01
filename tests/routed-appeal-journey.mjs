@@ -1,6 +1,31 @@
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {archive,csvRows,donor,restore,run} from './harness.mjs'
 import {prepareVerifiedMail} from './verified-mail-edge.mjs'
+
+async function checkRoutedAppealBrowser(h,clock,path,files) {
+ const {withBrowserWorker} = await import('./browser-worker.mjs')
+ await withBrowserWorker(h,async (context,origin) => {
+  await context.setExtraHTTPHeaders(clock.headers)
+  const page = await context.newPage()
+  await page.goto(origin+'/app/appeals')
+  await page.getByRole('link',{name:'Autumn appeal, reviewed'}).click()
+  assert.equal(new URL(page.url()).pathname,path)
+  for (const width of [1440,390]) {
+   await page.setViewportSize({width,height:1000})
+   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+   const controls = {
+    email:page.getByRole('button',{name:'Download email list (CSV)'}),
+    mail:page.getByRole('button',{name:'Download print batch (CSV)'}),
+    phone:page.getByRole('link',{name:'Download call list (CSV)'}),
+   }
+   for (const [channel,control] of Object.entries(controls)) {
+    const [download] = await Promise.all([page.waitForEvent('download'),control.click()])
+    assert.deepEqual(csvRows(await readFile(await download.path(),'utf8')),files[channel])
+   }
+  }
+ })
+}
 
 export function routedAppealJourney() {
  return run(async h => {
@@ -12,8 +37,8 @@ export function routedAppealJourney() {
   const give = (d,receivedOn,amount) => command('gift.record',{
    donorId:d.id,amount,receivedOn,method:'check',goods:'none',
   },clock)
-  const submit = (command,fields) => request('/app/actions',{
-   ...clock,method:'POST',headers:{...clock.headers,'content-type':'application/x-www-form-urlencoded'},
+  const submit = (command,fields,as) => request('/app/actions',{
+   ...clock,as,method:'POST',headers:{...clock.headers,'content-type':'application/x-www-form-urlencoded'},
    raw:new URLSearchParams({command,...fields}).toString(),
   })
   const preview = async name => {
@@ -25,7 +50,7 @@ export function routedAppealJourney() {
   }
 
   const email = await donor(h,'Recent Email',{phone:'2175550111'},clock)
-  const paper = await donor(h,'Paper Donor',{addressLine1:'32 Oak Street'},clock)
+  const paper = await donor(h,'Paper Donor',{addressLine1:'32 Oak Street',constituentKind:'organization',organizationType:'foundation'},clock)
   const caller = await donor(h,'Lapsed Caller',{phone:'2175550133'},clock)
   const excluded = await donor(h,'Held Donor',{addressLine1:'',phone:'2175550144'},clock)
   const never = await donor(h,'Never Gave',{},clock)
@@ -33,6 +58,8 @@ export function routedAppealJourney() {
   await give(email,'2026-06-12','25')
   await give(paper,'2026-05-22','75')
   await give(caller,'2025-06-03','100')
+  const reversed = await give(caller,'2026-08-10','50')
+  await command('gift.reverse',{giftId:reversed.id,reason:'Returned check'},clock)
   await give(excluded,'2026-07-01','30')
   await give(restricted,'2026-03-02','50')
   await consent([email.id,caller.id,never.id,restricted.id],'email')
@@ -92,7 +119,8 @@ export function routedAppealJourney() {
   await consent([caller.id],'phone')
   const current = await preview('Autumn appeal, reviewed')
   const competing = await preview('Other appeal from the same postal pass')
-  const approval = await submit('appeal.approveRouted',{appealId:current.id})
+  const admin = await h.person('appeal-reviewer@example.test','admin')
+  const approval = await submit('appeal.approveRouted',{appealId:current.id},admin.cookie)
   assert.equal(approval.status,303,await approval.text())
   assert.equal(approval.headers.get('location'),current.path)
   const usedPass = await command('appeal.approveRouted',{appealId:competing.id},{...clock,status:409})
@@ -125,6 +153,7 @@ export function routedAppealJourney() {
   assert.equal(await lastAsk(email),'2026-10-14')
   assert.equal(await lastAsk(paper),'2026-10-14')
   assert.equal(await lastAsk(caller),null,'Downloading the call list does not complete a call')
+  if (process.env.COFFER_ROUTED_APPEAL_BROWSER) await checkRoutedAppealBrowser(h,clock,current.path,files)
   const next = await preview('Independent follow-up')
   const followup = await get(next.api,clock)
   assert.ok(!followup.lists.email.some(d => d.id === email.id),'An exported email uses the donor’s monthly slot')
@@ -135,6 +164,14 @@ export function routedAppealJourney() {
   assert.equal(duplicate.error,'ALREADY_APPROVED')
 
   const {appeal: approved} = await get(current.api,clock)
+  const {rows: audit} = await get('/api/coffer/audit?record='+current.id,clock)
+  const preparedEvent = audit.find(row => row.action === 'appeal.prepareRouted')
+  const approvedEvent = audit.find(row => row.action === 'appeal.approveRouted')
+  assert.equal(preparedEvent.actor_role,'owner')
+  assert.equal(approvedEvent.actor_role,'admin')
+  assert.equal(approvedEvent.actor_id,admin.id)
+  assert.equal(JSON.parse(preparedEvent.detail).contentHash,approved.content_hash)
+  assert.equal(JSON.parse(approvedEvent.detail).contentHash,approved.content_hash)
   const backup = await archive(h,{maxParts:20})
   await run(async other => {
    const foreign = await other.request(current.api,clock)
