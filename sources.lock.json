@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "68a18d480b03fdbf00bac5964a1fabec7783bebcf25817ce2193ec81a39e882b",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "1a556c9ca67d9aeada200c7416053fa67c2cf0e74331869b907db2d87841da6f",
       "executable": false
     },
     "deploy-demo.json": {
@@ -4947,7 +4947,7 @@
       "executable": false
     },
     "src/coffer/ui/cultivation.ts": {
-      "sha256": "392ff8cb7203784ab0ab3ea0b28c1197b58d48511433bb622b746c3b74fbbc28",
+      "sha256": "3712e8f8feebde679f162d4346a3a4257bd62ed5bcde20a90914f5ca01424a08",
       "executable": false
     },
     "src/coffer/ui/custom-entry.ts": {
@@ -7491,7 +7491,7 @@
       "executable": false
     },
     "tests/cultivation-journey.mjs": {
-      "sha256": "27e9f15a5596fc90407ddc650f45f5ee12ba82f30494d1e81eabe0eef050ede4",
+      "sha256": "e39f0a3f6ac6ae4a5bd8504159b74b15b0e80e7d5ae1c889323844f711635cda",
       "executable": false
     },
     "tests/custom-fields-browser.mjs": {
@@ -8511,7 +8511,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "ac60934e8e8c6cfe7902cf969dcd4d3961ab0c5b7d1440924fa83dc1a56cd34e",
+      "sha256": "1b67915e5f1b787550d81a8e21cc09c7374e0b00ef6efda9898c9dd37475b727",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

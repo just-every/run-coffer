@@ -154,7 +154,7 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "node --test --test-name-pattern='^MAJOR-' tests/pipeline.test.mjs",
+        "COFFER_CULTIVATION_BROWSER=.cache/cultivation node --test --test-name-pattern='^MAJOR-' tests/pipeline.test.mjs",
         "node --test --test-name-pattern=\"^MOVE-010: NXT\" tests/move-in.test.mjs"
       ]
     },
