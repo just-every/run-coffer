@@ -15,7 +15,7 @@ const provenanceId = (r: SourceRow, kind: string) => `row:${kind}:${r.location.f
 function addDonor(r: SourceRow, out: ParsedImport) {
  const names = ['name', 'organization', 'firstName', 'middleName', 'lastName'].map(key => r.get(key))
  const prefix = r.get('prefix'), suffix = r.get('suffix')
- const organization = /^(yes|true|y|1)$/i.test(r.get('isOrg')) || normalizeLabel(r.peek('type')) === 'organization' || (!!names[1] && !names[2] && !names[4])
+ const organization = /^(yes|true|y|1)$/i.test(r.peek('isOrg')) || normalizeLabel(r.peek('type')) === 'organization' || (!!names[1] && !names[2] && !names[4])
  const donorPerfectOrg = out.source === 'donorperfect' && organization
  let name = names[0] || names[1] || (donorPerfectOrg ? names[4] : names.slice(2).filter(Boolean).join(' '))
  if (out.source === 'donorperfect' && !name) {
@@ -28,6 +28,7 @@ function addDonor(r: SourceRow, out: ParsedImport) {
  }
  if (!name) return
  const externalId = r.required('donorId'); if (!externalId) return
+ r.get('isOrg')
  const donor: ParsedDonor = { location: r.location, externalId, name, firstName: names[2], middleName: names[3], lastName: names[4], prefix, suffix, nickname:r.get('nickname'), recognitionName:r.get('recognitionName'), constituentStatus:sourceStatus(r), deceasedOn:r.peek('deceasedOn')?r.date('deceasedOn'):'', statusReason:r.get('statusReason'), informalName:['neon','re-nxt'].includes(out.source)?r.verbatim('informalName'):r.get('informalName'), formalName:['neon','re-nxt'].includes(out.source)?r.verbatim('formalName'):r.get('formalName'), envelopeName:['neon','re-nxt'].includes(out.source)?r.verbatim('envelopeName'):r.get('envelopeName'), organization, ...Object.fromEntries(donorFields.map(key => [key, r.get(key)])) } as ParsedDonor
  sourceContacts(r,donor)
  donor.email = donor.email.toLowerCase()

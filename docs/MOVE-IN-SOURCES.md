@@ -80,7 +80,7 @@ In DonorPerfect open **Reports → Report Center → Listings → Export to File
 | Export | Required fields | Optional fields |
 | --- | --- | --- |
 | Main/Bio Data | `DONOR_ID` and `FIRST_NAME`/`LAST_NAME` (organization name in `LAST_NAME` with `ORG_REC` set to Y) | `TITLE`, `MIDDLE_NAME`, `SUFFIX`, `EMAIL`, `HOME_PHONE`, `ADDRESS`, `ADDRESS2`, `CITY`, `STATE`, `ZIP`, `COUNTRY` |
-| Gift/Pledge Transactions | `DONOR_ID`, `GIFT_ID`, `RECORD_TYPE`, `GIFT_DATE`, `AMOUNT` for G/S, `TOTAL` for P, `PLINK` for a pledge payment and `GLINK` for a soft credit | `GIFT_TYPE` (payment method), `GL_CODE` (fund), `SOLICIT_CODE` (appeal), `CAMPAIGN`, `GIFT_NARRATIVE`, `CURRENCY`, `PLEDGE_PAYMENT` |
+| Gift/Pledge Transactions | `DONOR_ID`, `GIFT_ID`, `RECORD_TYPE`, `GIFT_DATE` for G/P, `AMOUNT` for G/S, `TOTAL` for P, `PLINK` for a pledge payment and `GLINK` for a soft credit | `GIFT_TYPE` (payment method), `GL_CODE` (fund), `SOLICIT_CODE` (appeal), `CAMPAIGN`, `GIFT_NARRATIVE`, `CURRENCY`, `PLEDGE_PAYMENT` |
 
 Select record types **G** for received gifts, **P** for finite pledges and **S** for linked soft credits. For split gifts, export the individual **G** designations with their own IDs and amounts. Exclude the **M** summary row. Credits linked only to that summary need separate review. Export USD cash transactions and keep noncash gifts and refunds separate. Source consent, historical acknowledgments and billing schedules need separate review. Use the acknowledgment cutoff for gifts you've already thanked. [Record types and links](https://softerware-uploads.s3.amazonaws.com/community/donorperfect/DPO_XML_API_Documentation.pdf#page=24).
 

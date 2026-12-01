@@ -735,7 +735,7 @@
       "executable": false
     },
     "docs/MOVE-IN-SOURCES.md": {
-      "sha256": "8256bb31184dddf6fd8cc0cb73b64cd31b45bc19a40ff39a08a73304003e38da",
+      "sha256": "6b9685f0a0b47800adfc11d47158c4f5dae491c781366590e9043d51236e0266",
       "executable": false
     },
     "docs/MOVE-IN.md": {
@@ -4283,7 +4283,7 @@
       "executable": false
     },
     "src/coffer/move-in/source-mapping.ts": {
-      "sha256": "483a660919285b4d493054b96081cb962d18d05329bbb33cac41c731368f4bd1",
+      "sha256": "a348eaf47e6d84ea958b4289bebdf290f24b50894ab9606e8469b905d6b82d7b",
       "executable": false
     },
     "src/coffer/move-in/source-rows.ts": {
@@ -4291,7 +4291,7 @@
       "executable": false
     },
     "src/coffer/move-in/source-totals.ts": {
-      "sha256": "d7d9dae03fcfb578d1f4a52a650bbe08ded95f1c7da7da55caa2f5816fdea47e",
+      "sha256": "b9781f230bae37953cc967141482eca3a57e465cc6c397f1fb5e8ce5423567c0",
       "executable": false
     },
     "src/coffer/move-in/sources.ts": {
@@ -7707,7 +7707,7 @@
       "executable": false
     },
     "tests/fixtures/move-in/donorperfect/gift-pledge-transactions.csv": {
-      "sha256": "0afdb8fe2c14359a1dc0a5eead9aa85ac04c32b7c7a26ef98a07055e65956800",
+      "sha256": "a7100f8f31ab9009e4049b2f3581fa6dda253673829e071c8692837acde6aa8d",
       "executable": false
     },
     "tests/fixtures/move-in/donorperfect/main-bio.csv": {
@@ -7983,7 +7983,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "2efe9e11438905fe385871478ada5ad63c7336374df75f3b1e4653615e337332",
+      "sha256": "8aff798a4308220af901fc7a06d24e55a2767986447e57333ea4abefe7eb933c",
       "executable": false
     },
     "tests/names-browser.mjs": {
