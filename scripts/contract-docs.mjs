@@ -39,12 +39,15 @@ let claims=readFileSync('docs/CLAIMS.md','utf8')
 const claimMappings={
  // This clause's source evidence changes without changing approved homepage copy.
  'COMM-002':{},
+ 'DEV-001':{
+  37:['in code','`src/coffer/agent/reconciliation.ts`, `src/coffer/agent/recovery.ts`, `src/coffer/agent/receipts.ts` and their tests. The daily grant flags missing and unconfirmed accounting postings for closed cash and check batches with fund totals and deposit links, deduplicates on replay and clears confirmed postings (`DEV-001`, `tests/agent-reconciliation.test.mjs`). DEV-002 recovery proves three failed plans, two standing-approved notices, held major-donor approval and per-plan recovery, with explicit audited current lead designation and merge custody (`tests/recovery-notices-journey.mjs`); standard missing receipts dispatch only under an explicitly selected named grant and current admin standing template approval; unusual receipts wait for a person (`tests/agent-receipts.test.mjs`, `tests/receipt-autonomy-journey.mjs`).'],
+ },
  'GIVE-004':{
   24:['partly','Card and Link use Stripe Checkout on the installation’s own account, once or on a subscription; Apple Pay is offered on eligible devices. Ordinary one-time campaign forms now offer hosted ACH with instant verification requested, current-state settlement and return reconciliation. Live ACH qualification and broader bank, wallet and PayPal acceptance remain owed (`GIVE-004`, `tests/ach-checkout-journey.mjs`).'],
   31:['partly','The native bank checkout stays pending without a gift, receipt, recognition or raised total until independently verified success; a late insufficient-funds return appends a reversal and an owned non-ask task. A predicted clearing date and live settlement qualification remain unclaimed (`GIVE-004`, `tests/ach-checkout-journey.mjs`, `tests/ach-checkout-browser.mjs`).'],
  },
 }
-for(const id of ids)if(claims.includes('`'+id+'`')){
+for(const id of ids)if(claimMappings[id]||claims.includes('`'+id+'`')){
  const mapping=claimMappings[id]
  if(!mapping)throw Error('A changed homepage claim needs its mapped source generator: '+id)
  claims=claims.split('\n').map(line=>{

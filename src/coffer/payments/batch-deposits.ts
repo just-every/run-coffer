@@ -1,8 +1,23 @@
-import { all, fail, guard, one, type Context } from '../db'
+import { all, fail, guard, one, sql, type Context } from '../db'
 import { giftBatch } from '../gift-batches'
 import { restrictionLabel } from '../restricted-funds'
 import { csv, dollars, fundJournal } from './exports'
 import { submitDeposit, type PaymentsEnv } from './pantry'
+
+const batchAccounting = `
+  FROM cf_gift_batches b
+  LEFT JOIN cf_batch_postings p ON p.batch_id=b.id
+  LEFT JOIN cf_qbo_postings q ON q.kind='batch' AND q.source_id=b.id
+  WHERE b.status='closed' AND b.method IN ('cash','check')`
+const confirmedPosting = `((p.state='posted' AND p.external_id<>'') OR (q.state='posted' AND q.external_id<>''))`
+
+export function closedBatchAccounting(c: Context) {
+ return all<{id: string; confirmed: number}>(c, `SELECT b.id, COALESCE(${confirmedPosting},0) AS confirmed ${batchAccounting} ORDER BY b.id`)
+}
+
+export function batchPostingConfirmed(batchId: string) {
+ return sql(`EXISTS(SELECT 1 ${batchAccounting} AND b.id=? AND ${confirmedPosting})`,batchId)
+}
 
 /** Original closed-batch gifts fund the deposit; later reversals stay separate. */
 export async function batchDeposit(c: Context, batchId: string) {

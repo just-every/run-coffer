@@ -6,6 +6,8 @@ Open **Agent** after signing in as an owner or admin. The agent uses this instal
 
 **Check giving now** reads every page of Stripe charges and payouts and compares contribution amounts, refunds, dispute adjustments and fund allocations with Coffer. Cached payout checks compare exact transaction membership, fees and net amounts. Pantry checks compare the saved proposal payload hash, approval and journal ID; a pending proposal is never called a posted deposit.
 
+The daily check and **Check giving now** also flag closed cash and check batches with a missing or unconfirmed accounting posting. Each finding lists the deposit amount by fund and links to the batch deposit in Payments. Coffer checks the posting confirmations saved by Payments for Pantry or QuickBooks. Refresh the Pantry proposal or confirm the QuickBooks deposit in Payments, then run the check again or wait for the next daily run to see the finding resolve.
+
 Each discrepancy shows its source IDs, explanation and proposed fix. An owner or admin can apply contribution corrections or sync a missing, unrefunded charge. Corrections append immutable contribution entries. **Undo** appends the opposite entries; undo of a newly recorded gift uses an ordinary reversal. Source changes stop a stale approval. A gift subsequently placed in a receipt batch must leave that batch before undo.
 
 Payout membership, account mappings, unsupported currencies and missing refunded charges need the explicit Payments/Pantry review named in the proposal. Coffer never invents a deposit or changes provider money to balance a difference. A Stripe outage is shown as an incomplete check, never a clean reconciliation.

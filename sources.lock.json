@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "e40e859116137b151ba3782ccf16e7adb96ad65ecb972fb02dbac7ddd64b1f70",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "ef0f2dc2f173c8bf09c4e55550701708899bda5644b72cf03bfbf4d5d0e3a71a",
       "executable": false
     },
     "deploy-demo.json": {
@@ -615,7 +615,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7075c2ede07a845e610bcb158356e785b1fcb3145bfbab57d4dea59c618cfbe9",
+      "sha256": "bc5298c6286397cac067515135d500eb11c225c633e062a553cd1da271254b5e",
       "executable": false
     },
     "docs/COMMUNICATIONS.md": {
@@ -643,7 +643,7 @@
       "executable": false
     },
     "docs/DEVELOPMENT-AGENT.md": {
-      "sha256": "eadad9f8de1b0b853ceceb00f83a3843ddbe6d6b916e0381ce66c25927d39b71",
+      "sha256": "f6c95dc7882554381c5e3ed58026ac7c49fc985e154f2badbaa0949a975e6c99",
       "executable": false
     },
     "docs/direct-mail.md": {
@@ -2087,7 +2087,7 @@
       "executable": false
     },
     "scripts/contract-docs.mjs": {
-      "sha256": "97edaab310218caee57e6005f7eae98bf52fef2b4b4b6dbbab21f58ac879cf9a",
+      "sha256": "c136deb6f87f63beade6e9ea5993e59568a3b54443149b6fa902b568b043434c",
       "executable": false
     },
     "scripts/delivery/base/artifact.mjs": {
@@ -3187,11 +3187,11 @@
       "executable": false
     },
     "src/coffer/agent/reconciliation-ui.ts": {
-      "sha256": "daf32ef40a91dde6e20933527879efa47ec92fe07b31b45c5f880b7c902f3cee",
+      "sha256": "6cb5424628d2e379c3a5055ada185dd30e693407aa7f2200073704dcf8db287c",
       "executable": false
     },
     "src/coffer/agent/reconciliation.ts": {
-      "sha256": "c2777aa655b7210d17ba366f165a9c029ab24858b7d523545e86602b71146d77",
+      "sha256": "4091bdd308ec09ac207c76344f70e4d6370cecd67526119af5e20a314f47a888",
       "executable": false
     },
     "src/coffer/agent/recovery-notices-rules.ts": {
@@ -4363,7 +4363,7 @@
       "executable": false
     },
     "src/coffer/payments/batch-deposits.ts": {
-      "sha256": "f13f5579b012214d92460b165fb2315c385712fb8a4338b3665f3dcfb04db16e",
+      "sha256": "aad479a80ef89b05483b926965acfcd512df674f8472ca9de341d4fc27616143",
       "executable": false
     },
     "src/coffer/payments/batch-ui.ts": {
@@ -7343,7 +7343,7 @@
       "executable": false
     },
     "tests/agent-reconciliation.test.mjs": {
-      "sha256": "539edbc57b6ea97e06b03fc59fdf027ccd04c81aec0d5ae2702d2c207a17399f",
+      "sha256": "eb716a2f6dc8b01c44bdc83e636e5524db60907952e216d68f021099719d13ac",
       "executable": false
     },
     "tests/agent-recovery.test.mjs": {

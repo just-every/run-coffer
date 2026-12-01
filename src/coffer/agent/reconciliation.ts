@@ -7,6 +7,7 @@ import { syncCharge } from '../payments/charges'
 import { settings } from '../settings'
 import { payoutDetail } from '../payments/payouts'
 import { payoutJournal } from '../payments/exports'
+import { batchDeposit, batchPostingConfirmed, closedBatchAccounting } from '../payments/batch-deposits'
 import { reconciliationPosting, type PaymentsEnv } from '../payments/pantry'
 import { activityStatement } from './activity'
 import { quickbooksKinds, scanQuickbooks } from './reconcile-quickbooks'
@@ -19,22 +20,47 @@ export async function reconciliationData(c: Context) {
  const rows = await all(c,`SELECT * FROM cf_agent_issues WHERE (?=1 OR kind NOT LIKE 'quickbooks_%') ORDER BY CASE state WHEN 'open' THEN 0 ELSE 1 END,found_at DESC,id DESC LIMIT 100`,c.actor.role==='owner'?1:0)
  return { quickbooksRun:c.actor.role==='owner'?await one(c,"SELECT * FROM cf_agent_runs WHERE job='reconciliation.quickbooks'"):null, lastRun:await one(c,"SELECT * FROM cf_agent_runs WHERE job='reconciliation'"), issues:rows.map((r):Row=>({...r,evidence:JSON.parse(r.evidence),proposed:JSON.parse(r.proposed)})) }
 }
-async function findingStatement(c: Context, finding: Finding): Promise<Stmt> {
+async function findingStatement(c: Context, finding: Finding, when=sql('1')): Promise<Stmt> {
  const hash=await fingerprint(finding)
  return sql(`INSERT INTO cf_agent_issues(id,source_id,kind,state,summary,why,evidence,proposed,fingerprint,found_at)
-  VALUES(?,?,?,'open',?,?,?,?,?,?) ON CONFLICT(source_id,kind) WHERE state='open' DO UPDATE SET
+  SELECT ?,?,?,'open',?,?,?,?,?,? WHERE ${when.sql} ON CONFLICT(source_id,kind) WHERE state='open' DO UPDATE SET
   summary=excluded.summary,why=excluded.why,evidence=excluded.evidence,proposed=excluded.proposed,fingerprint=excluded.fingerprint,found_at=excluded.found_at`,
-  newId(),finding.sourceId,finding.kind,finding.summary,finding.why,JSON.stringify(finding.evidence),JSON.stringify(finding.proposed),hash,c.now)
+  newId(),finding.sourceId,finding.kind,finding.summary,finding.why,JSON.stringify(finding.evidence),JSON.stringify(finding.proposed),hash,c.now,...when.params)
 }
 async function save(c: Context, finding: Finding) {
  await commit(c,[await findingStatement(c,finding)])
 }
-const resolveFindings = (sourceId:string,kinds:string[],findings:Finding[]) => sql(`UPDATE cf_agent_issues SET state='resolved' WHERE state='open' AND source_id=? AND kind IN (SELECT value FROM json_each(?)) AND kind NOT IN (SELECT value FROM json_each(?))`,sourceId,JSON.stringify(kinds),JSON.stringify(findings.map(f=>f.kind)))
+const resolveFindings = (sourceId:string,kinds:string[],findings:Finding[],when=sql('1')) => sql(`UPDATE cf_agent_issues SET state='resolved' WHERE state='open' AND source_id=? AND kind IN (SELECT value FROM json_each(?)) AND kind NOT IN (SELECT value FROM json_each(?)) AND (${when.sql})`,sourceId,JSON.stringify(kinds),JSON.stringify(findings.map(f=>f.kind)),...when.params)
 async function observed(c: Context, sourceId:string, kinds:string[], findings:Finding[]) {
  await commit(c,[resolveFindings(sourceId,kinds,findings)])
  for(const finding of findings) await save(c,finding)
 }
 const review=(sourceId:string,kind:string,summary:string,why:string,evidence:Row,detail:string):Finding=>({sourceId,kind,summary,why,evidence,proposed:{action:'review',detail}})
+const batchPostingKind='batch_posting'
+
+async function checkBatchPostings(c: Context) {
+ const batches=await closedBatchAccounting(c)
+ const open=new Set((await all(c,"SELECT source_id FROM cf_agent_issues WHERE kind=? AND state='open'",batchPostingKind)).map(row=>row.source_id))
+ for(const {id,confirmed} of batches) {
+  if(confirmed) {
+   if(open.has(id))await observed(c,id,[batchPostingKind],[])
+   continue
+  }
+  const {batch,splits,posting,qboPosting}=await batchDeposit(c,id)
+  const method=batch.method==='check'?'Check':'Cash'
+  const finding=review(id,batchPostingKind,`${method} batch ${posting || qboPosting?'posting is unconfirmed':'has no accounting posting'}.`,
+   'Coffer has a closed deposit but no confirmed Pantry journal or QuickBooks deposit for it.',{
+    batchId:id,method:batch.method,receivedOn:batch.received_on,amountCents:batch.expected_cents,
+    funds:splits.map(split=>({fund:split.fund,amountCents:split.gross_cents})),
+    postingStates:{pantry:posting?.state??null,quickbooks:qboPosting?.state??null},
+    depositUrl:'/app/payouts/batches/'+encodeURIComponent(id),
+   },'Review or submit the deposit through Payments.')
+  // A posting may be confirmed in Payments while this check reads the fund evidence.
+  const posted=batchPostingConfirmed(id)
+  await commit(c,[resolveFindings(id,[batchPostingKind],[],posted),await findingStatement(c,finding,sql(`NOT ${posted.sql}`,...posted.params))])
+ }
+ return batches.length
+}
 
 async function* authorizedPages(c:Context,env:PaymentsEnv,path:string) {
  const pages=stripePages(env,path)[Symbol.asyncIterator]()
@@ -80,8 +106,9 @@ export async function runReconciliation(c:Context,env:PaymentsEnv) {
   }
   await observed(c,p.id,['payout_balance','fee_balance','posting_mapping','pantry_posting'],findings)
  }
- const summary={checkedCharges,checkedPayouts,unavailable,errors}
- const activity=activityStatement(c,{kind:'reconciliation.run',subjectId:'reconciliation',summary:`Checked ${checkedCharges} Stripe charges and ${checkedPayouts} Stripe payouts; ${errors.length} provider reads incomplete.`,why:[...unavailable,...errors,'Cached payout, fee and accounting checks require no AI key.'].join(' ')})
+ const checkedBatches=await checkBatchPostings(c)
+ const summary={checkedCharges,checkedPayouts,checkedBatches,unavailable,errors}
+ const activity=activityStatement(c,{kind:'reconciliation.run',subjectId:'reconciliation',summary:`Checked ${checkedCharges} Stripe charges, ${checkedPayouts} Stripe payouts and ${checkedBatches} closed cash and check batches. ${errors.length} provider reads incomplete.`,why:[...unavailable,...errors,'Cached payout, fee and accounting checks require no AI key.'].join(' ')})
  await commit(c,[sql("INSERT INTO cf_agent_runs(job,at,summary) VALUES('reconciliation',?,?) ON CONFLICT(job) DO UPDATE SET at=excluded.at,summary=excluded.summary",c.now,JSON.stringify(summary)),activity.statement])
  return {...summary,...await reconciliationData(c)}
 }
