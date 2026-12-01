@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "7c92e3498e256b493ad7c1a83cb0512f2e1b01c8b397634fc5b15c81bc9904ef",
+      "sha256": "c2d8a111f69e9e2223d342c497226bfbd3d5249859d9a21d63465ca7fa3c42a4",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "7828cffe796e9a5e5ffd08964c396af1234e3862db13a3989d70034e365ad63a",
+      "sha256": "f677a86fa9328c07baee13dc3089e3824559eda06de8099c6a1b1b248e378232",
       "executable": false
     },
     "deploy-demo.json": {
@@ -3531,7 +3531,7 @@
       "executable": false
     },
     "src/coffer/db.ts": {
-      "sha256": "3f820f62b58884262132910b3dd9a8961a567f8ef2159be34c505df1ed56d405",
+      "sha256": "39803303e362c9384ca4380b6624d32f8737e1055f55af41a00c46a5b231160e",
       "executable": false
     },
     "src/coffer/demo/giving.ts": {
@@ -4863,7 +4863,7 @@
       "executable": false
     },
     "src/coffer/team-access.ts": {
-      "sha256": "c4459b2f863aaab5e0c47b7fa2e624a348007fe13f3f3e0716af83cb7bd4d718",
+      "sha256": "97c7b06cdb10c6e16cd2ffc07df28dcd66f2308d16f6f34a24c2d6e9a368ae86",
       "executable": false
     },
     "src/coffer/template-fields.ts": {
@@ -8395,11 +8395,11 @@
       "executable": false
     },
     "tests/team-access-browser.mjs": {
-      "sha256": "2e3893b88fdd271ec212c396628f97b526c4d2edb5718bc15e457278114234cc",
+      "sha256": "a2c6fd543dee14ff87b16133c321a09316246b916d957d425b0bf4353c3222c7",
       "executable": false
     },
     "tests/team-access-journey.mjs": {
-      "sha256": "62f9f5e28ca3b5972e19cfb37915931a3c23ecd51d6dca1853b5b7d139fa47ef",
+      "sha256": "ed9261d05136c8a63ca269567355ac8f0932ac910f4f86fd3575b43f6e858427",
       "executable": false
     },
     "tests/text-giving-journey.mjs": {

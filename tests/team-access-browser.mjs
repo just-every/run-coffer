@@ -79,6 +79,8 @@ export async function fundraiserAccessBrowser(h,{admin,fundraiser,portfolios,tar
   assert.equal(await page.getByText(other.name,{exact:true}).count(),0)
   assert.equal(await page.getByRole('link',{name:'Record gift',exact:true}).count(),0)
   await shot('opportunities')
+  await page.locator('main a[href="/app/opportunities/'+opportunity.id+'"]').click()
+  await page.getByText('Next step: Discuss the library',{exact:true}).waitFor()
   await page.goto(origin+'/app/donors/'+target.id)
   await page.getByText('Ordinary timeline fact',{exact:true}).waitFor()
   assert.equal(await page.getByText('Private research fact',{exact:true}).count(),0)

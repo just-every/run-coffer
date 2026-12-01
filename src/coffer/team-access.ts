@@ -77,12 +77,14 @@ export async function restrictedRecords(c:Context,resource:string,url:URL,record
   ${scope} AND (? IS NULL OR d.id=?) AND r.id${recordId?'=':'>'}? AND (?='' OR d.name LIKE ?)
   ORDER BY r.id LIMIT ?`,...scopeParams,donorId,donorId,recordId??after,q,'%'+q+'%',recordId?1:limit+1)
  const timeline=resource==='donors'&&recordId?[sql(`SELECT id,kind,occurred_on,body FROM (
-   SELECT id,kind,occurred_on,body,donor_id FROM cf_donor_notes WHERE donor_id=? AND confidential=0
-   UNION ALL SELECT id,kind,occurred_on,notes AS body,donor_id FROM cf_interactions WHERE donor_id=?
+   SELECT id,kind,occurred_on,body,donor_id,recorded_at FROM cf_donor_notes WHERE donor_id=? AND confidential=0
+   UNION ALL SELECT id,kind,occurred_on,notes AS body,donor_id,recorded_at FROM cf_interactions WHERE donor_id=?
   ) t WHERE EXISTS(SELECT 1 FROM cf_donors d WHERE d.id=t.donor_id AND ${live} ${scope})
-  ORDER BY occurred_on DESC,id LIMIT 50`,recordId,recordId,...scopeParams)]:[]
- // Capture the records, timeline, session and current portfolio membership in one D1 transaction.
- const results=await commitResults(c,[records,...timeline,event(c,'team.read',resource,recordId??'list',resource==='donors'?recordId??null:null,{},'cf_access_events')])
+  ORDER BY occurred_on DESC,recorded_at DESC,id LIMIT 50`,recordId,recordId,...scopeParams)]:[]
+ // Audit only records the caller could read in this same authorization snapshot.
+ const visibleRecord=recordId?sql(`EXISTS (${records.sql})`,...records.params):undefined
+ const audit=event(c,'team.read',resource,recordId??'list',resource==='donors'?recordId??null:null,{},'cf_access_events',visibleRecord)
+ const results=await commitResults(c,[records,...timeline,audit])
  const rows=results![1].results as Row[]
  if(recordId&&!rows.length)fail('NOT_FOUND','That current record is unavailable.',404)
  const result:Row=recordId?{data:rows[0]}:{data:rows.slice(0,limit),page:{next:rows.length>limit?rows[limit-1].id:null}}

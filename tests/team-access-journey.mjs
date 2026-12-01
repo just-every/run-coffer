@@ -10,8 +10,15 @@ async function portfolioAccess(h,{admin,target,other,opportunity,attachments,gif
  const assigned=await h.command('portfolio.save',{name:'Library supporters',managerId:admin.id,untouchedDays:90})
  const second=await h.command('portfolio.save',{name:'School supporters',managerId:admin.id,untouchedDays:90})
  const outside=await h.command('portfolio.save',{name:'Other supporters',managerId:fundraiser.id,untouchedDays:90})
+ const webhookInput={name:'Synthetic endpoint',endpoint:'https://receiver.example.test/team-access',events:['donor.created'],reviewed:'yes'}
+ const webhook=await h.command('webhook.subscribe',webhookInput)
  const extra=await donor(h,'Synthetic Coffer Second Portfolio')
  const unassigned=await donor(h,'Synthetic Coffer No Portfolio')
+ await h.command('webhook.pause',{subscriptionId:webhook.id,version:1})
+ await h.command('webhook.resume',{subscriptionId:webhook.id,version:2,reviewed:'yes'})
+ const webhooks=await h.get('/api/coffer/webhooks')
+ const delivery=webhooks.deliveries.find(d=>d.subscription_id===webhook.id&&d.subject_id===extra.id)
+ assert.equal(delivery.status,'held','The owner can replay this delivery after reapproving the endpoint')
  const assign=(donorId,portfolioId,previousPortfolioId)=>h.command('portfolio.assign',{donorId,portfolioId,previousPortfolioId})
  const {portfolios}=await h.get('/api/coffer/portfolios')
  const original=portfolios.find(p=>p.rows.some(row=>row.donor_id===target.id))
@@ -62,7 +69,19 @@ async function portfolioAccess(h,{admin,target,other,opportunity,attachments,gif
   }
  }
  await h.api('/api/coffer/documents',{donorId:other.id},{...as,status:403})
+ await h.api('/api/coffer/donors/'+target.id+'/data-request',{requestedOn:'2026-09-01',method:'phone'},{...as,status:403})
+ await h.get('/api/coffer/research?donorId='+target.id,{...as,status:403})
  await h.api('/api/coffer/v1/interactions',call,{...as,status:403})
+ await h.api('/api/coffer/v1/keys',{label:'Refused key',scope:'full'},{...as,status:403})
+ await h.get('/api/coffer/v1/keys',{...as,status:403})
+ await h.get('/api/coffer/webhooks',{...as,status:403})
+ assert.equal((await h.request('/app/webhooks',as)).status,403)
+ for(const [command,details] of [
+  ['webhook.subscribe',webhookInput],
+  ['webhook.rotate',{subscriptionId:webhook.id,version:3,overlapMinutes:0,reviewed:'yes'}],
+  ['webhook.replay',{deliveryId:delivery.id,reviewed:'yes'}],
+ ]) assert.equal((await h.command(command,details,{...as,status:403})).error,'PORTFOLIO_ACCESS')
+ assert.deepEqual(await h.get('/api/coffer/webhooks'),webhooks,'Refusals leave endpoint approval, signing-key custody and deliveries intact')
  await h.command('donor.update',{donorId:target.id,name:'Refused change'},{...as,status:403})
  await h.command('interaction.record',{...call,kind:'meeting'},{...as,status:403})
  await h.command('interaction.record',{...call,confidential:true},{...as,status:403})
@@ -71,6 +90,20 @@ async function portfolioAccess(h,{admin,target,other,opportunity,attachments,gif
  await h.command('interaction.record',deniedCall,{...as,status:404})
  const form=new URLSearchParams({command:'interaction.record',...deniedCall})
  assert.equal((await h.request('/app/actions',{...as,method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},raw:form.toString()})).status,404)
+ const reads=(await h.get('/api/coffer/audit?action=team.read&person='+fundraiser.id)).rows
+ assert.ok(reads.some(r=>r.subject_id===target.id&&r.donor_id===target.id),'Successful scoped reads are audited')
+ assert.ok(reads.every(r=>![other.id,otherOpportunity.id,unassigned.id].includes(r.subject_id)),'Refused IDs do not create successful read events')
+
+ // A long history on the same day must not hide a newly saved call.
+ const db=await h.mf.getD1Database('DB')
+ await db.prepare(`WITH RECURSIVE entries(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM entries WHERE n<50)
+  INSERT INTO cf_donor_notes(id,donor_id,occurred_on,body,source,recorded_at,recorded_by)
+  SELECT printf('00000000-0000-0000-0000-%012d',n),?,?,'Earlier note','Coffer','2026-09-01T00:00:00Z','Fixture' FROM entries`)
+  .bind(extra.id,call.occurredOn).run()
+ const secondCall=await h.command('interaction.record',{...call,donorId:extra.id},as)
+ const sameDay=await h.get('/api/coffer/donors/'+extra.id,as)
+ assert.equal(sameDay.timeline.length,50)
+ assert.equal(sameDay.timeline[0].id,secondCall.id)
  await assign(target.id,outside.id,assigned.id)
  await h.get('/api/coffer/donors/'+target.id,{...as,status:404})
  await h.get('/api/coffer/v1/opportunities/'+opportunity.id,{...as,status:404})
@@ -81,10 +114,14 @@ async function portfolioAccess(h,{admin,target,other,opportunity,attachments,gif
  await h.get('/api/coffer/donors/'+target.id,{...as,status:404})
  await h.command('interaction.record',call,{...as,status:404})
  assert.equal((await h.get('/api/coffer/donors/'+extra.id,as)).data.id,extra.id)
+ const removed=await h.command('team.access',{...changed,version:changed.version+1,mode:'native'},asAdmin)
+ assert.deepEqual((await state()).portfolioIds,[])
+ await h.command('team.access',{...changed,version:removed.version},asAdmin)
  const audit=await h.get('/api/coffer/audit?action=interaction.record')
  const calls=audit.rows.filter(r=>r.actor_id===fundraiser.id)
- assert.equal(calls.length,2,'Only the two authorized calls were recorded')
+ assert.equal(calls.length,3,'Only the three authorized calls were recorded')
  assert.ok(calls.some(r=>r.subject_id===saved.id&&r.donor_id===target.id))
+ return fundraiser
 }
 
 export async function teamAccessJourney(){
@@ -198,7 +235,7 @@ export async function teamAccessJourney(){
   assert.equal(h.messages.length,mails,'Refused transports send no mail')
   const businessAfter=await h.get('/api/coffer/donors/'+target.id)
   assert.deepEqual(businessAfter,businessBefore,'Refused actions change no donor or business facts')
-  await portfolioAccess(h,{admin,target,other,opportunity,attachments,gift},directory)
+  const fundraiser=await portfolioAccess(h,{admin,target,other,opportunity,attachments,gift},directory)
   // Current owner and admin can explicitly remove or reapply the restriction.
   const stale=await state()
   await set(false,{as:admin.cookie})
@@ -273,17 +310,24 @@ export async function teamAccessJourney(){
   await h.get('/api/coffer/donors/'+other.id,{...as,status:404})
   assert.equal((await read('/api/coffer/donors/'+target.id)).data.id,target.id)
   await h.command('donor.erase',{donorId:target.id,confirm:'ERASE'})
-  for(const attachment of attachments)assert.equal((await h.request('/api/coffer/documents/'+attachment.id+'/download',as)).status,403)
+  for(const attachment of attachments){
+   assert.equal((await h.request('/api/coffer/documents/'+attachment.id+'/download',as)).status,403)
+   assert.equal((await h.request('/api/coffer/documents/'+attachment.id+'/download',{as:fundraiser.cookie})).status,403)
+  }
+  const readsOfErased=()=>h.get('/api/coffer/audit?action=team.read&person='+member.id+'&record='+target.id)
+  const priorReads=await readsOfErased()
   for(const prefix of ['/api/coffer/','/api/coffer/v1/']){
    await h.get(prefix+'donors/'+target.id,{...as,status:404})
    await h.get(prefix+'gifts/'+gift.id,{...as,status:404})
    assert.ok(!JSON.stringify(await read(prefix+'donors')).includes('Synthetic Coffer Constituent'))
   }
+  assert.deepEqual(await readsOfErased(),priorReads,'Failed reads do not log new access to an erased identifier')
   const backup=await archive(h),fresh=await installation()
   try{
    await restore(fresh,backup)
    assert.deepEqual((await fresh.get('/api/coffer/team-access')).people,[],'Restore recreates no native members or privileges')
    assert.equal((await fresh.request('/api/coffer/donors',{as:member.cookie})).status,401)
+   await fresh.get('/api/coffer/v1/donors',{as:fundraiser.cookie,status:401})
    const freshMember=await fresh.person(mailbox(1))
    assert.notEqual(freshMember.id,member.id)
    assert.equal((await fresh.get('/api/coffer/team-access')).people[0].read_only,0,'New account requires explicit access assignment; old identity is not restored')
@@ -291,6 +335,7 @@ export async function teamAccessJourney(){
    const access=(await fresh.get('/api/coffer/team-access')).people.find(p=>p.id===freshFundraiser.id)
    assert.equal(access.fundraiser,0)
    assert.deepEqual(access.portfolioIds,[],'Restore does not recreate portfolio grants')
+   await h.get('/api/coffer/v1/donors',{as:freshFundraiser.cookie,status:401})
   }finally{await fresh.close()}
   assert.equal((await h.request('/auth/session/revoke',{method:'POST',body:{sessionId:member.session.id}})).status,204)
   await h.get('/api/coffer/donors',{...as,status:401})
