@@ -16,7 +16,7 @@
         "pnpm run check --profile first-party",
         "node --test tests/ci-shards.test.mjs",
         "node --test scripts/ci/shards.test.mjs",
-        "node scripts/contract-docs.mjs check REPORT-004 DATA-004 MOVE-004 MOVE-010 MOVE-012",
+        "node scripts/contract-docs.mjs check REPORT-004 DATA-004 MOVE-004 MOVE-008 MOVE-010 MOVE-012",
         "node --test --test-name-pattern=\"^MOVE-010: Bloomerang\" tests/move-in.test.mjs"
       ]
     },
@@ -163,7 +163,7 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "node --test --test-concurrency=1 --test-skip-pattern='^(DONOR-005|DONOR-013|MOVE-005|MOVE-010|MOVE-003|MOVE-011):' tests/move-in.test.mjs"
+        "COFFER_CRM_PREFERENCES_BROWSER=1 node --test --test-concurrency=1 --test-skip-pattern='^(DONOR-005|DONOR-013|MOVE-005|MOVE-010|MOVE-003|MOVE-011):' tests/move-in.test.mjs"
       ]
     },
     {

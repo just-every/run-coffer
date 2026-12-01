@@ -1,9 +1,9 @@
-import { all, event, sql, today, type Context, type Row, type Stmt } from '../db'
+import { all, event, sha256, sql, today, type Context, type Row, type Stmt } from '../db'
 import { settings } from '../settings'
 import { hasCrmPreferences } from './crm-preferences'
 import type { Effect, Plan } from './plan'
 import { snapshot, type Kind } from './tables'
-import type { Located, ParsedImport } from './types'
+import type { Located, ParsedCommunicationTag, ParsedImport } from './types'
 
 type Add=(kind:Kind,entity:Located&{externalId:string},row:Row,match?:string,donorId?:string|null,relatedId?:string|null)=>Promise<string>
 type Read=(c:Context,plan:Plan,query:string,params?:unknown[])=>Promise<Row[]>
@@ -54,11 +54,51 @@ export async function planSolicitationImports(c:Context,parsed:ParsedImport,plan
 }
 
 export function solicitationImportHistory(c:Context,effects:Effect[],source:string,jobId:string):Stmt[] {
- return effects.filter(e=>e.owned&&(e.kind==='solicitation'||e.kind==='consent')).flatMap(e=>{
+ const history:unknown[][]=[], audit:unknown[][]=[]
+ for(const e of effects) {
+  if(!e.owned||(e.kind!=='solicitation'&&e.kind!=='consent'))continue
   const r=e.row
-  const answer={type:r.type,startsOn:r.starts_on,endsOn:r.ends_on,channels:r.channels?JSON.parse(r.channels):[],maxAsks:r.max_asks,period:r.type==='limit'?'rolling-12-months':null,source:'import',sourceRef:r.source_ref,sourceOn:r.source_on,actorId:c.actor.id,actorName:c.actor.name,at:c.now}
-  return [...(e.kind==='solicitation'?[sql('INSERT INTO cf_solicitation_history VALUES(?,?,?)',r.donor_id,r.version,JSON.stringify(answer))]:[]),event(c,e.kind==='solicitation'?'solicitation.import':'consent.import','donor',r.donor_id,r.donor_id,{jobId,source,version:r.version??null,channel:r.channel??null,sourceOn:r.source_on??r.captured_on,importedAt:c.now})]
- })
+  if(e.kind==='solicitation') {
+   const answer={type:r.type,startsOn:r.starts_on,endsOn:r.ends_on,channels:JSON.parse(r.channels),maxAsks:r.max_asks,period:r.type==='limit'?'rolling-12-months':null,source:'import',sourceRef:r.source_ref,sourceOn:r.source_on,actorId:c.actor.id,actorName:c.actor.name,at:c.now}
+   history.push([r.donor_id,r.version,JSON.stringify(answer)])
+  }
+  audit.push(event(c,e.kind==='solicitation'?'solicitation.import':'consent.import','donor',r.donor_id,r.donor_id,{jobId,source,version:r.version??null,channel:r.channel??null,sourceOn:r.source_on??r.captured_on,importedAt:c.now}).params)
+ }
+ const columns=(length:number)=>Array.from({length},(_,i)=>`json_extract(value,'$[${i}]')`).join(',')
+ return [
+  ...(history.length?[sql(`INSERT INTO cf_solicitation_history SELECT ${columns(3)} FROM json_each(?)`,JSON.stringify(history))]:[]),
+  ...(audit.length?[sql(`INSERT INTO cf_events(at,actor_id,actor_name,actor_role,action,subject_kind,subject_id,donor_id,detail) SELECT ${columns(9)} FROM json_each(?)`,JSON.stringify(audit))]:[]),
+ ]
+}
+
+export async function communicationTagWrites(c:Context,tags:ParsedCommunicationTag[],donorIds:Map<string,string>,source:string,jobId:string):Promise<Stmt[]> {
+ if(!tags.length)return []
+ const targets=new Map(tags.map(({donorExternalId,code})=>{
+  const donorId=donorIds.get(donorExternalId)!
+  return [JSON.stringify([donorId,code]),{donorId,tag:code}] as const
+ }))
+ const rows=JSON.stringify(await Promise.all([...targets].map(async ([key,target])=>({
+  ...target, key:await sha256(key), definitionKey:await sha256(target.tag),
+ }))))
+ // Use the same custody as custom-field tags so erasure and guarded undo cover both.
+ const missing=`WITH candidates AS (
+  SELECT json_extract(value,'$.donorId') AS donor_id,json_extract(value,'$.tag') AS tag,
+   json_extract(value,'$.key') AS source_key,json_extract(value,'$.definitionKey') AS definition_key FROM json_each(?)
+ ), missing AS (
+  SELECT * FROM candidates c WHERE NOT EXISTS(SELECT 1 FROM cf_donor_tags t WHERE t.donor_id=c.donor_id AND t.tag=c.tag)
+   AND NOT EXISTS(SELECT 1 FROM cf_move_in_records r WHERE r.source=? AND r.kind='customTag' AND r.source_key=c.source_key)
+ )`
+ return [
+  sql(`${missing} INSERT INTO cf_move_in_records(source,kind,source_key,native_id,content_hash,job_id,owned,snapshot)
+   SELECT DISTINCT ?,'customTagDefinition',definition_key,tag,definition_key,?,1,json_object('name',tag,'category',NULL,'version',1)
+   FROM missing m WHERE NOT EXISTS(SELECT 1 FROM cf_tag_definitions d WHERE d.name=m.tag)`,rows,source,source,jobId),
+  sql(`INSERT OR IGNORE INTO cf_tag_definitions(name) SELECT native_id FROM cf_move_in_records WHERE job_id=? AND kind='customTagDefinition'`,jobId),
+  sql(`${missing} INSERT INTO cf_move_in_records(source,kind,source_key,native_id,content_hash,job_id,owned,donor_id,snapshot)
+   SELECT ?,'customTag',source_key,donor_id,source_key,?,1,donor_id,json_object('tag',tag,'created_at',?,'created_by',?,'communicationCode',tag) FROM missing`,rows,source,source,jobId,c.now,c.actor.name),
+  sql(`INSERT OR IGNORE INTO cf_donor_tags(donor_id,tag,created_at,created_by)
+   SELECT r.donor_id,json_extract(r.snapshot,'$.tag'),?,? FROM cf_move_in_records r
+   WHERE r.job_id=? AND r.kind='customTag' AND r.source_key IN(SELECT json_extract(value,'$.key') FROM json_each(?))`,c.now,c.actor.name,jobId,rows),
+ ]
 }
 
 /** Count source-referenced identities once even when several channel flags are present. */

@@ -113,7 +113,7 @@ for(const source of ['lgl','bloomerang','re-nxt'])test(`ACK-001 / MOVE-001..003 
   const preview=await post(h,'preview',input)
   assert.equal(preview.canApply,true,JSON.stringify(preview.diagnostics))
   assert.equal(preview.needsAcceptance,false,JSON.stringify(preview.unmapped))
-  assert.deepEqual(preview.counts,{donors:3,households:1,householdsWithHead:0,householdsWithoutHead:1,gifts:3,pledges:1,installments:2,relationships:1,softCredits:1,notes:3,solicitations:0,channelWithdrawals:0})
+  assert.deepEqual(preview.counts,{donors:3,households:1,householdsWithHead:0,householdsWithoutHead:1,gifts:3,pledges:1,installments:2,relationships:1,softCredits:1,notes:3,solicitations:0,channelWithdrawals:0,...(source==='re-nxt'?{}:{channelPreferences:12})})
   assert.equal(preview.sourceTotals.amountCents,90000)
   assert.equal(preview.sourceTotals.giftCount,3)
   assert.ok(preview.reconciliation.length>=13)
@@ -434,4 +434,9 @@ test('MOVE-011: switching guides and durable installation reviews follow current
 test('MOVE-009: reviewed Stripe card and ACH mappings preserve evidence without billing authority',async()=>{
  const {vaultMappingJourney}=await import('./vault-mapping-journey.mjs')
  await vaultMappingJourney()
+})
+
+for(const source of ['lgl','bloomerang'])test(`MOVE-008: ${source} reviews channel permissions and protects staff decisions for the first appeal and reimport`,async()=>{
+ const {moveInPreferencesJourney}=await import('./move-in-preferences-journey.mjs')
+ await run(h=>moveInPreferencesJourney(h,source),{verifiedMail:true})
 })

@@ -4,25 +4,28 @@ import type { ParsedImport, ParsedWithdrawal } from './types'
 
 export const consentChannels = ['email','mail','sms','phone'] as const
 export const hasCrmPreferences = (source:string) => source==='lgl'||source==='bloomerang'
+const yes=['yes','true','y','1'], no=['no','false','n','0']
 
 export function readCrmPreferences(r:SourceRow,out:ParsedImport) {
  const donorExternalId=r.peek('donorId')
  const sharedDate=r.peek('preferenceDate')?r.date('preferenceDate'):''
+ const hasOptOut=consentChannels.some(channel=>yes.includes(normalizeLabel(r.peek(channel+'OptOut'))))
+ const restrictionDate=hasOptOut&&r.peek('restrictionDate')?r.date('restrictionDate'):''
  for(const channel of consentChannels) {
   const field=channel+'Preference', raw=r.get(field), optOut=r.get(channel+'OptOut')
   const status=normalizeLabel(raw), flag=normalizeLabel(optOut)
-  const yes=['yes','true','y','1'], no=['no','false','n','0']
-  const dateField=field+'Date', sourceOn=r.peek(dateField)?r.date(dateField):sharedDate
+  const withdrawn=yes.includes(flag)
+  const dateField=field+'Date', sourceOn=r.peek(dateField)?r.date(dateField):withdrawn&&restrictionDate?restrictionDate:sharedDate
   let answer:ParsedWithdrawal['status']
   if(yes.includes(status)||['granted','optedin'].includes(status))answer='granted'
   else if(no.includes(status)||['withdrawn','optedout'].includes(status))answer='withdrawn'
   else if(['unknown','notrecorded','notasked'].includes(status))answer='unknown'
   else if(raw)r.error('CHANNEL_PREFERENCE','Export yes, no or unknown for this channel.',field)
-  if(yes.includes(flag))answer='withdrawn'
+  if(withdrawn)answer='withdrawn'
   else if(optOut&&!no.includes(flag))r.error('CHANNEL_PREFERENCE','Export yes or no for this opt-out flag.',channel+'OptOut')
   if(!answer||!donorExternalId)continue
   out.channelWithdrawals!.push({location:r.location,externalId:`preference:${channel}:${donorExternalId}`,donorExternalId,channel,sourceOn,
-   codes:yes.includes(flag)?[`${channel} opt-out: ${optOut}`]:[raw],status:answer})
+   codes:withdrawn?[`${channel} opt-out: ${optOut}`]:[raw],status:answer})
  }
 }
 
@@ -38,9 +41,13 @@ export function completeCrmPreferences(out:ParsedImport) {
  }
  // Restriction codes and opt-out flags take precedence over an explicit yes.
  out.channelWithdrawals=out.donors.flatMap(donor=>consentChannels.map(channel=>{
-  const key=`${channel}:${donor.externalId}`, withdrawal=withdrawals.get(key)
-  if(withdrawal){withdrawals.delete(key);return withdrawal}
-  return answers.get(key)??{location:donor.location,externalId:`preference:${key}`,donorExternalId:donor.externalId,channel,sourceOn:'',codes:['unknown'],status:'unknown'}
+  const key=`${channel}:${donor.externalId}`, withdrawal=withdrawals.get(key), answer=answers.get(key)
+  if(withdrawal){
+   withdrawals.delete(key)
+   if(!withdrawal.sourceOn&&answer?.status==='withdrawn')withdrawal.sourceOn=answer.sourceOn
+   return withdrawal
+  }
+  return answer??{location:donor.location,externalId:`preference:${key}`,donorExternalId:donor.externalId,channel,sourceOn:'',codes:['unknown'],status:'unknown'}
  }))
  // Keep unmatched restrictions visible to the existing reference validator.
  out.channelWithdrawals.push(...withdrawals.values())

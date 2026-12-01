@@ -6,7 +6,7 @@ import { stageSourceIndex } from './source-index'
 import { customCustodyWrites } from './custom-custody'
 import { buildCustomReview } from './custom-review-plan'
 import { sourceRecords } from './custom-source-records'
-import { customTagUndoGuards, customTagUndoWrites, importedTagWrites } from './custom-review-tags'
+import { customTagUndoGuards, customTagUndoWrites } from './custom-review-tags'
 import { hasCrmPreferences } from './crm-preferences'
 import { importedAcknowledgmentEvents } from './acknowledgment-import'
 import { spreadsheetAddresses } from './spreadsheet-addresses'
@@ -14,7 +14,7 @@ import { resolveSpreadsheetMatches } from './spreadsheet-matches'
 import { spreadsheetDefinitionUndoGuards, spreadsheetDefinitionUndoWrites } from './spreadsheet-definitions'
 import { customFields } from '../custom-fields'
 import { importedCustomWrites, customImportUndoGuards, customImportUndoWrites } from './custom-fields'
-import { solicitationImportHistory, restrictionReconciliation } from './solicitation-import'
+import { communicationTagWrites, solicitationImportHistory, restrictionReconciliation } from './solicitation-import'
 import { manager } from '../auth'
 import { all, commit, CofferError, date, event, fail, guard, one, optional, sha256, sql, today, type Context, type Row, type Stmt } from '../db'
 import { settings } from '../settings'
@@ -64,6 +64,7 @@ export async function preview(c: Context,input: ParseInput) {
  }
  const parsed=input.source==='re-nxt'&&input.blackbaud?await blackbaudImport(input,today((await settings(c)).timezone,new Date(c.now))):await parseExports(input)
  if(sourceCoverage)parsed.sourceCoverage=sourceCoverage
+ // An exact pre-preferences export can be reviewed again to fill missing channels.
  const fileFingerprint=await contentHash({sourceSnapshot:parsed.sourceCoverage?.provider==='Blackbaud SKY'?parsed:undefined,source:input.source,files:input.files.map(f=>f.base64).sort(),noGoodsOrServices:input.noGoodsOrServices===true,solicitCodes:input.solicitCodes??null,...(hasCrmPreferences(input.source)?{crmPreferences:1}:{}),customFields:parsed.customFields,definitionMappings:parsed.definitionMappings,recurringReferences:parsed.recurringReferences,opportunities:parsed.opportunities,designations:parsed.gifts.filter(g=>g.designations).map(g=>[g.externalId,g.designations]),...(input.neonExportCurrency!==undefined?{neonExportCurrency:input.neonExportCurrency}:{}),...(input.source==='spreadsheet'?{spreadsheet:parsed.spreadsheet,...(input.deferCustomValues===true?{deferCustomValues:true}:{})}: {})})
  const id=fileFingerprint.slice(0,40)
  const prior=await one(c,'SELECT id,state,fingerprint,parts,applied_parts,redacted FROM cf_move_in_jobs WHERE file_fingerprint=?',fileFingerprint)
@@ -152,11 +153,7 @@ export async function continueApply(c: Context,id:string) {
   writes.push(...importedAcknowledgmentEvents(c,plan,job.source,id))
   writes.push(...await importedCustomWrites(c,plan,job.source,id))
   writes.push(...solicitationImportHistory(c,plan.effects,job.source,id))
-  const stagedTags=new Set<string>()
-  for(const {donorExternalId,code} of part.communicationTags??[]) {
-   const tags=await importedTagWrites(c,job.source,id,plan.donorIds.get(donorExternalId)!,[code],{communicationCode:code},stagedTags)
-   writes.push(...tags.writes)
-  }
+  writes.push(...await communicationTagWrites(c,part.communicationTags??[],plan.donorIds,job.source,id))
   writes.push(...importedHouseholdWrites(c,plan.householdChanges,job.source,id))
   if(job.acknowledged_before)writes.push(sql(`INSERT OR IGNORE INTO cf_prior_acknowledgements(gift_id,job_id,acknowledged_before) SELECT json_extract(value,'$.id'),?,? FROM json_each(?) WHERE json_extract(value,'$.received_on')<?`,id,job.acknowledged_before,JSON.stringify(plan.effects.filter(e=>e.kind==='gift'&&e.owned).map(e=>({id:e.nativeId,received_on:e.row.received_on}))),job.acknowledged_before))
   const jobGifts=await Promise.all(part.gifts.map(async g=>({giftId:plan.giftIds.get(g.externalId),donorKey:await sha256(g.donorExternalId)})))

@@ -1,0 +1,10 @@
+LGL Constituent ID,Name,Email Address,Address Line 1,City,State,Postal Code,Country,Email Preference,Mail Preference,SMS Preference,Phone Preference,Communication Tags,Communication Tag Date,Email Preference Date,Do Not Mail,Do Not Call,Preference Date
+email-out,Imported Preference Email Opt-out,email-out@example.test,201 Main Street,Springfield,IL,62701,US,,yes,,,Do Not Email,,,,,
+mail-out,Imported Preference Mail Opt-out,mail-out@example.test,202 Main Street,Springfield,IL,62701,US,yes,yes,,,Do Not Mail,,,,,
+unknown,Imported Preference Unknown Preferences,unknown@example.test,203 Main Street,Springfield,IL,62701,US,,,,,,,,,,
+yes,Imported Preference All Channels Yes,yes@example.test,204 Main Street,Springfield,IL,62701,US,opted in,yes,true,granted,,,2025-02-06,no,no,2025-02-07
+stop,Imported Preference Solicitation Stop,stop@example.test,205 Main Street,Springfield,IL,62701,US,yes,yes,,,Do Not Solicit,,,,,
+phone-out,Imported Preference Phone Opt-out,phone-out@example.test,206 Main Street,Springfield,IL,62701,US,yes,yes,,yes,Do Not Call,2025-02-04,,,,
+local,Imported Preference Local Codes,local@example.test,207 Main Street,Springfield,IL,62701,US,yes,yes,yes,yes,No text outreach;Volunteer legacy;Old export marker,,,,,
+flag,Imported Preference Postal Flag,flag@example.test,208 Main Street,Springfield,IL,62701,US,yes,yes,,,,,,yes,,
+limit,Imported Preference Limited Ask,limit@example.test,209 Main Street,Springfield,IL,62701,US,yes,yes,,,Annual appeal only,,,,,
