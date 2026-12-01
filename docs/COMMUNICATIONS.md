@@ -210,8 +210,12 @@ and choose whether a recorded human reply is required. A new gift ends an
 active series instead of sending more stages. Each stage gets a permanent
 response code; gifts without that code are never inferred to be responses.
 Messages and stage settings stay fixed after publication. Review all three
-stages and explicitly publish them. Each donor joins a published series once.
-Another anniversary series requires another publication.
+stages and explicitly publish them. New giving-anniversary journeys enroll an
+eligible donor each year on the organization-local date of their first gift with
+a positive balance. February 29 anniversaries fall on February 28 in non-leap
+years. Each enrollment and its anniversary date appear on the donor record.
+Other triggers and earlier one-time anniversary publications enroll each donor
+once per publication.
 
 The minute scheduler and **Run due journeys** share durable claims. Before a
 submission they check active status, current email consent, new gifts, current

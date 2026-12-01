@@ -21,6 +21,7 @@ export async function journeyCommand(c:Context,command:string,p:Row):Promise<Row
   await commit(c,[guard('EXISTS(SELECT 1 FROM cf_journeys WHERE id=? AND stopped_at IS NULL)','JOURNEY_CHANGED','Choose an active journey.',journeyId),sql('UPDATE cf_journeys SET stopped_at=? WHERE id=?',c.now,journeyId),sql("UPDATE cf_journey_enrollments SET status='stopped',stopped_at=? WHERE journey_id=? AND status='active'",c.now,journeyId),sql("UPDATE cf_journey_steps SET status='cancelled',note='A person stopped this journey.' WHERE status='pending' AND enrollment_id IN(SELECT id FROM cf_journey_enrollments WHERE journey_id=?)",journeyId),event(c,command,'journey',journeyId,null,{confirmed:true})]);return {id:journeyId,stopped:true}
  }
  const name=text(p.name,'Journey name'),trigger=choice(p.trigger,JOURNEY_TRIGGERS,'journey trigger'),journeyId=newId()
+ const repeatAnnually=trigger==='anniversary'
  const amountCents=trigger==='gift_amount'?amount(p,'amount','Gift threshold'):null
  const listId=trigger==='saved_list'?id(p.listId,'Saved list'):null,eventId=trigger==='event'?id(p.eventId,'Event'):null
  if(listId&&!await one(c,'SELECT id FROM cf_saved_lists WHERE id=?',listId))fail('NOT_FOUND','Choose a current saved list.',404)
@@ -36,11 +37,11 @@ export async function journeyCommand(c:Context,command:string,p:Row):Promise<Row
   const code=`JOURNEY-${journeyId}-${step}`,body=journeyLinks(raw,code,c.env!.AUTH_ORIGIN)
   steps.push({step,kind,condition,isAsk,subject,body,code,delay:step==='thank'?0:step==='impact'?impactDays:askDays})
  }
- await commit(c,[sql('INSERT INTO cf_journeys(id,name,trigger,amount_cents,list_id,event_id,owner_id,published_at,published_by) VALUES(?,?,?,?,?,?,?,?,?)',journeyId,name,trigger,amountCents,listId,eventId,ownerId,c.now,c.actor.id),...steps.flatMap(s=>[
+ await commit(c,[sql('INSERT INTO cf_journeys(id,name,trigger,amount_cents,list_id,event_id,owner_id,published_at,published_by,repeat_annually) VALUES(?,?,?,?,?,?,?,?,?,?)',journeyId,name,trigger,amountCents,listId,eventId,ownerId,c.now,c.actor.id,repeatAnnually?1:0),...steps.flatMap(s=>[
   sql("INSERT INTO cf_appeal_codes(code,name,origin,created_at) VALUES(?,?,'staff',?)",s.code,name+' · '+s.step,c.now),
   sql('INSERT INTO cf_journey_step_publications(code,publication_id,step,subject,body,list_name,published_at) VALUES(?,?,?,?,?,?,?)',s.code,journeyId,s.step,s.subject,s.body,'Coffer journey · '+journeyId+' · '+s.step,c.now),
   sql('INSERT INTO cf_journey_templates VALUES(?,?,?,?,?,?,?)',journeyId,s.step,s.code,s.kind,s.isAsk?1:0,s.condition,s.delay),
- ]),event(c,command,'journey',journeyId,null,{trigger,amountCents,listId,eventId,explicitConsent:true,codes:steps.map(s=>s.code)})])
+ ]),event(c,command,'journey',journeyId,null,{trigger,amountCents,listId,eventId,repeatAnnually,explicitConsent:true,codes:steps.map(s=>s.code)})])
  return {id:journeyId,published:true,steps}
 }
 export async function journeyState(c:Context):Promise<Row>{

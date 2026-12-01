@@ -509,6 +509,11 @@ test('STEW-003: an anniversary enrolls on the calendar day and its later steps r
  await anniversaryJourney()
 })
 
+test('STEW-003: a published anniversary creates one owned task per organization-local anniversary across two years',async()=>{
+ const {annualAnniversaryJourney}=await import('./journey-custody.mjs')
+ await annualAnniversaryJourney()
+})
+
 
 test('COMM-002: frozen campaign email links retain honest attribution through payment, reversal and custody',async()=>{
  const {appealEmailAttributionJourney}=await import('./appeal-email-attribution-journey.mjs')

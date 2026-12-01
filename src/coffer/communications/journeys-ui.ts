@@ -2,13 +2,13 @@ import { manager } from '../auth'
 import { taskOwners } from '../call-tasks'
 import { all, type Context, type Row } from '../db'
 import { settings } from '../settings'
-import { area, box, chip, e, empty, field, form, moment, money, select, when } from '../ui/common'
+import { area, box, chip, e, empty, field, form, longDay, moment, money, select, when } from '../ui/common'
 import { journeyState } from './journeys'
 
 const triggers: [string, string][] = [
  ['gift_amount', 'Gift over an amount'], ['lapse', 'No gift in twelve months'],
  ['lybunt', 'LYBUNT annual list'], ['sybunt', 'SYBUNT annual list'],
- ['recurring', 'Recurring giving starts'], ['anniversary', 'Giving anniversary'],
+ ['recurring', 'Recurring giving starts'], ['anniversary', 'Giving anniversary (every year)'],
  ['event', 'Event attendance'], ['saved_list', 'Joins a saved list'],
 ]
 const stageNames: Record<string, string> = { thank: 'Thank-you', impact: 'Impact', ask: 'Next step' }
@@ -36,6 +36,7 @@ function stageEditor(step: string, index: number) {
 function publishForm(c: Context, owners: Row[], lists: Row[], events: Row[]) {
  return form('journey.publish', `${field('Journey name', 'name', 'text', '', 'required maxlength="100"')}
   ${select('Enrollment trigger', 'trigger', triggers, 'gift_amount')}
+  <p class="muted">Giving anniversaries enroll eligible donors each year on the organization-local date of their first gift with a positive balance. February 29 anniversaries fall on February 28 in non-leap years.</p>
   <details><summary>Trigger settings</summary>
    ${field('Gift must be strictly over this amount (USD; gift amount trigger only)', 'amount', 'number', '1000.00', 'min="0.01" step="0.01"')}
    ${select('Saved list (saved list trigger only)', 'listId', [['', 'Choose a saved list'], ...lists.map(l => [l.id, l.name] as [string, string])])}
@@ -50,7 +51,8 @@ function publishForm(c: Context, owners: Row[], lists: Row[], events: Row[]) {
 }
 
 function journeySummary(j: Row, lists: Row[], events: Row[]) {
- const trigger = triggers.find(([value]) => value === j.trigger)?.[1] ?? j.trigger
+ const trigger = j.trigger === 'anniversary' && !j.repeat_annually
+  ? 'Giving anniversary (once per donor)' : triggers.find(([value]) => value === j.trigger)?.[1] ?? j.trigger
  const detail = j.trigger === 'gift_amount' ? ` · strictly over ${money(j.amount_cents)}`
   : j.trigger === 'saved_list' ? ` · ${lists.find(l => l.id === j.list_id)?.name ?? 'Saved list'}`
   : j.trigger === 'event' ? ` · ${events.find(v => v.id === j.event_id)?.name ?? 'Recorded event'}` : ''
@@ -71,6 +73,7 @@ export async function journeysPanel(c: Context): Promise<string> {
   <ol>${j.steps.map((step: Row) => `<li><strong>${e(stageNames[step.step] ?? step.step)}</strong> · ${e(kinds.find(([value]) => value === step.kind)?.[1] ?? step.kind)} · ${e(step.delay_days ? `Day ${step.delay_days}` : 'Immediately')} ${chip(step.is_ask ? 'Ask' : 'Not an ask')}<p>${e(conditions.find(([value]) => value === step.condition)?.[1] ?? step.condition)}</p><p><strong>${e(step.subject)}</strong></p><p class="preserve">${e(step.body)}</p><p>Response code: <span class="copy">${e(step.code)}</span></p></li>`).join('')}</ol>
   ${canManage && !j.stopped_at ? form('journey.stop', '<label><input type="checkbox" name="confirm" value="yes" required> Stop new enrollments and cancel this journey’s pending steps.</label>', 'Stop journey', { journeyId: j.id }) : ''}</details></li>`).join('')
  const enrollments = state.enrollments.map((row: Row) => `<li><a href="/app/donors/${e(row.donor_id)}">${e(row.name)}</a> · ${e(row.journey_name)} ${chip(states[row.status] ?? row.status)}
+  ${row.anniversary_on ? `<p class="muted">${e(enrollmentDate(row))}</p>` : ''}
   <ul>${row.steps.map((step: Row) => `<li>${e(stageNames[step.step] ?? step.step)} · Due ${when(step.due_at, s.timezone)} ${chip(step.status, step.status === 'uncertain' ? 'warn' : '')}${step.note ? `<p class="muted">${e(step.note)}</p>` : ''}</li>`).join('')}</ul></li>`).join('')
  const run = canManage && state.journeys.length ? form('journey.run', '<p>Check current eligibility and run due stages under the shared frequency cap.</p>', 'Run due journeys') : ''
  return box('Stewardship journeys', explanation + cap + run, 'stewardship-journeys')
@@ -80,8 +83,12 @@ export async function journeysPanel(c: Context): Promise<string> {
   + box('Journey enrollments', enrollments ? `<ul class="list">${enrollments}</ul>` : empty('No donors enrolled in stewardship journeys yet.'))
 }
 
+function enrollmentDate(row: Row) {
+ return row.anniversary_on ? `Giving anniversary · ${longDay(row.anniversary_on)}` : `Enrolled ${moment(row.enrolled_at, 'UTC')} UTC`
+}
+
 export function journeyDonorPanel(rows: Row[]): string {
- return box('Stewardship journeys', rows.length ? `<ul class="list">${rows.map(row => `<li><strong>${e(row.journey_name)}</strong> ${chip(states[row.status] ?? row.status)}<p class="muted">Enrolled ${e(moment(row.enrolled_at, 'UTC'))} UTC</p></li>`).join('')}</ul>` : empty('No stewardship journey enrollments.'))
+ return box('Stewardship journeys', rows.length ? `<ul class="list">${rows.map(row => `<li><strong>${e(row.journey_name)}</strong> ${chip(states[row.status] ?? row.status)}<p class="muted">${e(enrollmentDate(row))}</p></li>`).join('')}</ul>` : empty('No stewardship journey enrollments.'))
 }
 
 export async function journeySettingsPanel(c:Context):Promise<string>{

@@ -121,7 +121,11 @@ const valueSQL = (d:Description,alias='n') => `json_object(${d.columns.map(k=>`'
  * the same exact-state fence without maintaining a second copy of its schema. */
 export async function journalTables(c: Pick<Context,'db'>): Promise<Description[]> {
  const schemas = await c.db.batch(descriptions.map(d=>c.db.prepare(`PRAGMA table_info(${d.table})`)))
- return descriptions.map((d,i)=>({...d,columns:(schemas[i].results as Row[]).map(r=>String(r.name))}))
+ return descriptions.map((d,i)=>({
+  ...d,
+  // The immutable anniversary date does not change the shape of legacy merge checkpoints.
+  columns:(schemas[i].results as Row[]).map(r=>String(r.name)).filter(name=>d.table!=='cf_journey_enrollments'||name!=='anniversary_on'),
+ }))
 }
 
 export function captureMerge(tables:Description[],mergeId:string,phase:'before'|'after'): Stmt[] {

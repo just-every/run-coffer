@@ -8,6 +8,8 @@ import { solicitationWriteStatements } from './solicitation'
 // Snapshots remain private, portable and erased with the constituent. Histories
 // are append-only: undo records a new version rather than rewriting an old one.
 const profileColumns=['constituent_status','status_reason','deceased_on','status_changed_at','status_changed_by']
+// The anniversary date is immutable. Keep the working-state snapshot compatible with older undo records.
+const journeyEnrollmentColumns=['id','journey_id','donor_id','gift_id','gift_ids','enrolled_at','status','stopped_at']
 const originals=(donorId:string)=>({sql:'SELECT s.* FROM cf_solicitation s WHERE s.donor_id=? OR s.donor_id IN(SELECT donor_id FROM cf_donor_merges WHERE into_id=?) ORDER BY s.donor_id',params:[donorId,donorId]})
 export async function snapshot(c:Context,donorId:string) {
  const restriction=originals(donorId)
@@ -18,7 +20,7 @@ export async function snapshot(c:Context,donorId:string) {
   all(c,'SELECT t.* FROM cf_recurring_tasks t JOIN cf_recurring_task_series s ON s.id=t.series_id WHERE s.donor_id=? ORDER BY t.id',donorId),
   all(c,'SELECT * FROM cf_welcome_enrollments WHERE donor_id=? ORDER BY donor_id',donorId),
   all(c,'SELECT * FROM cf_welcome_steps WHERE donor_id=? ORDER BY id',donorId),
-  all(c,'SELECT * FROM cf_journey_enrollments WHERE donor_id=? ORDER BY id',donorId),
+  all(c,`SELECT ${journeyEnrollmentColumns.join(',')} FROM cf_journey_enrollments WHERE donor_id=? ORDER BY id`,donorId),
   all(c,'SELECT * FROM cf_journey_steps WHERE donor_id=? ORDER BY id',donorId),
  ])
  return {profile,custom,restrictions,calls,series,enrollments,steps,journeyEnrollments,journeySteps}
@@ -112,7 +114,8 @@ export async function profileBulkCommand(c:Context,command:string,p:Row,options:
  // Persist snapshots within the mutation batch using SQL reads. The before state
  // is checked above; the after state is materialized after every consequence.
  const schema=new Map<string,string[]>()
- for(const table of ['cf_custom_values','cf_solicitation','cf_call_tasks','cf_recurring_tasks','cf_welcome_enrollments','cf_welcome_steps','cf_journey_enrollments','cf_journey_steps'])schema.set(table,(await all(c,`PRAGMA table_info(${table})`)).map(r=>String(r.name)))
+ for(const table of ['cf_custom_values','cf_solicitation','cf_call_tasks','cf_recurring_tasks','cf_welcome_enrollments','cf_welcome_steps','cf_journey_steps'])schema.set(table,(await all(c,`PRAGMA table_info(${table})`)).map(r=>String(r.name)))
+ schema.set('cf_journey_enrollments',journeyEnrollmentColumns)
  const snapshotSql=(donorId:string)=>{
   const obj=(table:string,where:string,order:string,keys:string[])=>`(SELECT json_group_array(json_object(${keys.flatMap(k=>["'"+k+"'",k]).join(',')})) FROM (SELECT * FROM ${table} WHERE ${where} ORDER BY ${order}))`
   const literal="'"+donorId.replaceAll("'","''")+"'",props=["'profile'",`json_object(${profileColumns.flatMap(k=>["'"+k+"'",`(SELECT ${k} FROM cf_donors WHERE id=${literal})`]).join(',')})`]
