@@ -4,7 +4,7 @@ import { settings } from '../settings'
 import { reconciliationData } from './reconciliation'
 
 function batchPosting(row:Row) {
- const {funds,depositUrl}=row.evidence
+ const {funds}=row.evidence,depositUrl='/app/payouts/batches/'+encodeURIComponent(row.source_id)
  return `<ul>${funds.map((split:Row)=>`<li>${e(split.fund)}: ${money(split.amountCents)}</li>`).join('')}</ul><p><a href="${e(depositUrl)}">Open batch deposit</a></p>`
 }
 function proposal(row:Row) {
