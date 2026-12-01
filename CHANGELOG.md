@@ -3,7 +3,7 @@
 ## 0.1.3 — 2026-12-01
 
 - Use the setup name in browser titles and staff adjustment emails. Wrap long names in the signed-in navigation.
-- Pin rer 0.2.158 (from 0.2.134): `rer setup` then `rer deploy` publishes the setup name with no commit step.
+- Pin rer 0.2.161 (from 0.2.134): `rer setup` then `rer deploy` publishes the setup name with no commit step.
 
 ## 0.1.2 — 2026-11-30
 
