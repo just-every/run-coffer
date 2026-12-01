@@ -3,6 +3,7 @@ import { givingBody, givingRedirect } from '../giving/http'
 import { checkout } from '../giving/checkout'
 import { givingConnection } from '../giving/connections'
 import type { GivingEnv } from '../giving/stripe'
+import { runGiftRules } from '../gift-rules'
 import { listDonors } from '../donors'
 import { fail, one, type Context } from '../db'
 import { page } from '../ui/common'
@@ -39,6 +40,7 @@ export async function membershipResponse(request:Request,c:Context,read:()=>Prom
   const p=await read()
   if(!config&&(p.action==='join'||p.action==='renew')){
    const result=await recordOfflineMembership(c,p,p.action)
+   await runGiftRules(c.env!,result.giftId)
    return api?Response.json(result,{headers:{'cache-control':'no-store'}}):givingRedirect(membershipsPath+'?payment='+encodeURIComponent(result.giftId))
   }
   const result=p.action==='create'?await createMembershipLevel(c,p):p.action==='retire'?await retireMembershipLevel(c,p):p.action==='reminders'?await prepareMembershipReminders(c):fail('INPUT','Choose a membership action.',400)

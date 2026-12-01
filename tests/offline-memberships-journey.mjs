@@ -17,6 +17,13 @@ export async function offlineMembershipsJourney() {
   await reviewed(h)
   const constituent = await donor(h, 'Offline Reader')
   const operator = await h.person('membership-viewer@example.test')
+  const tagRule = await h.command('giftRule.save', {name: 'Tag first gifts', kind: 'first_tag', tag: 'First giver'})
+  const callRule = await h.command('giftRule.save', {
+   name: 'Call after dues arrive', kind: 'amount_call', minimum: '60.75', ownerId: operator.id,
+  })
+  for (const rule of [tagRule, callRule]) {
+   await h.command('giftRule.publish', {ruleId: rule.id, version: rule.version, reviewed: true})
+  }
   const campaign = await h.api('/api/coffer/giving/campaigns', {
    name: 'Reading circle', slug: 'reading-circle', description: 'Support the reading circle.', fund: 'Literacy', goal: '60000.00',
   })
@@ -78,6 +85,8 @@ export async function offlineMembershipsJourney() {
    })
    assert.equal(count(await h.get(api), level.id).active, 1)
    assert.equal((await h.api(api, {...join, requestId: randomUUID()}, {status: 409})).error, 'ALREADY_JOINED')
+   const {tags} = await h.get('/api/coffer/gift-rules')
+   assert.deepEqual(tags.map(t => [t.donor_id,t.tag,t.gift_id]), [[constituent.id,'First giver',firstGift]])
    await page.getByRole('link', {name: 'Offline Reader', exact: true}).click()
    assert.equal(await page.locator('#gift-'+firstGift).getByText('Letter due', {exact: true}).count(), 1)
    await page.goto(origin+path+'?payment='+firstGift)
@@ -120,6 +129,12 @@ export async function offlineMembershipsJourney() {
   })
 
   const paymentIds = [joined.giftId, renewed.giftId]
+  const ruleState = await h.get('/api/coffer/gift-rules')
+  const callFirings = ruleState.firings.filter(f => f.rule_id === callRule.id)
+  assert.deepEqual(callFirings.map(f => f.gift_id).sort(), [...paymentIds].sort())
+  assert.deepEqual(ruleState.firings.filter(f => f.rule_id === tagRule.id).map(f => f.gift_id), [joined.giftId])
+  const tasks = (await h.get('/api/coffer/tasks')).tasks.filter(t => callFirings.some(f => f.task_id === t.id))
+  assert.deepEqual(tasks.map(t => [t.owner_id,t.amount_cents,t.is_ask]), [[operator.id,6075,0],[operator.id,6075,0]])
   const at = now => h.get(api, {headers:{'x-test-now': now+'T15:00:00Z'}})
   const current = await at('2026-02-27'), next = await at('2026-02-28')
   assert.equal(current.memberships.length, 1)

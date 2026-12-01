@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ccfc37e79d00e0e6ed0cb88684e218f29511293628f64edde17bfd8d72ed6012",
+      "sha256": "9f6e7009bc85c07d5388c274a178f8493cae0df59b6cdeaff94305ee5a680dcc",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "56c0b9dbbe48e7960e7a89c868a69d95ee67c94cd8a8ce6722b31fcd47868329",
+      "sha256": "855442103af54d860240645045424d6449aa7055bac759f660fd96fdb8e4ab6a",
       "executable": false
     },
     "deploy-demo.json": {
@@ -4083,7 +4083,7 @@
       "executable": false
     },
     "src/coffer/memberships/http.ts": {
-      "sha256": "00f1b657349cdd9e280599ecede97468fc66c91191468c6e78635d10cd28a1a6",
+      "sha256": "0513b4a22a38e3b00f0b779eec18bfa30d4c300d744ecfe6ff7d5150bd62bdad",
       "executable": false
     },
     "src/coffer/memberships/offline.ts": {
@@ -7995,7 +7995,7 @@
       "executable": false
     },
     "tests/offline-memberships-journey.mjs": {
-      "sha256": "d9d7dbbbef0f5d2175d9698bd049e2b6b55791b025c5910a6ca4d1f50f521a5c",
+      "sha256": "e92834341171d2cb375c60ef68dea2ed947e10420791f51b0c466b65dd4f5629",
       "executable": false
     },
     "tests/opportunity-journey.mjs": {
