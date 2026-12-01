@@ -65,6 +65,12 @@ node scripts/verify-ci.mjs --matrix push
 node scripts/verify-ci.mjs --matrix all
 ```
 
+`test-budget.json` records the full-tier command count reported by
+`node scripts/ci/shards.mjs --check`. The count includes scheduled fallback
+commands and standalone runtime checks. Verify runs
+`node scripts/ci/shards.mjs --check-budget` during planning to enforce the count
+and cap.
+
 CI runs `node scripts/verify-ci.mjs NAME`, where `NAME` is an entry's exact
 declared name. The helper sets `SEED_VERIFY_SHARD` and runs `pnpm verify` for
 `hosted: true`, or `pnpm verify:app` for `hosted: false`. The hosted path retains

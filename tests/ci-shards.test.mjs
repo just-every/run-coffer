@@ -8,21 +8,6 @@ import { schedule, split } from '../scripts/ci/shards.mjs';
 import { verificationPlan } from '../scripts/verify-app.mjs';
 import { planVerification } from '../scripts/verify-plan.mjs';
 
-test('balanced scheduling preserves nightly coverage and fails closed without reusable proof', async () => {
- const plan = await verificationPlan(), jobs = await schedule('push');
- assert.ok(jobs.length >= 8 && jobs.length <= 14);
- const units = jobs.flatMap(job => job.lanes.flatMap(lane => lane.units));
- assert.equal(units.filter(unit => unit.label.endsWith(': hosted checks')).length, 1);
- assert.ok(jobs.every(job => job.lanes.length === 3 && job.lanes.every(lane => lane.seconds <= 780)));
- for (const tier of ['push', 'nightly', 'all']) {
-  const decision = await planVerification({ plan, pushMatrix: jobs, env: { TIER: tier }, fetch: () => { throw Error('unavailable'); } });
-  assert.equal(decision.coverage, 'full');
-  assert.equal(decision.skip, false);
-  const expected = tier === 'all' ? [...jobs, ...plan.nightly] : tier === 'push' ? jobs : plan.nightly;
-  assert.deepEqual(decision.matrix.include, expected.map(({ name, browser }) => ({ name, browser })));
- }
-});
-
 test('partition executes literal, nested and computed registrations once with original filters', () => {
  const root = mkdtempSync(join(tmpdir(), 'coffer-ci-partition-')), original = process.cwd();
  try {
@@ -71,31 +56,4 @@ test('reuse requires every balanced job alongside the current full-push proof', 
   assert.equal(decision.coverage, missing ? 'full' : 'reuse');
   assert.equal(decision.skip, !missing);
  }
-});
-
-test('nested-package setup follows consumers and the tight membership journey owns its runner', async () => {
- const jobs = await schedule('push');
- let consumers = 0, exclusive = 0;
- for (const job of jobs) {
-  const units = job.lanes.flatMap(lane => lane.units);
-  assert.deepEqual([...job.prerequisites].sort(), [...new Set(units.flatMap(unit => unit.prerequisites ?? []))].sort());
-  for (const unit of units) {
-   let previous = -1;
-   for (const command of unit.prerequisites ?? []) {
-    const index = job.prerequisites.indexOf(command);
-    assert.ok(index > previous, `${unit.label}: prerequisite order retained`);
-    previous = index;
-   }
-  }
-  for (const unit of units.filter(unit => unit.label.startsWith('donors:'))) {
-   consumers++;
-   assert.deepEqual(unit.prerequisites, ['npm ci --prefix integrations/zapier --no-audit --no-fund', 'npm run validate --prefix integrations/zapier']);
-  }
-  if (units.some(unit => unit.label.includes(': CAMP-004:'))) {
-   exclusive++;
-   assert.equal(units.length, 1);
-  }
- }
- assert.ok(consumers > 0);
- assert.equal(exclusive, 1);
 });

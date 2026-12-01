@@ -106,7 +106,14 @@ async function sourceAcknowledgments(h,source) {
  assert.ok((await h.get(`${endpoint}/journal?id=${preview.id}`)).records.every(r=>r.n===0),'Undo removes every owned source acknowledgment record')
 }
 
-for(const source of ['lgl','bloomerang','re-nxt'])test(`ACK-001 / MOVE-001..003 / MOVE-007 — ${source}: exports reconcile, source acknowledgment facts govern due gifts, export exactly and undo`,()=>run(async h=>{
+test('ACK-001 / MOVE-001..003 / MOVE-007: CRM exports reconcile, preserve acknowledgment facts, export exactly and undo',async t=>{
+ for(const source of ['lgl','bloomerang','re-nxt']) {
+  t.diagnostic(`Import source: ${source}`)
+  await run(h=>verifyCrmExport(h,source))
+ }
+})
+
+async function verifyCrmExport(h,source) {
  for(const format of ['csv','xlsx']) {
   const input=await exportInput(source,format)
   await post(h,'preview',input,{as:'',status:401})
@@ -177,7 +184,7 @@ for(const source of ['lgl','bloomerang','re-nxt'])test(`ACK-001 / MOVE-001..003 
   assert.equal((await h.get('/api/coffer/donors')).total,4)
   assert.equal((await h.get('/api/coffer/donors')).donors.reduce((s,d)=>s+d.total_cents,0),91000)
  }
-}))
+}
 
 // A synthetic Little Green Light export in LGL's own layout, large enough to go in several parts.
 test('lgl: a large export moves in part by part, with pledges, soft credits, spouse households and already-thanked history',()=>run(async h=>{

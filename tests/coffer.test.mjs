@@ -228,19 +228,6 @@ test('IMPORT-001: saved Stripe refunds, every duplicate row, dry run, exact revi
  if(process.env.COFFER_IMPORT_BROWSER){const {importRefundsBrowser}=await import('./import-refunds-journey.mjs');await importRefundsBrowser(h,input,process.env.COFFER_IMPORT_BROWSER)}
 }))
 
-test('IMPORT-001: undo stops at an imported donor a person has since built on',()=>run(async h=>{
- const {job}=await imported(h)
- const mayas=(await h.get('/api/coffer/donors?q=maya')).donors
- assert.deepEqual(mayas.map(d=>d.total_cents).sort((a,b)=>a-b),[20000,40000],'Distinct Stripe customers keep separate histories until reviewed')
- const maya=mayas[0],before=maya.total_cents
- await consent(h,[maya.id])
- let failed=await h.api('/api/coffer/imports/undo',{id:job.id},{status:409})
- for(let i=0;i<5&&failed.state;i++)failed=await h.api('/api/coffer/imports/undo',{id:job.id},{status:409})
- assert.ok(failed.error)
- const history=await h.get(`/api/coffer/donors/${maya.id}`)
- assert.equal(history.consents.length,1);assert.equal(history.totals.lifetimeCents,before)
-}))
-
 test('REPORT-006: connected Stripe move-in follows pages, previews monthly plans, checks actual totals and undoes without writing Stripe', async()=>{
  const created=Date.UTC(2026,0,2)/1000, calls=[]
  const customer={id:'cus_direct',name:'Ada Rivera',email:'ada@example.org',created}

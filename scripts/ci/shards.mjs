@@ -152,20 +152,28 @@ export async function schedule(tier) {
 }
 
 const invokedDirectly = () => { try { return realpathSync(process.argv[1]) === realpathSync(import.meta.filename); } catch { return false; } };
+const scheduledCount = jobs => jobs.flatMap(job => job.lanes.flatMap(lane => lane.units)).length;
 async function main() {
 const [mode, value = 'push'] = process.argv.slice(2);
 if (mode === '--matrix') {
  console.log(JSON.stringify({ include: (await schedule(value)).map(({ name, browser }) => ({ name, browser })) }));
+} else if (mode === '--check-budget') {
+ const { count, cap } = JSON.parse(readFileSync(new URL('../../test-budget.json', import.meta.url), 'utf8'));
+ if (!Number.isSafeInteger(cap) || cap < 1 || !Number.isSafeInteger(count) || count < 0) throw Error('Invalid test budget');
+ const actual = scheduledCount(await schedule('all'));
+ if (actual > cap) throw Error(`Verification schedules ${actual} commands, exceeding the test budget of ${cap}`);
+ if (actual !== count) throw Error(`Test budget records ${count} commands but verification schedules ${actual}`);
+ console.log(`Verification test budget: ${actual}/${cap} commands across both tiers`);
 } else if (mode === '--check') {
  for (const tier of ['push', 'all']) {
   const jobs = await schedule(tier);
-  console.log(tier + ': ' + jobs.flatMap(job => job.lanes.flatMap(lane => lane.units)).length + ' commands; ' + jobs.map(job => job.name + '=' + (SETUP_SECONDS + prerequisiteSeconds(job.prerequisites) + Math.max(...job.lanes.map(lane => lane.seconds))) + 's including setup').join(', '));
+  console.log(tier + ': ' + scheduledCount(jobs) + ' commands; ' + jobs.map(job => job.name + '=' + (SETUP_SECONDS + prerequisiteSeconds(job.prerequisites) + Math.max(...job.lanes.map(lane => lane.seconds))) + 's including setup').join(', '));
  }
 } else if (mode === '--plan') {
  console.log(JSON.stringify(await schedule(value)));
 } else {
  const job = (await schedule(value)).find(job => job.name === mode);
- if (!job) throw Error('Usage: shards.mjs --matrix|--check push|all OR balanced-N push|all');
+ if (!job) throw Error('Usage: shards.mjs --matrix|--plan push|all OR --check OR --check-budget OR balanced-N push|all');
  const directory = '.cache/ci/' + job.name;
  mkdirSync(directory, { recursive: true });
  const active = new Set();
