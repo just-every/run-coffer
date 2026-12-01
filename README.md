@@ -22,6 +22,12 @@ No Node? `curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every
 
 To start it again later, run `cd run-coffer && rer dev`.
 
+Already cloned the checkout you want to work on? From its root, run `rer dev`.
+If `rer` is missing and Node 22 or later is installed, run
+`npx -y @runeditrun/rer cli install` and add `$HOME/.local/bin` to your PATH.
+[Run it locally](RUN-LOCALLY.md#recover-when-a-pinned-tool-download-fails) covers
+the npm-registry fallback if the pinned pnpm or Node download fails.
+
 `rer dev` installs dependencies (with the pinned Node 22.20.0 and pnpm 10.12.4), sets up a local owner and starts the real app. The first launch can take a few minutes; if it is interrupted, run `rer dev` again and it picks up where it stopped. When it is ready it prints:
 
 - `RER_READY http://127.0.0.1:<port>`: the app's address.

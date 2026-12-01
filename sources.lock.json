@@ -559,7 +559,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "efb69f186d1bda8cf5ee2b73eb6d99d6ef0858019a7f31b645b60963eecfc934",
+      "sha256": "ecace0cf7a1c2b9c102aa6a49665d1996b1ea954d35b1a8483869024af623656",
       "executable": false
     },
     "base-copies.json": {
@@ -1639,7 +1639,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
+      "sha256": "48bbe2e8700a02d67aef47f70e7fa8d373f1814b799e9c9c7fcdcc3c9f8d88e9",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -2035,7 +2035,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "eb6693bd261d0bb3ab19a3de78d1a04c005dcd408e0ccea331eb9352f63411d8",
+      "sha256": "9a50431d1a8c0959c833934a90f53fd993bd5014ca2829991242c3a3f6dedf0c",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -2059,7 +2059,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "2e548aa580051a585928bc703cddcb9c5bb02819479efa61b3c0a55d2ba41a80",
+      "sha256": "76249072d7747ab5002083458fef99988bf9cdb6edbd0c50d8d9e7d54704b260",
       "executable": false
     },
     "scripts/backup-hosted.mjs": {
