@@ -3,6 +3,8 @@ import { providerPreferenceCommand } from './provider-preferences'
 import { constantContactCommand } from './constant-contact'
 import { fail, guard, id, integer, one, type Context, type Row } from '../db'
 import { appealDetail, hashOf } from '../appeals'
+import { IMPACT_MERGE_FIELD } from '../merge-field-catalog'
+import { templateTokens } from '../template-fields'
 import { submitMessage, refreshMessages } from './outbound'
 import { syncPreferences } from './preferences'
 import { requireConnection } from './connection'
@@ -29,6 +31,8 @@ export async function marketingCommand(c:Context,command:string,p:Row):Promise<R
  const message=await one(c,'SELECT * FROM cf_appeal_messages WHERE appeal_id=?',appealId)
  if(!message)fail('NO_MESSAGE','This appeal has no email subject and message. Prepare it again with both to send by email.',409)
  if(await hashOf(appeal.name,appeal.channel,recipients,message,mailPieces)!==appeal.content_hash)fail('CONTENT_CHANGED','The approved audience or frozen wording changed. Prepare and approve a fresh audience before sending.',409)
+ if(conn.provider==='mango'&&templateTokens(message.subject+'\n'+message.body).some(token=>token.field===IMPACT_MERGE_FIELD))
+  fail('IMPACT_PROVIDER','Use Mailchimp to send this appeal with its frozen impact estimates. Mango receives the audience list only.',409)
  const emailLink=await one(c,'SELECT url FROM cf_appeal_email_sources WHERE appeal_id=?',appealId)
  const waiting=recipients.filter(r=>!r.communication_id),pending=waiting.slice(0,sendBatch(conn.provider))
  let submitted=0,listed=0,suppressed=0,uncertain=0

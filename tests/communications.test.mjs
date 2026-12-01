@@ -58,7 +58,9 @@ test('COMM-002: email impact previews use each donor’s prior fiscal-year net g
  assert.match(editor,/name="impactCost"/)
  const draft=await form(h,{command:'appeal.prepare',...input,body:'Your gifts helped fund ',impactCost:'1.67',fieldKey:'impact_units',fieldTarget:'body',insertField:'yes'})
  assert.equal(draft.status,200)
- assert.match(await draft.text(),/Your gifts helped fund \{\{impact_units\}\}<\/textarea>/)
+ const draftHtml=await draft.text()
+ assert.match(draftHtml,/Your gifts helped fund \{\{impact_units\}\}<\/textarea>/)
+ assert.match(draftHtml,/name="impactCost"[^>]*value="1\.67"/)
  for(const impactCost of ['0','-1','0.001'])await h.command('appeal.prepare',{...input,impactCost},{status:400})
  const detail=async id=>h.get('/api/coffer/appeals/'+id)
  const before=await h.command('appeal.prepare',{...input,impactCostCents:167})
@@ -90,6 +92,20 @@ test('COMM-002: email impact previews use each donor’s prior fiscal-year net g
  assert.equal(forMaria(missingDetail).rendered_body,'')
  assert.deepEqual(missingDetail.mergeReview.find(r=>r.donorId===maria.id).fields,['impact_units'])
  assert.match(await (await h.request('/app/appeals/'+missing.id)).text(),/No cost per impact unit entered/)
+ const fallback=await h.command('appeal.prepare',{...input,body:'{{impact_units|Thank you for giving.}}'})
+ const fallbackDetail=await detail(fallback.id)
+ assert.equal(forMaria(fallbackDetail).rendered_body,'Thank you for giving.')
+ assert.deepEqual(fallbackDetail.mergeReview,[])
+
+ const portable=await archive(h), restored=await installation()
+ try {
+  await restored.get('/api/coffer/appeals/'+id,{status:404})
+  await restore(restored,portable)
+  const restoredDetail=await restored.get('/api/coffer/appeals/'+id)
+  assert.equal(restoredDetail.appeal.segment,approved.appeal.segment)
+  assert.equal(restoredDetail.approval.content_hash,approved.approval.content_hash)
+  assert.deepEqual(restoredDetail.recipients,approved.recipients)
+ } finally { await restored.close() }
 },{entry:'tests/engagement-worker.ts',bindings:{COFFER_TEST_NOW:'2026-10-15T16:00:00Z'}}))
 
 test('DONOR-014: Mailchimp audience names follow parts and typed overrides for subscribed and new pending members without overriding opt-outs',()=>{

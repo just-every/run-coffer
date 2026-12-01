@@ -48,6 +48,19 @@ export async function emailAttributionBrowser(h, operate, provider) {
     if(response.status()!==303)assert.fail((await response.text()).match(/<p role="alert"[^>]*>(.*?)<\/p>/)?.[1]??'Submission failed')
     await page.waitForURL(url=>url.pathname==='/app/appeals/'+id)
    },
+   async impactProviderHold(id,wording){
+    for(const width of [1440,390]){
+     await page.setViewportSize({width,height:1000})
+     await page.goto(origin+'/app/appeals/'+id)
+     assert.equal(await page.getByRole('button',{name:'Add recipients to Mango',exact:true}).count(),0)
+     assert.equal(await page.getByRole('link',{name:'Email connection settings',exact:true}).count(),1)
+     await page.getByRole('link',{name:'Preview email for Synthetic Independent Giver',exact:true}).click()
+     await page.waitForURL(url=>url.hash==='#recipient-preview')
+     assert.ok((await page.locator('#recipient-preview').innerText()).includes(wording))
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+     await capture('impact-preview')
+    }
+   },
    async giving(link){const u=new URL(link);await show(u.pathname+u.search,'giving',async()=>{
     assert.equal(await page.locator('input[name=emailSource]').inputValue(),u.searchParams.get('emailSource'))
     assert.deepEqual(await page.locator('select[name=frequency] option').evaluateAll(rows=>rows.map(r=>r.value)),['once'])

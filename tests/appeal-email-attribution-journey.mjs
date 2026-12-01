@@ -221,13 +221,31 @@ export async function appealEmailAttributionJourney(){
      assert.ok(!JSON.stringify(await archive(fresh)).includes(address(9716)),'Erased giver details never return from source custody')
     },{...options,givingProtection:false})
     assert.ok(state.writes.every(w=>['/v1/customers','/v1/checkout/sessions'].includes(w.path)),'Attribution and replay submit no extra provider operation')
+    await h.command('consent.record',{donorId:giver.id,channel:'email',status:'granted',method:'paper form',evidence:'Synthetic impact preview permission',capturedOn:'2026-10-15'})
+    const current=await h.get('/api/coffer/settings')
+    await h.command('settings.update',{...settings,version:current.version,fiscalYearStart:'10-16'})
+    const impact=await h.command('appeal.prepare',{name:'Next year’s impact',channel:'email',impactCost:'1',subject:'{{impact_units}} meals last year',body:'Your gifts helped fund {{impact_units}} meals.'},afterClose)
+    const impactDetail=()=>h.get('/api/coffer/appeals/'+impact.id)
+    const wording='Your gifts helped fund 30 meals.'
+    const frozen=(await impactDetail()).recipients
+    assert.deepEqual(frozen.map(r=>r.donor_id),[giver.id])
+    assert.equal(frozen[0].rendered_body,wording,'The $20 Stripe refund reduces the estimate from the $50 gross gift')
+    await h.command('appeal.approve',{appealId:impact.id,version:1},afterClose)
+    await h.command('gift.record',{donorId:giver.id,amount:'100',receivedOn:'2026-10-15',method:'check',goods:'none',fund:'Meals'},afterClose)
+    const send={appealId:impact.id,version:2}
     if(provider==='mailchimp'){
-     await h.command('consent.record',{donorId:giver.id,channel:'email',status:'granted',method:'paper form',evidence:'Synthetic impact preview permission',capturedOn:'2026-10-15'})
-     const current=await h.get('/api/coffer/settings')
-     await h.command('settings.update',{...settings,version:current.version,fiscalYearStart:'10-16'})
-     const impact=await h.command('appeal.prepare',{name:'Next year’s impact',channel:'email',impactCost:'1',subject:'Last year',body:'Your gifts helped fund {{impact_units}} meals.'},afterClose)
-     const impactDetail=await h.get('/api/coffer/appeals/'+impact.id)
-     assert.equal(impactDetail.recipients.find(r=>r.donor_id===giver.id).rendered_body,'Your gifts helped fund 30 meals.','The $20 Stripe refund reduces the estimate from the $50 gross gift')
+     state.contacts.set(address(9716),{id:'synthetic-coffer-9728',email:address(9716),email_address:address(9716),status:'subscribed'})
+     assert.equal((await h.command('appeal.send',send,afterClose)).submitted,1)
+     assert.deepEqual(state.handoffs,[address(9715),address(9716)])
+     assert.equal([...state.campaigns.values()].at(-1).settings.subject_line,'30 meals last year')
+     assert.ok(state.contents.at(-1).plain_text.startsWith(wording+'\n'))
+     assert.ok(state.contents.at(-1).html.startsWith('<p>'+wording+'</p>'))
+    }else{
+     await browser.impactProviderHold(impact.id,wording)
+     const refused=await h.command('appeal.send',send,{...afterClose,status:409})
+     assert.equal(refused.error,'IMPACT_PROVIDER')
+     assert.deepEqual((await impactDetail()).messages,[])
+     assert.deepEqual(state.handoffs,[address(9715)],'The impact appeal creates no Mango list handoff or send claim')
     }
    },provider)
   },options)

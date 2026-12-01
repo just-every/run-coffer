@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "94c35af55da857d6ef94025f2d055e1b4b2d09bcd1128c284eb1c4004f1d2066",
+      "sha256": "b73a0893bf3c2e9845d7c8d58bccc86e8cc42c9c8253ca07229ee2a8ea140389",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "b62a999c112af8daa06c36f8a128cc868d85c7cc92517ed0c76ebc314a544d44",
+      "sha256": "c00a179dc62ec82500f285218c4b6f5eba7d6f9f7b234bcecb27a1cc976a4ee5",
       "executable": false
     },
     "deploy-demo.json": {
@@ -615,7 +615,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "e8415ab979eb3863f96d213dd43f72a31185846a31cc20b002be92e6e5b44d03",
+      "sha256": "42b1a917ec5fed7348a5aa18f2237fe19c7c297d49b6e2ef5d042b1540156f27",
       "executable": false
     },
     "docs/COMMUNICATIONS.md": {
@@ -2087,7 +2087,7 @@
       "executable": false
     },
     "scripts/contract-docs.mjs": {
-      "sha256": "13e9dbd9d5effd3531043a29cd8b5fff10d970393c40e373f4c389e5a6b21bc1",
+      "sha256": "ec9b5bb7e1b6e280ceb87d8c6fb2b2d7d04115f201f3570f3da93a87ac0b4b44",
       "executable": false
     },
     "scripts/delivery/base/artifact.mjs": {
@@ -3363,7 +3363,7 @@
       "executable": false
     },
     "src/coffer/communications/commands.ts": {
-      "sha256": "aa50c5708554969143dad94394947ea8e88833728da22709a20ab7173a0d1ef7",
+      "sha256": "65f1d6a4114774d1572991d61b365e149278f39f57eb8148acf79c96375a7896",
       "executable": false
     },
     "src/coffer/communications/connect-ui.ts": {
@@ -4899,7 +4899,7 @@
       "executable": false
     },
     "src/coffer/ui/appeals.ts": {
-      "sha256": "f46fc7845adc9917f5f53692bb5e0045cf83a4a23afda45b3eaf141fbef2ead9",
+      "sha256": "3af6487ddb6544e8aaac8692191af71e5f566bb38ae2b43ccaea947134aba004",
       "executable": false
     },
     "src/coffer/ui/attribution.ts": {
@@ -7359,11 +7359,11 @@
       "executable": false
     },
     "tests/appeal-email-attribution-browser.mjs": {
-      "sha256": "3cda99945cb1c82c5a8acff74696ed3942625282f0d9163b79d84e43ee610466",
+      "sha256": "dd34c539814f0f0ab98055602c921168f139627f6b6a5b6122af07f23f013475",
       "executable": false
     },
     "tests/appeal-email-attribution-journey.mjs": {
-      "sha256": "87c1148f6c149622d8a5b9dd555d11b95e58f3d364bbdb29267d4506d841635a",
+      "sha256": "24913b3f3775cb086065d071c43185db27d007528a3bfe936756a607bd2fede4",
       "executable": false
     },
     "tests/attribution-journey.mjs": {
@@ -7479,7 +7479,7 @@
       "executable": false
     },
     "tests/communications.test.mjs": {
-      "sha256": "8d0bc9d3d7e67b0b38ac8b987ac755d2485e1bb07f5703eb0a719ffc180d8aa2",
+      "sha256": "dcbc08382ac5f6d1aa966846ee9e3ab96745a495efef7d57d6c0002270b3c863",
       "executable": false
     },
     "tests/contact-points-journey.mjs": {

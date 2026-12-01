@@ -38,7 +38,7 @@ for(const id of ids){
 let claims=readFileSync('docs/CLAIMS.md','utf8')
 const claimMappings={
  'COMM-002':{
-  22:['in code','Staff enter a cost per impact unit and preview each recipient’s frozen estimate from their prior fiscal-year net gifts. Refunds reduce the estimate, and a missing cost leaves the field empty. Mailchimp campaigns use the approved wording. Mango hands off the recipient list for staff to finish the campaign (`COMM-002`, `tests/communications.test.mjs`).'],
+  22:['in code','Staff enter a cost per impact unit and preview each recipient’s frozen estimate from their prior fiscal-year net gifts. Refunds reduce the estimate, and a missing cost leaves the field empty unless the template supplies a default. Mailchimp submits the approved wording. Mango’s audience-only handoff is unavailable for appeals using this field (`COMM-002`, `tests/communications.test.mjs`).'],
  },
  'GIVE-004':{
   24:['partly','Card and Link use Stripe Checkout on the installation’s own account, once or on a subscription; Apple Pay is offered on eligible devices. Ordinary one-time campaign forms now offer hosted ACH with instant verification requested, current-state settlement and return reconciliation. Live ACH qualification and broader bank, wallet and PayPal acceptance remain owed (`GIVE-004`, `tests/ach-checkout-journey.mjs`).'],
