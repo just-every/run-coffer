@@ -735,7 +735,7 @@
       "executable": false
     },
     "docs/MOVE-IN-SOURCES.md": {
-      "sha256": "721e8285e831cf68231b6be30337d7774687aa32f9d9d95c3c97d1c714e1bcff",
+      "sha256": "a4fef059cb3972a629ca9bf89e53ddb3aedbd2e7d356aca7a7fe525f2ef9ee8b",
       "executable": false
     },
     "docs/MOVE-IN.md": {
@@ -4182,6 +4182,10 @@
       "sha256": "85ad79fa23ef03b48bc63c1295925ee659412172bc3da2dfa0280ef8601434a0",
       "executable": false
     },
+    "src/coffer/move-in/donorperfect.ts": {
+      "sha256": "237e3ceee1d5025ca46b8c0b67328870b32d312407cb5dae5770d6e54d0bf083",
+      "executable": false
+    },
     "src/coffer/move-in/givebutter.ts": {
       "sha256": "1e5f72997b974cddaea7d371f80d5af8ba65d888ce161fe9f5b937a67024261b",
       "executable": false
@@ -4227,7 +4231,7 @@
       "executable": false
     },
     "src/coffer/move-in/plan.ts": {
-      "sha256": "43be5b8a0b71a02d822406e0a8b3fe0db21e5517507dc53edca023c2f2ef655f",
+      "sha256": "8e263bb4a0b4051ff4fd401962266cc9d9f1822412ffc507a50252aeb3f8c3ed",
       "executable": false
     },
     "src/coffer/move-in/platform-export.ts": {
@@ -4263,7 +4267,7 @@
       "executable": false
     },
     "src/coffer/move-in/source-columns.ts": {
-      "sha256": "bda9322a0a12e94827f5e9aede536cfd2ecd86326dc598fde1c5958e44216aff",
+      "sha256": "93d08da19ef110079567bd0eee57e350667d9c623a3747f4d6742bbf535a11dd",
       "executable": false
     },
     "src/coffer/move-in/source-custom-reader.ts": {
@@ -4279,19 +4283,19 @@
       "executable": false
     },
     "src/coffer/move-in/source-mapping.ts": {
-      "sha256": "12bc98ec388c98999ee4bf53f64f49c6523907cc94eec39f8f9d6bd932b22148",
+      "sha256": "5800ee102b290ce0053a39d387ec0f937130a054610fdb90c34dcaf2eabe3be8",
       "executable": false
     },
     "src/coffer/move-in/source-rows.ts": {
-      "sha256": "1eb1e6cb9388278f7ec2eab6660a69cb513ec5141543374ae37422d04d79e08f",
+      "sha256": "06642962d16d460a366c42c7930ced936d1e3cf1e261cea9afa5089f6f62ffea",
       "executable": false
     },
     "src/coffer/move-in/source-totals.ts": {
-      "sha256": "d7d9dae03fcfb578d1f4a52a650bbe08ded95f1c7da7da55caa2f5816fdea47e",
+      "sha256": "b9781f230bae37953cc967141482eca3a57e465cc6c397f1fb5e8ce5423567c0",
       "executable": false
     },
     "src/coffer/move-in/sources.ts": {
-      "sha256": "c046fe4b8c6611dbda186eba850dec1f0dcea1851b4ebef13986b94ebea9e405",
+      "sha256": "c00973b62429a5bc898e26719fa31e94d6a08c28b425df90a2e7e3e25173b15e",
       "executable": false
     },
     "src/coffer/move-in/spreadsheet-addresses.ts": {
@@ -4939,11 +4943,11 @@
       "executable": false
     },
     "src/coffer/ui/crm-export-steps.ts": {
-      "sha256": "43ea1e5a0e108ff656a75113a3419447f152ecb6b54dbcf51b6334049bc319fc",
+      "sha256": "489547da0b172b44017812a40233ad1d41e38501da3c1f12d33c45ad6b8f45f1",
       "executable": false
     },
     "src/coffer/ui/crm-move-in.ts": {
-      "sha256": "a43de6196cb9cc9a459268054110b833245b956305c8f67a7ac54f6c0fbacfe0",
+      "sha256": "fd7c941fd66c7b645a762a61aca80b7dc6c8c6c4795101872a4859448e0bd728",
       "executable": false
     },
     "src/coffer/ui/cultivation.ts": {
@@ -7702,6 +7706,14 @@
       "sha256": "23abd0a9d44dfb36fcd02db6a476d4872b3fd47c7b8d23e40cac8d93b463ad66",
       "executable": false
     },
+    "tests/fixtures/move-in/donorperfect/gift-pledge-transactions.csv": {
+      "sha256": "fa9bbeb519b975f04d70eeb0ac62880a3495640e3d0c33f1f1623df1c595fdc6",
+      "executable": false
+    },
+    "tests/fixtures/move-in/donorperfect/main-bio.csv": {
+      "sha256": "4f3c41804e42af152449fddfcc5740cd653e39916c74ab1782d3a7aadc87197a",
+      "executable": false
+    },
     "tests/fixtures/move-in/lgl/constituents.csv": {
       "sha256": "5130a36558c33843a7aa200da5bb95032f1431516e3c2d6d1cbfa10f71e5aa81",
       "executable": false
@@ -7971,7 +7983,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "2efe9e11438905fe385871478ada5ad63c7336374df75f3b1e4653615e337332",
+      "sha256": "4c0fc4097e482db5190473e471d9d231fd07720543328ec74f04dfd13888b98d",
       "executable": false
     },
     "tests/names-browser.mjs": {

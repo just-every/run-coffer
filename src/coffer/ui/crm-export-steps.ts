@@ -28,8 +28,13 @@ export const SOURCES: [string, string, Export[], string][] = [
  ], 'Use the configured interchange columns in the platform-history guide when downloaded headings differ. Missing source IDs or unsupported transaction states need review; a recurring donation reference is not an active Coffer plan.'],
 ]
 
+const DONORPERFECT_EXPORTS: typeof SOURCES[number] = ['donorperfect', 'DonorPerfect', [
+ { file: 'Main/Bio Data', steps: 'Open <strong>Reports → Report Center → Listings → Export to File</strong>. Choose <strong>Main/Bio Data</strong>, tick <strong>Include No Mail Names</strong> and <strong>Export to Excel (CSV)</strong>.', columns: 'DONOR_ID, FIRST_NAME, LAST_NAME, ORG_REC (Y for an organization named in LAST_NAME)', optional: 'TITLE, MIDDLE_NAME, SUFFIX, EMAIL, HOME_PHONE, ADDRESS, ADDRESS2, CITY, STATE, ZIP, COUNTRY, NOMAIL, NO_EMAIL' },
+ { file: 'Gift/Pledge Transactions', steps: 'Repeat with <strong>Gift/Pledge Transactions</strong> and the full date range. Select gifts (G), finite pledges (P) and soft credits (S). Include linked gifts for soft credits.', columns: 'DONOR_ID, GIFT_ID, RECORD_TYPE, GIFT_DATE, AMOUNT (G and S), TOTAL (P), PLINK (pledge payments), GLINK (soft credits and split designations)', optional: 'GIFT_TYPE, GL_CODE, SOLICIT_CODE, CAMPAIGN, GIFT_NARRATIVE, PLEDGE_PAYMENT, CURRENCY, FMV, REFERENCE, NOCALC' },
+], 'Use USD cash gifts and exclude refunds, noncash gifts and M split summary rows. Coffer counts each exported split designation as a gift row. Compare cash totals and designation-row counts and review any columns left out.']
+
 export function exportSteps() {
- return SOURCES.map(([, name, exports, note]) => `<details class="card"><summary>Export from ${e(name)}</summary><ol class="steps">${exports.map(x => `<li><strong>${e(x.file)}</strong>: ${x.steps}<br>Columns: ${e(x.columns)}.${x.optional ? `<br><span class="muted">Also if you have them: ${e(x.optional)}.</span>` : ''}</li>`).join('')}</ol><p class="muted">${e(note)} Keep IDs and ZIP codes as text if you open the files in Excel. Upload all the files together.</p></details>`).join('')
+ return [...SOURCES, DONORPERFECT_EXPORTS].map(([key, name, exports, note]) => `<details class="card"><summary>Export from ${e(name)}</summary><ol class="steps">${exports.map(x => `<li><strong>${e(x.file)}</strong>: ${x.steps}<br>Columns: ${e(x.columns)}.${x.optional ? `<br><span class="muted">Also if you have them: ${e(x.optional)}.</span>` : ''}</li>`).join('')}</ol><p class="muted">${e(note)} Keep IDs and ZIP codes as text if you open the files in Excel. Upload all the files together.</p>${key==='donorperfect'?'<p><a href="https://www.donorperfect.com/learning-center/on-demand-webinars/export-the-data-you-want/">DonorPerfect export walkthrough</a></p>':''}</details>`).join('')
 }
 
 export const switchSteps = [

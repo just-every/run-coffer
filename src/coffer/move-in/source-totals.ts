@@ -48,8 +48,10 @@ export function validateImport(out: ParsedImport) {
  }
  const donors = new Set(out.donors.map(d => d.externalId)), gifts = new Map(out.gifts.map(g => [g.externalId, g])), pledges = new Map(out.pledges.map(p => [p.externalId, p]))
  const missing = (row: { location: object }, kind: string, id: string) => out.diagnostics.push({ ...row.location, severity: 'error', code: 'MISSING_REFERENCE', column: `${kind} ID`, message: `${kind} ${id || '(empty)'} is missing from the supplied exports. Include the ${kind.toLowerCase()} row with this ID in its export, or correct this row's linked ID.${out.source === 'lgl' && /constituent/i.test(kind) ? ' The constituents report must include its name; names in other reports are only labels.' : ''}` })
+ // DonorPerfect uses the same Gift ID column for all three transaction record types.
+ const donorPerfectGiftIds = new Set<string>()
  for (const collection of [out.gifts, out.relationships, out.softCredits, out.pledges, out.installments, out.notes, out.solicitations??[], out.channelWithdrawals??[]]) {
-  const ids = new Set<string>()
+  const ids = out.source === 'donorperfect' && (collection === out.gifts || collection === out.pledges || collection === out.softCredits) ? donorPerfectGiftIds : new Set<string>()
   for (const row of collection) {
    if (ids.has(row.externalId)) out.diagnostics.push({ ...row.location, severity: 'error', code: 'DUPLICATE_ID', column: 'Record ID', message: `Duplicate source record ID ${row.externalId}. Delete the repeated row if it is the same record. For separate joined or split records, export a distinct source record ID for each.` })
    ids.add(row.externalId)
