@@ -172,7 +172,7 @@ import { receiptEvents } from './letter-delivery'
 import { printLetters } from './ui/print-letters'
 import { home } from './ui/home'
 import { donorsPage, donorPage } from './ui/donors'
-import { giftsPage } from './ui/gifts'
+import { giftsPage, liveGiftsPage, liveGiftsSnapshot } from './ui/gifts'
 import { lettersPage, batchPage } from './ui/letters'
 import { appealsPage, appealPage } from './ui/appeals'
 import { connectPage } from './communications/connect-ui'
@@ -817,6 +817,10 @@ async function screen(c: Context, url: URL, request: Request): Promise<Response>
  if (path === '/app/giving') return givingManageResponse(c)
  if (path === '/app/giving/setup') return show('Connect Stripe', await givingSetupPage(c))
  if (path === '/app/gifts') return page('Gifts', await giftsPage(c, url), actor, 200, path, { hideTitle: true })
+ if (path === '/app/gifts/live') {
+  if (url.searchParams.get('snapshot') === '1') return json(await liveGiftsSnapshot(c))
+  return page('Live gift feed', await liveGiftsPage(c), actor, 200, path, { script: '/live-gifts.js' })
+ }
  if (path === '/app/donors') return show('Donors', await donorsPage(c, url))
  const briefPath=path.match(/^\/app\/meetings\/([^/]+)\/brief$/)
  if(briefPath)return printMeetingBrief(await meetingBrief(c,decodeURIComponent(briefPath[1])))

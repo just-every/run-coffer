@@ -1766,6 +1766,10 @@
       "sha256": "af89e7f66019e441eedf294d25a0d7942a2650de31c9044a8a4f7f3b07781019",
       "executable": false
     },
+    "public/live-gifts.js": {
+      "sha256": "514c4a198d005764b1d8ebffd04b10806ec4e7f25822179fe2e36d1a1a92bc19",
+      "executable": false
+    },
     "public/rer-theme.css": {
       "sha256": "83403a01c2255e5caea89a02e44444984588cd5d359656e64c138746d3743264",
       "executable": false
@@ -3683,7 +3687,7 @@
       "executable": false
     },
     "src/coffer/gift-list.ts": {
-      "sha256": "801b05c98f6128f0813c2ef04003045a4eced506620a836400799142eea06577",
+      "sha256": "bc569111db627b5d405fd561683c33a5b2da453ac15b3ccc120f107fac5cb81f",
       "executable": false
     },
     "src/coffer/gift-rules.ts": {
@@ -3923,7 +3927,7 @@
       "executable": false
     },
     "src/coffer/http.ts": {
-      "sha256": "9e09b8acc0e3f15f9a522157b060868d948403a7f3ab65a0642ffeb325e2e842",
+      "sha256": "5ad9529751b7baef5ca8d8d066809cd7f44594ce5b6572651c70fff7c0fd8b53",
       "executable": false
     },
     "src/coffer/imports/context.ts": {
@@ -4927,7 +4931,7 @@
       "executable": false
     },
     "src/coffer/ui/common.ts": {
-      "sha256": "debf28a401446fdb8e325457041aed60dc6e8a7e16dc592d6d1f14014d1ff0f6",
+      "sha256": "79123a2aa6f3f9a850b7a3321df774046270f56960ec9d57d111dd297f203218",
       "executable": false
     },
     "src/coffer/ui/contact-points.ts": {
@@ -5043,7 +5047,7 @@
       "executable": false
     },
     "src/coffer/ui/gifts.ts": {
-      "sha256": "ce2972047de70fb295f45e28910eed166838dd85fd2d72cd46eddb5238584374",
+      "sha256": "1a3d859dcffb8851aff16e8f5e40133f765b340da43ba57c6b196fd7fd3deea3",
       "executable": false
     },
     "src/coffer/ui/giving-summary.ts": {
@@ -7287,7 +7291,7 @@
       "executable": false
     },
     "tests/ach-checkout-browser.mjs": {
-      "sha256": "1ee6a79f57bacfa0694aefbf3e38e9b8aede7c92301b0f5592c9131c6463ade2",
+      "sha256": "5c13944663bdceabf05ed32730bd766590eabd9f7ce9286cc267061ee2ff1b99",
       "executable": false
     },
     "tests/ach-checkout-edge.mjs": {
@@ -7295,7 +7299,7 @@
       "executable": false
     },
     "tests/ach-checkout-journey.mjs": {
-      "sha256": "ab5e3a71ffee0c7e784d4e3cadb8e1fb0acfc7ac26ab5eec6efb0ab89f87d8f3",
+      "sha256": "fc1a34de153dd2a4e569ba54a05a34d97f0ad8c5a34160008ded396f2f4e92e2",
       "executable": false
     },
     "tests/ack-browser.mjs": {

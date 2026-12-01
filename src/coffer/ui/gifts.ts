@@ -7,10 +7,10 @@ import { tooltipLink } from './tooltip'
 // links to the ledger rows they count, so the two always agree.
 import { manager } from '../auth'
 import type { Context, Row } from '../db'
-import { GIFT_PAGE, GIFT_TABS, giftById, giftList, giftProgress, overnight, type GiftScope, type GiftTab } from '../gift-list'
+import { GIFT_PAGE, GIFT_TABS, LIVE_GIFT_LIMIT, giftById, giftList, giftProgress, liveGiftFeed, overnight, type GiftScope, type GiftTab } from '../gift-list'
 import { donorPanel } from './gift-panel'
 import { giftLetter } from './letters'
-import { field, chip, e, empty, hidden, money, paidBy, shortDate } from './common'
+import { field, chip, e, empty, hidden, moment, money, paidBy, shortDate } from './common'
 import { icon } from './icons'
 import { pager } from './ledger'
 
@@ -28,6 +28,44 @@ function giftStatus(g: Row, planHead: boolean) {
  if (planHead && g.failed_attempts > 0) return g.recovered ? chip('Card failed · retried', 'retry') : chip('Card failed · retrying', 'warn')
  if (g.goods === 'unknown') return `<span title="Goods or services not answered: answer it on the donor’s page">${chip('Goods unanswered', 'warn')}</span>`
  return chip('Recorded', 'ok')
+}
+
+function liveGiftStatus(g: Row) {
+ if (g.bank_status === 'processing') return chip('Bank payment pending', 'warn')
+ if (g.bank_status === 'failed') return chip('Bank payment failed', 'alarm')
+ if (g.bank_status === 'returned') return chip('Bank payment returned', 'alarm')
+ if (g.reversed_by) return chip('Reversed')
+ if (g.bank_status === 'succeeded') return g.kind === 'gift' ? chip('Bank payment settled', 'ok') : chip('Recording settled payment', 'warn')
+ return giftStatus(g, false)
+}
+
+export async function liveGiftsSnapshot(c: Context) {
+ const { rows, totals, settings: s } = await liveGiftFeed(c)
+ const summary = `<strong>${money(totals.cents)}</strong> received across ${totals.gifts} ${totals.gifts === 1 ? 'gift' : 'gifts'}`
+ const entries = rows.map(g => {
+  const recorded = g.kind === 'gift'
+  const name = recorded ? `<a href="/app/gifts?gift=${encodeURIComponent(g.id)}#donor">${e(g.donor_name)}</a>` : e(g.donor_name)
+  const receipt = recorded ? giftLetter(g, s.threshold_cents, null) : '<span class="muted">No receipt</span>'
+  return `<tr><td class="lead">${name}</td><td data-label="Activity">${e(moment(g.created_at, s.timezone))}</td>
+   <td data-label="Fund">${g.parts ? `Split · ${g.parts} parts` : e(g.fund)}</td><td data-label="Amount">${money(g.amount_cents)}</td>
+   <td data-label="Paid by">${e(paidBy(g))}</td><td data-label="Status">${liveGiftStatus(g)}</td><td data-label="Receipt">${receipt}</td></tr>`
+ }).join('')
+ const activity = entries ? `<table class="stack" aria-label="Latest gift activity"><thead><tr><th scope="col">Donor</th><th scope="col">Activity</th><th scope="col">Fund</th><th scope="col">Amount</th><th scope="col">Paid by</th><th scope="col">Status</th><th scope="col">Receipt</th></tr></thead><tbody>${entries}</tbody></table>` : empty('No recent gift activity.')
+ return { summary, activity }
+}
+
+export async function liveGiftsPage(c: Context) {
+ const { summary, activity } = await liveGiftsSnapshot(c)
+ return `<p><a href="/app/gifts">Back to Gifts</a></p>
+  <section class="card" aria-labelledby="live-gifts-heading">
+   <h2 id="live-gifts-heading">Last 24 hours</h2>
+   <p id="live-gifts-total" aria-live="polite">${summary}</p>
+   <p class="muted">Totals reflect recorded gifts after refunds and reversals. Pending bank payments stay outside the total. The feed shows up to ${LIVE_GIFT_LIMIT} recent entries.</p>
+   <button type="button" id="live-gifts-toggle" hidden>Pause live updates</button>
+   <p id="live-gifts-status" role="status"></p>
+   <noscript><p>Reload the page for the latest gifts.</p></noscript>
+   <div class="scroll" id="live-gifts-activity">${activity}</div>
+  </section>`
 }
 
 function readScope(url: URL): GiftScope {
@@ -82,5 +120,5 @@ export async function giftsPage(c: Context, url: URL) {
  const due = plural(Number(list.counts.letters_all), 'letter')
  const footer = `<div class="cf-overnight" aria-label="Overnight work">${night.run ? `<p>${icon('check', 'cf-dot ok')}<span>Checked ${plural(Number(night.run.checkedCharges), 'Stripe charge')} and ${plural(Number(night.run.checkedPayouts), 'payout')} ${e(shortDate(night.run.at))}. ${due} due.</span></p>` : `<p>${icon('file', 'cf-dot')}<span>${due} due.${boss ? ' <a href="/app/agent/reconcile">Reconcile gifts</a>' : ''}</span></p>`}${lapse ? `<p class="cf-call"><a href="/app/lapses">${icon('phone', 'cf-dot warn')}<span>${e(lapse.name)}, ${e(why)}: call suggested</span>${icon('right', 'cf-chev')}</a></p>` : ''}<p class="cf-updated">Last updated ${e(time)}</p></div>`
 
- return `<p><a href="/app/gifts/batches">Check and cash batches · deposits</a></p><form method="get" action="/app/gifts">${field('Find a check number','q','search',url.searchParams.get('q')??'')}<button>Find check</button>${hidden('tab',tab)}${Object.entries(scopeParams).map(([k,v])=>hidden(k,v)).join('')}<details><summary>Filter gift thank-yous</summary><div class="fields">${acknowledgmentFilterFields(url)}</div><button>Filter gifts</button></details></form>${strip}<div class="cf-gifts${asked && selected ? ' is-picked' : ''}"><div class="cf-gifts-main"><section class="cf-ledger" aria-label="${TAB_LABELS[tab][0]}">${tabs}${pagerLine}${scopeBar}<div class="cf-ledger-body">${table}</div>${prepareForm}</section>${footer}</div>${panel}</div>`
+ return `<p><a href="/app/gifts/live">Live gift feed</a> · <a href="/app/gifts/batches">Check and cash batches · deposits</a></p><form method="get" action="/app/gifts">${field('Find a check number','q','search',url.searchParams.get('q')??'')}<button>Find check</button>${hidden('tab',tab)}${Object.entries(scopeParams).map(([k,v])=>hidden(k,v)).join('')}<details><summary>Filter gift thank-yous</summary><div class="fields">${acknowledgmentFilterFields(url)}</div><button>Filter gifts</button></details></form>${strip}<div class="cf-gifts${asked && selected ? ' is-picked' : ''}"><div class="cf-gifts-main"><section class="cf-ledger" aria-label="${TAB_LABELS[tab][0]}">${tabs}${pagerLine}${scopeBar}<div class="cf-ledger-body">${table}</div>${prepareForm}</section>${footer}</div>${panel}</div>`
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {createHmac,randomUUID} from 'node:crypto'
 import {run,donor,reviewed,archive,restore} from './harness.mjs'
 import {achEdge} from './ach-checkout-edge.mjs'
-import {achBrowser} from './ach-checkout-browser.mjs'
+import {achBrowser,achLiveFeedBrowser} from './ach-checkout-browser.mjs'
 
 const address=name=>name+String.fromCharCode(64)+'example.test'
 const signingValue='synthetic-coffer-9401'
@@ -56,8 +56,15 @@ export async function achCheckoutJourney(){
   assert.equal((await thanks()).status,409,'A mandate for another instrument cannot settle this quote')
   assert.equal((await history()).gifts.length,0)
   item.mandateMethod=null
-  // A charge can beat both the session and PaymentIntent notifications.
-  await okay(await achEvent(h,item,'charge.succeeded'))
+  await achLiveFeedBrowser(h,{
+   bankDonor:v.name,
+   // A charge can beat both the session and PaymentIntent notifications.
+   settle:async()=>{await okay(await achEvent(h,item,'charge.succeeded'))},
+   replay:async()=>{
+    const eventId=randomUUID()
+    for(const [type,id] of [['payment_intent.succeeded',eventId],['payment_intent.succeeded',eventId],['checkout.session.async_payment_succeeded',randomUUID()],['payment_intent.processing',randomUUID()],['charge.updated',randomUUID()]])await okay(await achEvent(h,item,type,id))
+   },
+  })
   const paid=await history(),gift=paid.gifts.find(g=>g.kind==='gift')
   assert.ok(gift);assert.equal(paid.gifts.length,1);assert.equal(gift.amount_cents,10330);assert.equal(gift.method,'bank transfer');assert.equal(gift.reference,'pi_ach_'+item.n);assert.equal(gift.fund,'Reading')
   assert.equal(paid.totals.lifetimeCents,10330);assert.equal((await progress()).raisedCents,10330)
@@ -73,8 +80,6 @@ export async function achCheckoutJourney(){
   const fees=await h.get('/api/coffer/payments/fees')
   assert.deepEqual(fees.totals,{gross_cents:10330,fee_cents:83,net_cents:10247})
   for(const group of [fees.byFund,fees.byCampaign,fees.byForm])assert.deepEqual(group.map(r=>[r.gross_cents,r.fee_cents,r.net_cents]),[[10330,83,10247]])
-  const eventId=randomUUID()
-  for(const [type,id] of [['payment_intent.succeeded',eventId],['payment_intent.succeeded',eventId],['checkout.session.async_payment_succeeded',randomUUID()],['payment_intent.processing',randomUUID()],['charge.updated',randomUUID()]])await okay(await achEvent(h,item,type,id))
   assert.equal((await history()).gifts.length,1);assert.equal((await history()).letters.length,1)
   item.status='processing'
   assert.equal((await achEvent(h,item,'payment_intent.processing')).status,409,'A regressed provider state cannot replay settlement')
@@ -107,6 +112,9 @@ export async function achCheckoutJourney(){
   assert.equal(returned.gifts.filter(g=>g.kind==='gift').length,1);assert.equal(returned.gifts.filter(g=>g.kind==='reversal').length,1)
   assert.equal(returned.gifts.find(g=>g.kind==='reversal').amount_cents,-10330)
   assert.equal(returned.totals.lifetimeCents,0);assert.equal((await progress()).raisedCents,0);assert.doesNotMatch(await wall(),/Book Circle/)
+  const returnedFeed=await h.get('/app/gifts/live?snapshot=1')
+  assert.match(returnedFeed.summary,/\$250\.00<\/strong> received across 1 gift/)
+  assert.match(returnedFeed.activity,/Bank payment returned/)
   const tasks=(await h.get('/api/coffer/tasks')).tasks.filter(t=>t.source_key==='bank-return:ch_ach_'+item.n)
   assert.equal(tasks.length,1);assert.equal(tasks[0].is_ask,0);assert.ok(tasks[0].owner_id);assert.equal(tasks[0].task_kind,'follow_up');assert.equal(tasks[0].gift_id,gift.id)
   const returnedReceipt=await h.get('/api/coffer/letters/'+paid.letters[0].batch_id)

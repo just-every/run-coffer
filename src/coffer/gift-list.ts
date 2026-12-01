@@ -15,11 +15,13 @@ export const GIFT_TABS = ['all', 'attention', 'letters', 'monthly'] as const
 export type GiftTab = typeof GIFT_TABS[number]
 /** One working screen of rows: the ledger, its footer and the donor panel share the first screen at 1440 by 900. */
 export const GIFT_PAGE = 12
+export const LIVE_GIFT_LIMIT = 25
 /** The strip's figures are the ledger's rows for one campaign, or for one fund in one calendar year. */
 export type GiftScope = { campaign: string } | { fund: string; year: string } | null
 
 const COLUMNS = `SELECT g.id,g.donor_id,g.kind,g.received_on,g.amount_cents,g.method,g.reference,g.fund,g.goods,g.source,g.pledge_id,g.created_at,
  d.name AS donor_name,d.city,d.region,
+ (SELECT b.status FROM cf_bank_checkouts b WHERE g.source='stripe' AND g.method='bank transfer' AND b.payment_intent_id=g.reference) AS bank_status,
  (SELECT r.id FROM cf_gifts r WHERE r.reverses=g.id) AS reversed_by,
  s.id AS plan_id,s.status AS plan_status,s.failed_attempts,s.recovered,
  (SELECT c.name FROM cf_campaign_gifts cg JOIN cf_campaigns c ON c.id=cg.campaign_id WHERE cg.gift_id=g.id) AS campaign,
@@ -67,6 +69,34 @@ export async function giftById(c: Context, giftId: string) {
  const gift=await one(c, `${COLUMNS} AND g.id=?`, giftId)
  if(gift)await withGiftAcknowledgments(c,[gift])
  return gift
+}
+
+/** Read the ledger and its unsettled counterparts in the same D1 snapshot.
+ * A checkout can become settled before its gift is written. Only the ledger
+ * contributes to the total, and a recorded gift takes the checkout's place. */
+export async function liveGiftFeed(c: Context) {
+ const since = new Date(Date.parse(c.now) - 24 * 60 * 60 * 1000).toISOString()
+ const [s, [giftRows, checkoutRows, totalRows]] = await Promise.all([
+  settings(c),
+  c.db.batch<Row>([
+   c.db.prepare(`${COLUMNS} AND g.created_at>=? ORDER BY g.created_at DESC,g.id LIMIT ?`).bind(since, LIVE_GIFT_LIMIT),
+   c.db.prepare(`SELECT i.id,i.name AS donor_name,i.amount_cents,COALESCE(f.fund,c.fund) AS fund,
+    'bank transfer' AS method,b.observed_at AS created_at,b.status AS bank_status
+    FROM cf_bank_checkouts b JOIN cf_giving_intents i ON i.id=b.intent_id
+    JOIN cf_campaigns c ON c.id=i.campaign_id LEFT JOIN cf_giving_form_intents f ON f.intent_id=i.id
+    WHERE (b.status='processing' OR (b.status IN ('failed','succeeded') AND b.observed_at>=?))
+    AND i.email<>''
+    AND NOT EXISTS(SELECT 1 FROM cf_gifts g WHERE g.kind='gift' AND g.source='stripe' AND g.reference=b.payment_intent_id)
+    ORDER BY b.observed_at DESC,i.id LIMIT ?`).bind(since, LIVE_GIFT_LIMIT),
+   c.db.prepare(`SELECT COUNT(*) AS gifts,COALESCE(SUM(net_cents),0) AS cents
+    FROM cf_gift_balances WHERE created_at>=? AND net_cents>0`).bind(since),
+  ]),
+ ])
+ const rows = [...giftRows.results, ...checkoutRows.results]
+  .sort((a,b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id))
+  .slice(0, LIVE_GIFT_LIMIT)
+ await withGiftAcknowledgments(c, rows.filter(g => g.kind === 'gift'))
+ return { rows, totals: totalRows.results[0], settings: s }
 }
 
 /** The strip: the newest active campaign's progress, read from the same fund ledger as its

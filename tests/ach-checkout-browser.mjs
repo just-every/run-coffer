@@ -1,6 +1,53 @@
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
+import {expect} from '@playwright/test'
 import {withBrowserWorker} from './browser-worker.mjs'
+
+export async function achLiveFeedBrowser(h, { bankDonor, settle, replay }) {
+ const path = '/app/gifts/live'
+ const signedOut = await h.request(path+'?snapshot=1',{as:''})
+ assert.equal(signedOut.status,303)
+ assert.match(signedOut.headers.get('location'), /^\/signin\?/)
+ await withBrowserWorker(h, async (context, origin) => {
+  const page = await context.newPage()
+  await page.goto(origin+'/app/gifts')
+  await page.getByRole('link',{name:'Live gift feed'}).click()
+  await page.getByRole('button',{name:'Pause live updates'}).waitFor()
+  const total = page.locator('#live-gifts-total')
+  const bank = page.getByRole('row').filter({hasText:bankDonor})
+  let navigations = 0
+  page.on('framenavigated',frame => { if(frame === page.mainFrame()) navigations++ })
+  await expect(bank).toContainText('Bank payment pending')
+  await expect(bank).toContainText('$103.30')
+  await expect(bank).toContainText('No receipt')
+  await expect(total).toHaveText('$0.00 received across 0 gifts')
+
+  const checkDonor = await h.command('donor.create',{name:'Appeal Night Check'})
+  const { timezone } = await h.get('/api/coffer/settings')
+  const receivedOn = new Intl.DateTimeFormat('en-CA',{timeZone:timezone}).format(new Date())
+  const check = await h.command('gift.record',{donorId:checkDonor.id,amount:'250.00',method:'check',reference:'4471',receivedOn,goods:'none'})
+  const checkRow = page.getByRole('row').filter({hasText:'Appeal Night Check'})
+  await expect(checkRow).toContainText('Check · 4471',{timeout:15000})
+  await expect(checkRow).toContainText('Letter due')
+  await expect(total).toHaveText('$250.00 received across 1 gift')
+  await h.command('gift.acknowledge',{giftId:check.id,version:0,acknowledgedOn:receivedOn,method:'handwritten note',notes:'Thanked for the appeal gift.'})
+  await expect(checkRow).toContainText('Acknowledged',{timeout:15000})
+  await expect(bank).toContainText('Bank payment pending')
+  await expect(total).toHaveText('$250.00 received across 1 gift')
+
+  await settle()
+  await expect(bank).toContainText('Bank payment settled',{timeout:15000})
+  await expect(bank.getByRole('link',{name:'Linked letter'})).toBeVisible({timeout:15000})
+  await expect(total).toHaveText('$353.30 received across 2 gifts')
+  await replay()
+  await page.waitForResponse(response => response.url()===origin+path+'?snapshot=1' && response.ok())
+  await expect(bank).toHaveCount(1)
+  await expect(total).toHaveText('$353.30 received across 2 gifts')
+  assert.equal(navigations,0,'The feed updated without reloading or navigating')
+  await page.setViewportSize({width:390,height:844})
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ })
+}
 
 export async function achBrowser(h,edge,item,{campaign,known,stage,input}){
  const directory=process.env.COFFER_ACH_BROWSER??'.cache/ach-checkout'
