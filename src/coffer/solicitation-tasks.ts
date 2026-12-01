@@ -16,6 +16,9 @@ async function channelHolds(c:Context,donorIds:string[],isAsk:boolean,channel:'p
 }
 export const phoneHolds = (c:Context,donorIds:string[],isAsk:boolean) => channelHolds(c,donorIds,isAsk,'phone')
 export const isStewardshipCard = (task:Row) => task.source_kind==='stewardship' && task.task_kind==='thank_you'
+export const followupConsentGuard = (donorId:string,channel:'phone'|'mail') => guard(
+ "COALESCE((SELECT status FROM cf_consents WHERE donor_id=? AND channel=? ORDER BY id DESC LIMIT 1),'unknown')<>'withdrawn'",
+ 'CONSENT_REQUIRED', `Consent for this follow-up channel (${channel}) is withdrawn.`, donorId, channel)
 export async function phoneHold(c:Context,donorId:string,isAsk:boolean) {
  return (await phoneHolds(c,[donorId],isAsk)).get(donorId)??null
 }

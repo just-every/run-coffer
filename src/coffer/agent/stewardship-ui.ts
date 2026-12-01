@@ -95,7 +95,9 @@ function draftCard(draft: Row, versions: Row[], desk: Desk) {
    <p>Email cannot be recalled after submission. A provider timeout is marked uncertain and is never retried automatically.</p>${post('discard','','Discard draft',values)}`
    : `<p>${draft.status === 'submitted' ? 'The provider accepted this email. Delivery has not been confirmed.' : draft.status === 'rejected' ? 'The provider rejected this email. No automatic resend will occur.' : 'Submission may have reached the provider. Check the provider’s email logs before taking further action; Coffer will not resend it.'}</p>${draft.message_id ? `<p>Provider message ID: <code>${e(draft.message_id)}</code></p>` : ''}`}
   ${versions.length > 1 ? `<details><summary>Previous saved versions</summary>${versions.filter(v=>v.version!==draft.version).map(v=>`<h4>Version ${e(v.version)} · ${e(when(v.edited_at, desk.timeZone))}</h4><p>${e(v.subject)}</p><div class="stewardship-text">${e(v.body)}</div>`).join('')}</details>` : ''}</section>
-  <aside><h3>Sources for this draft</h3><p>Current amounts and fund totals include refunds, reversals and corrections. Attendance and private reply excerpts are included below. Draft again if the donor’s records change before ${followup ? 'assigning the follow-up' : 'editing or sending the note'}.</p>
+  <aside><h3>Sources for this draft</h3>${followup
+   ? '<p>The gift balance reflects refunds, reversals and corrections. Draft again if the cited facts change before assignment.</p>'
+   : '<p>Current amounts and fund totals include refunds, reversals and corrections. Attendance and private reply excerpts are included below. Draft again if the donor’s records change before editing or sending the note.</p>'}
   <h4>Cited in the note</h4><ul class="list">${citations.map(citation => { const source = sources.find(s => s.id === citation.sourceId); return `<li>${e(source ? sourceLabel(source) : 'A source no longer in this draft')}</li>` }).join('')}</ul>
   <details class="cf-source-facts"><summary>Recorded source facts (${sources.length})</summary>${sourceFacts(sources, cited)}</details></aside></div>`, 'draft-' + draft.id)
 }

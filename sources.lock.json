@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "37050044b668827ec3477e5f2c517c30586f631fb5fcf8db980d1ce47ac55046",
+      "sha256": "5fc47a4eacb02a0522eb996a90fcfc4eedbeb55c79075558f75593d2f533d0da",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "c12525efde0a733f62281574fd34a6e32fba91412c156a9577a9deafc42c7a54",
+      "sha256": "0731fcc49b575e4279a59693f6d3e6db6476e0453776b3c9ca4d3d482d86d797",
       "executable": false
     },
     "deploy-demo.json": {
@@ -3219,11 +3219,11 @@
       "executable": false
     },
     "src/coffer/agent/stewardship-ui.ts": {
-      "sha256": "011e0d7c888c2b79ee66955db17858b12618cb8bca098123582427782c72d5e9",
+      "sha256": "7864f36a7d29fe34347bcbaff47a3fa97760d68139241aa468ebf582e60c195d",
       "executable": false
     },
     "src/coffer/agent/stewardship.ts": {
-      "sha256": "f58b69e0fe0d5cf897b63755c548a8a09655c792c46361794792043400b0f867",
+      "sha256": "3fe95ce6e417b35e76ac0cbc2bae6baeebce1a0b6d6409a34edd6ca31651a9e0",
       "executable": false
     },
     "src/coffer/annual-lapses.ts": {
@@ -3355,7 +3355,7 @@
       "executable": false
     },
     "src/coffer/call-tasks.ts": {
-      "sha256": "ce4c03ea91f3d592c3d3958d0ffd61b93a2cf99422a5a25fa6d7bf54b37d1ca3",
+      "sha256": "e855f4b31013d4b657f2fbbb88c23003e77f90c2eb342c6651cc73c11adaf9e2",
       "executable": false
     },
     "src/coffer/campaign-progress.ts": {
@@ -4835,7 +4835,7 @@
       "executable": false
     },
     "src/coffer/solicitation-tasks.ts": {
-      "sha256": "5d05ab1ebda42f9b3880152a01bf9cb853f4fe0995d82d3505d66d40847c3b7e",
+      "sha256": "baf529975d7b8b8abfca2b4ff02e85fc45d4a19656439451cf8a254a92d788c9",
       "executable": false
     },
     "src/coffer/solicitation.ts": {
@@ -8367,7 +8367,7 @@
       "executable": false
     },
     "tests/stewardship-followups-journey.mjs": {
-      "sha256": "09f520d822f161a3ce592376cb11f7b08030c3f0d7bd8903aadad1db83e187d7",
+      "sha256": "085854f46bfc2284f5424448afc1814ebe619de633ee4c93ea762bb09cdc0070",
       "executable": false
     },
     "tests/stewardship-journeys.mjs": {

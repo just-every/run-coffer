@@ -21,6 +21,8 @@ export const followupLabel = (kind: string) => FOLLOWUP_LABELS[kind as FollowupK
 // not processor gross, fees or payout net amounts.
 const ROOT_GIFT = 'COALESCE(l.reverses,p.gift_id,l.id)'
 const RECENT_GIFTS = "SELECT id FROM cf_gifts WHERE donor_id=d.id AND kind='gift' ORDER BY received_on DESC,id LIMIT 20"
+const GIFT_AMOUNT = `(SELECT COALESCE(SUM(l.amount_cents),0) FROM cf_monetary_contributions l
+ LEFT JOIN cf_payment_entries p ON p.id=l.id WHERE l.donor_id=d.id AND ${ROOT_GIFT}=g.id)`
 // The canonical snapshot supplies the prompt and the in-transaction freshness
 // guard, so a refund, correction or compensating undo invalidates old drafts.
 const SOURCE_SQL = `SELECT json_object(
@@ -28,8 +30,7 @@ const SOURCE_SQL = `SELECT json_object(
  'organisation',(SELECT organisation FROM cf_settings WHERE id=1),
  'gifts',json((SELECT json_group_array(json(j)) FROM (
   SELECT json_object('id',g.id,'original_amount_cents',g.amount_cents,'received_on',g.received_on,'original_fund',g.fund,'note',g.note,
-   'current_amount_cents',(SELECT COALESCE(SUM(l.amount_cents),0) FROM cf_monetary_contributions l
-    LEFT JOIN cf_payment_entries p ON p.id=l.id WHERE l.donor_id=d.id AND ${ROOT_GIFT}=g.id)) AS j
+   'current_amount_cents',${GIFT_AMOUNT}) AS j
   FROM cf_gifts g WHERE g.donor_id=d.id AND g.kind='gift'
   ORDER BY g.received_on DESC,g.id LIMIT 20))),
  'contributions',json((SELECT json_group_array(json(j)) FROM (
@@ -53,6 +54,18 @@ const SOURCE_SQL = `SELECT json_object(
   FROM cf_gift_tributes t JOIN cf_gifts g ON g.id=t.gift_id WHERE g.donor_id=d.id
    AND NOT EXISTS(SELECT 1 FROM cf_gifts r WHERE r.reverses=g.id)
   ORDER BY g.received_on DESC,g.id LIMIT 20)))
+ ) FROM cf_donors d WHERE d.id=? AND d.erased_at IS NULL
+  AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id)`
+
+const FOLLOWUP_SQL = `SELECT json_object(
+ 'followup',1,
+ 'donor',json_object('id',d.id,'name',d.name,'version',d.version),
+ 'organisation',(SELECT organisation FROM cf_settings WHERE id=1),
+ 'gifts',json((SELECT json_group_array(json(j)) FROM (
+  SELECT json_object('id',g.id,'original_amount_cents',g.amount_cents,'received_on',g.received_on,'original_fund',g.fund,
+   'current_amount_cents',${GIFT_AMOUNT}) AS j
+  FROM cf_gifts g WHERE g.donor_id=d.id AND g.kind='gift' AND ${GIFT_AMOUNT}>0
+  ORDER BY g.received_on DESC,g.id LIMIT 1)))
  ) FROM cf_donors d WHERE d.id=? AND d.erased_at IS NULL
   AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id)`
 
@@ -129,19 +142,19 @@ function reviewSchema(sources: StewardshipSource[]) {
 export type StewardshipSources = Awaited<ReturnType<typeof sourceData>>
 
 /** The donor's recorded facts, as drafting supplies them and their snapshot guards them. */
-export async function sourceData(c: Context, donorId: string) {
- const raw = await one<{ snapshot: string }>(c, `SELECT (${SOURCE_SQL}) AS snapshot`, donorId)
+export async function sourceData(c: Context, donorId: string, followup = false) {
+ const raw = await one<{ snapshot: string }>(c, `SELECT (${followup ? FOLLOWUP_SQL : SOURCE_SQL}) AS snapshot`, donorId)
  if (!raw?.snapshot) fail('NOT_FOUND', 'Choose an existing donor who has not been erased.', 404)
  const data = JSON.parse(raw.snapshot), sources: StewardshipSource[] = [
   { id: 'donor:' + data.donor.id, kind: 'donor', facts: data.donor },
   { id: 'organisation:1', kind: 'organisation', facts: { organisation: data.organisation } },
   ...data.gifts.map((g: Row) => ({ id: 'gift:' + g.id, kind: 'gift', facts: g })),
-  ...data.contributions.map((l: Row) => ({ id: 'contribution:' + l.id, kind: 'contribution', facts: l })),
-  ...data.funds.map((f: Row) => ({ id: 'fund:' + encodeURIComponent(f.fund), kind: 'fund', facts: f })),
-  ...data.conversations.map((i: Row) => ({ id: 'conversation:' + i.id, kind: 'conversation', facts: i })),
-  ...data.attendance.map((a: Row) => ({ id: 'attendance:' + a.id, kind: 'attendance', facts: a })),
-  ...data.replies.map((r: Row) => ({ id: 'reply:' + r.id, kind: 'reply', facts: r })),
-  ...data.tributes.map((t: Row) => ({ id: 'tribute:' + t.id, kind: 'tribute', facts: t })),
+  ...(data.contributions ?? []).map((l: Row) => ({ id: 'contribution:' + l.id, kind: 'contribution', facts: l })),
+  ...(data.funds ?? []).map((f: Row) => ({ id: 'fund:' + encodeURIComponent(f.fund), kind: 'fund', facts: f })),
+  ...(data.conversations ?? []).map((i: Row) => ({ id: 'conversation:' + i.id, kind: 'conversation', facts: i })),
+  ...(data.attendance ?? []).map((a: Row) => ({ id: 'attendance:' + a.id, kind: 'attendance', facts: a })),
+  ...(data.replies ?? []).map((r: Row) => ({ id: 'reply:' + r.id, kind: 'reply', facts: r })),
+  ...(data.tributes ?? []).map((t: Row) => ({ id: 'tribute:' + t.id, kind: 'tribute', facts: t })),
  ]
  // Give the writer and reviewer exact decimal currency alongside the ledger's
  // integer cents. Equivalent display forms ($250, $250.00) are the same fact.
@@ -151,6 +164,10 @@ export async function sourceData(c: Context, donorId: string) {
  return { snapshot: raw.snapshot, sources }
 }
 function fresh(draft: Row): Stmt {
+ // Earlier drafts keep the source projection captured when they were written.
+ if (JSON.parse(draft.source_snapshot).followup === 1) {
+  return guard(`(${FOLLOWUP_SQL})=?`, 'SOURCES_CHANGED', 'The donor, organization or latest gift changed. Create a fresh draft before continuing.', draft.donor_id, draft.source_snapshot)
+ }
  return guard(`(${SOURCE_SQL})=?`, 'SOURCES_CHANGED', 'The donor identity, contributions, refunds, fund corrections, conversations, attendance, received replies or tributes changed. Create a fresh draft before continuing.', draft.donor_id, draft.source_snapshot)
 }
 function current(draftId: string, version: number, status: string): Stmt {
@@ -212,7 +229,7 @@ export async function stewardshipState(c: Context, donorId?: string) {
  return {
   setup: { version: saved.version, configured: !!saved.encrypted_key, workspaceId: saved.workspace_id, testedAt: saved.tested_at,
    managed: !!(c.env?.RER_INSTALLATION_ID || c.env?.RER_MANAGEMENT_ORIGIN || String(c.env?.MAIL_PROVIDER) === 'rer'), model: MODEL },
-  donors: await all(c, 'SELECT id,name FROM cf_donors WHERE erased_at IS NULL ORDER BY name LIMIT 500'),
+  donors: await all(c, 'SELECT id,name FROM cf_donors WHERE erased_at IS NULL ORDER BY (id=?) DESC,name LIMIT 500', donorId ?? ''),
   drafts: await all(c, `SELECT s.*,d.name AS donor_name,d.email AS current_email,
    (SELECT a.actor_name FROM cf_agent_activity a WHERE a.kind='stewardship.draft' AND a.subject_id=s.id LIMIT 1) AS drafted_by,
    o.id AS manager_id,o.display_name AS manager_name,t.id AS task_id,t.owner_id AS task_owner_id
@@ -253,7 +270,7 @@ export async function stewardshipCommand(c: Context, command: string, input: Row
   const donorId = id(input.donorId, 'Donor'), kind = choice(input.kind, ['thank_you','impact','call_script','handwritten_card'] as const, 'note type')
   const offline = kind === 'call_script' || kind === 'handwritten_card'
   const auth = offline ? null : await credential(c)
-  const source = await sourceData(c, donorId), gift = source.sources.find(s => s.kind === 'gift' && s.facts.current_amount_cents > 0)
+  const source = await sourceData(c, donorId, offline), gift = source.sources.find(s => s.kind === 'gift' && s.facts.current_amount_cents > 0)
   if (!gift) fail('NO_GIFTS', 'This donor needs a current contribution after refunds and reversals before drafting a stewardship note.', 409)
   if (!auth) return storeDraft(c, donorId, kind, source, followupText(kind as FollowupKind, source, gift))
   const version = auth.version

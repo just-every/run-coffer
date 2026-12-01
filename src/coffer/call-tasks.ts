@@ -1,7 +1,7 @@
 import type { Bindings } from '../auth.server'
 import { donorMailUnavailable, sendDonorMail, DonorMailError } from './outbound-mail'
 import { prepareSolicitationRun, solicitationRunGuards } from './solicitation'
-import { askFlag, phoneHolds, withTaskRestrictions, completedAsk } from './solicitation-tasks'
+import { askFlag, phoneHolds, withTaskRestrictions, completedAsk, followupConsentGuard, isStewardshipCard } from './solicitation-tasks'
 import { addDays, all, choice, commit, date, event, fail, guard, id, integer, longText, newId, one, optional, sql, today, type Context, type Row } from './db'
 import { requireRole } from './auth'
 import { settings } from './settings'
@@ -56,7 +56,7 @@ export async function stewardshipTask(c: Context, draft: Row, ownerId: string, c
   live(draft.donor_id),
   guard("EXISTS(SELECT 1 FROM cf_donors WHERE id=? AND constituent_status='active')", 'DONOR_STATUS', 'Choose an active constituent.', draft.donor_id),
   guard(`(${relationshipManagerSql('?')})=?`, 'OWNER_CHANGED', 'The donor needs the active relationship manager shown on this draft. Refresh or assign a portfolio before approving.', draft.donor_id, ownerId),
-  guard("COALESCE((SELECT status FROM cf_consents WHERE donor_id=? AND channel=? ORDER BY id DESC LIMIT 1),'unknown')<>'withdrawn'", 'CONSENT_REQUIRED', 'Consent for this follow-up channel is withdrawn.', draft.donor_id, channel),
+  followupConsentGuard(draft.donor_id,channel),
   ...classification.statements, ...await solicitationRunGuards(c,'call-task',taskId,[draft.donor_id],classification),
   sql(`INSERT INTO cf_call_tasks(id,donor_id,source_key,source_kind,reason,amount_cents,owner_id,due_on,created_at,is_ask,task_kind,gift_id)
    VALUES(?,?,?,'stewardship',?,0,?,?,?,0,?,?)`,
@@ -119,7 +119,9 @@ export async function callTaskCommand(c: Context, command: string, p: Row): Prom
   if (!['connected','voicemail','no_answer','wrong_number'].includes(outcome)) fail('INPUT','Choose the call outcome.',400)
   const notes = longText(p.notes,'Call notes'), nextStep = optional(p.nextStep,'Next step',2000)
   const conversation=['call','meeting'].includes(task.task_kind),interactionId = conversation?newId():null, day = today((await settings(c)).timezone,new Date(c.now))
-  await commit(c,[...checks,...(conversation?await completedAsk(c,task,p):[]),
+  const consent = task.source_kind === 'stewardship' ? [followupConsentGuard(task.donor_id,isStewardshipCard(task)?'mail':'phone')]
+   : conversation ? await completedAsk(c,task,p) : []
+  await commit(c,[...checks,...consent,
    ...(conversation?[sql("INSERT INTO cf_interactions(id,donor_id,kind,occurred_on,who,notes,next_step,recorded_at,recorded_by,recorded_by_id,meaningful) SELECT ?,d.id,?,?,?,?,?,?,?,?,? FROM cf_donors d WHERE d.id=?",interactionId,task.task_kind,day,c.actor.name,`${outcome.replaceAll('_',' ')}: ${notes}`,nextStep,c.now,c.actor.name,c.actor.id,outcome==='connected'?1:0,task.donor_id)]:[]),
    sql("UPDATE cf_call_tasks SET status='done',completed_at=?,interaction_id=?,completion_notes=?,version=version+1 WHERE id=?",c.now,interactionId,notes,taskId),event(c,command,'task',taskId,task.donor_id,{outcome,interactionId})])
  }
