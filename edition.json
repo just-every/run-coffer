@@ -485,6 +485,70 @@
           }
         ]
       }
+    },
+    {
+      "id": "just-every/staff-authenticator",
+      "role": "module",
+      "source": {
+        "kind": "local",
+        "paths": [
+          "migrations/core/0195_operator_authenticator.sql",
+          "src/modules/operator-auth/accounts/authenticator.mjs",
+          "src/modules/operator-auth/accounts/store.mjs",
+          "src/modules/operator-auth/authenticator-page.mjs",
+          "src/modules/operator-auth/identity/email-link/index.d.mts",
+          "src/modules/operator-auth/identity/email-link/index.mjs",
+          "src/modules/operator-auth/identity/oidc/config.mjs",
+          "src/modules/operator-auth/identity/totp.mjs",
+          "src/modules/operator-auth/index.d.mts",
+          "src/modules/operator-auth/routes.mjs",
+          "src/modules/operator-auth/service.mjs"
+        ],
+        "origin": {
+          "repository": "https://github.com/runeditrun/base",
+          "revision": "114ef7a61f080da053af783c5fbe06f625d692cc",
+          "path": ".",
+          "paths": [
+            "modules/operator-auth/accounts/store.mjs",
+            "modules/operator-auth/identity/email-link/index.d.mts",
+            "modules/operator-auth/identity/email-link/index.mjs",
+            "modules/operator-auth/identity/oidc/config.mjs",
+            "modules/operator-auth/index.d.mts",
+            "modules/operator-auth/routes.mjs",
+            "modules/operator-auth/service.mjs"
+          ]
+        },
+        "mappings": [
+          {
+            "path": "src/modules/operator-auth/accounts/store.mjs",
+            "originPath": "modules/operator-auth/accounts/store.mjs"
+          },
+          {
+            "path": "src/modules/operator-auth/identity/email-link/index.d.mts",
+            "originPath": "modules/operator-auth/identity/email-link/index.d.mts"
+          },
+          {
+            "path": "src/modules/operator-auth/identity/email-link/index.mjs",
+            "originPath": "modules/operator-auth/identity/email-link/index.mjs"
+          },
+          {
+            "path": "src/modules/operator-auth/identity/oidc/config.mjs",
+            "originPath": "modules/operator-auth/identity/oidc/config.mjs"
+          },
+          {
+            "path": "src/modules/operator-auth/index.d.mts",
+            "originPath": "modules/operator-auth/index.d.mts"
+          },
+          {
+            "path": "src/modules/operator-auth/routes.mjs",
+            "originPath": "modules/operator-auth/routes.mjs"
+          },
+          {
+            "path": "src/modules/operator-auth/service.mjs",
+            "originPath": "modules/operator-auth/service.mjs"
+          }
+        ]
+      }
     }
   ]
 }

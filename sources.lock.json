@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "parent": null,
   "edition": "just-every/run-coffer",
-  "manifest": "81a0db748dafc18694250469740cddf474d6d1c7d18aa1629b17013a01f5a3cd",
+  "manifest": "4723e61d727136c85f75658716f7cff161f793b5c9d8d8d345dc159d3ce518c0",
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
@@ -523,6 +523,74 @@
         "digest": "d11a536058e5038a79aa85e4424fe7f78b683bf64a3144fb6dd868173abfa33f",
         "sha256": "38f18e855a701f2b8933895676e741bf75326accabe9005706a2b848ed7aaad7"
       }
+    },
+    {
+      "id": "just-every/staff-authenticator",
+      "source": {
+        "kind": "local",
+        "paths": [
+          "migrations/core/0195_operator_authenticator.sql",
+          "src/modules/operator-auth/accounts/authenticator.mjs",
+          "src/modules/operator-auth/accounts/store.mjs",
+          "src/modules/operator-auth/authenticator-page.mjs",
+          "src/modules/operator-auth/identity/email-link/index.d.mts",
+          "src/modules/operator-auth/identity/email-link/index.mjs",
+          "src/modules/operator-auth/identity/oidc/config.mjs",
+          "src/modules/operator-auth/identity/totp.mjs",
+          "src/modules/operator-auth/index.d.mts",
+          "src/modules/operator-auth/routes.mjs",
+          "src/modules/operator-auth/service.mjs"
+        ],
+        "origin": {
+          "repository": "https://github.com/runeditrun/base",
+          "revision": "114ef7a61f080da053af783c5fbe06f625d692cc",
+          "path": ".",
+          "paths": [
+            "modules/operator-auth/accounts/store.mjs",
+            "modules/operator-auth/identity/email-link/index.d.mts",
+            "modules/operator-auth/identity/email-link/index.mjs",
+            "modules/operator-auth/identity/oidc/config.mjs",
+            "modules/operator-auth/index.d.mts",
+            "modules/operator-auth/routes.mjs",
+            "modules/operator-auth/service.mjs"
+          ]
+        },
+        "mappings": [
+          {
+            "path": "src/modules/operator-auth/accounts/store.mjs",
+            "originPath": "modules/operator-auth/accounts/store.mjs"
+          },
+          {
+            "path": "src/modules/operator-auth/identity/email-link/index.d.mts",
+            "originPath": "modules/operator-auth/identity/email-link/index.d.mts"
+          },
+          {
+            "path": "src/modules/operator-auth/identity/email-link/index.mjs",
+            "originPath": "modules/operator-auth/identity/email-link/index.mjs"
+          },
+          {
+            "path": "src/modules/operator-auth/identity/oidc/config.mjs",
+            "originPath": "modules/operator-auth/identity/oidc/config.mjs"
+          },
+          {
+            "path": "src/modules/operator-auth/index.d.mts",
+            "originPath": "modules/operator-auth/index.d.mts"
+          },
+          {
+            "path": "src/modules/operator-auth/routes.mjs",
+            "originPath": "modules/operator-auth/routes.mjs"
+          },
+          {
+            "path": "src/modules/operator-auth/service.mjs",
+            "originPath": "modules/operator-auth/service.mjs"
+          }
+        ]
+      },
+      "baseline": {
+        "key": "2eea61032a46815557e4c3c8016a4106a91317273ee468f5f4fe97ca43c6dcc9",
+        "digest": "16e380e0ce880a922f517a78ab4e9fcc180fc564a5457f73501aff56dee0d777",
+        "sha256": "63871d1b09b3182ebe243ff8a53af2882542445f8027abd7e53bd1aa0b55c7ab"
+      }
     }
   ],
   "files": {
@@ -563,7 +631,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "441f99cb861f1a58fe80802abb5d0956cb075eb3f9809f8cbf1232b37d6c1ac0",
+      "sha256": "dc9b30a6153fb52cf5d383e3c5dd8095f9bb33616d2cc67a0d10bbb72c883167",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -799,7 +867,7 @@
       "executable": false
     },
     "edition.json": {
-      "sha256": "81a0db748dafc18694250469740cddf474d6d1c7d18aa1629b17013a01f5a3cd",
+      "sha256": "4723e61d727136c85f75658716f7cff161f793b5c9d8d8d345dc159d3ce518c0",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
