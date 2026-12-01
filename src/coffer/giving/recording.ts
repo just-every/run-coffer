@@ -4,6 +4,7 @@ import { peerCreditStatements } from '../peer/accounting'
 import { observePortalPlan } from './portal-plan-facts'
 import { runGiftRules } from '../gift-rules'
 import { tributeGiftStatement } from './tribute'
+import { checkoutCardStatements } from '../tribute-notifications'
 import { giftRecognitionStatement } from '../recognition'
 import { canonicalDonor, lookupEmailDonor } from '../donor-merge'
 import { fail, one, sql, today, type Context, type Row } from '../db'
@@ -75,7 +76,9 @@ export async function recordGift(env: GivingEnv, intent: Row, reference: string,
  const benefits=membership?{benefit_cents:Math.min(membership.benefit_cents,cents),benefit_description:membership.benefit_description}:null
  const ticket=await one({db:env.DB},'SELECT * FROM cf_event_orders WHERE intent_id=?',intent.id)
  if(ticket&&cents!==ticket.price_cents)fail('invalid_payment','The payment does not match the event package price.',409)
- const id = 'giving-' + reference, now = new Date().toISOString(), day = today((await settings({ db: env.DB })).timezone, new Date(paidAt * 1000))
+ const id = 'giving-' + reference, now = new Date().toISOString(), s = await settings({ db: env.DB })
+ const day = today(s.timezone, new Date(paidAt * 1000))
+ const card = await checkoutCardStatements({db:env.DB},intent.id,id,cents,s.organisation,now)
  await paymentWrite(env,[
   sql(`INSERT OR IGNORE INTO cf_gifts(id,version,donor_id,kind,received_on,amount_cents,method,reference,fund,goods,goods_cents,goods_description,source,created_at,created_by)
    VALUES(?,1,?,'gift',?,?,?,?,?,?,?,?,'stripe',?,?)`,id, intent.donor_id, day, cents, intent.payment_method==='us_bank_account'?'bank transfer':'card', reference, intent.fund, ticket||benefits?'provided':'none',ticket?.benefit_cents??benefits?.benefit_cents??0,ticket?.benefit_description??benefits?.benefit_description??null, now,intent.staff_actor_name??'Stripe'),
@@ -89,6 +92,7 @@ export async function recordGift(env: GivingEnv, intent: Row, reference: string,
   ...(subscriptionId ? [sql('INSERT OR IGNORE INTO cf_subscription_gifts(subscription_id,gift_id) VALUES(?,?)',subscriptionId,id)] : []),
   ...givingFormGiftStatements(intent.id,id,intent.donor_id,now),
   tributeGiftStatement(id,intent.id,now),
+  ...card,
   giftRecognitionStatement(id,intent),
   ...peerCreditStatements(id,intent.id,now),
   // The donor ticked the separate appeal box at checkout; receipts never depend on it.

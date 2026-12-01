@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "79bafe238eca8728136b6cfadf507771f18e538f0b3d0e196e128d6810159583",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "8ff6df0d18b646de623b97000e58e9e206c065a0d5bfe2d262e481e279d3275c",
       "executable": false
     },
     "deploy-demo.json": {
@@ -615,7 +615,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7075c2ede07a845e610bcb158356e785b1fcb3145bfbab57d4dea59c618cfbe9",
+      "sha256": "ac0251c98342349c0a7f3cd886ac0f7aa63149d3ec1941d7e4ab0346bf56d620",
       "executable": false
     },
     "docs/COMMUNICATIONS.md": {
@@ -2087,7 +2087,7 @@
       "executable": false
     },
     "scripts/contract-docs.mjs": {
-      "sha256": "97edaab310218caee57e6005f7eae98bf52fef2b4b4b6dbbab21f58ac879cf9a",
+      "sha256": "0189888f023b5e24e7234aa789d4d2f59f3a5fbef83a5766a6f47dde7813e15e",
       "executable": false
     },
     "scripts/delivery/base/artifact.mjs": {
@@ -3011,7 +3011,7 @@
       "executable": false
     },
     "src/coffer/action-words.ts": {
-      "sha256": "6461da90a0f63be0d68c7b820d7caaa464639f956a89add9651a64816228bd86",
+      "sha256": "5672ca0a832080ef2a8e73d19a265a2d9cc95b0a74ffa9c728ff16760d6f7fc2",
       "executable": false
     },
     "src/coffer/address-history.ts": {
@@ -3851,7 +3851,7 @@
       "executable": false
     },
     "src/coffer/giving/recording.ts": {
-      "sha256": "38495f61bf683bb1ae7dd46ce6df9f9a1a0b09a668fbbd46410cab14245b1d9d",
+      "sha256": "06e52523a77569cf60b3ee8b2dcd7834ced3889d9f617fb568d668726ea226bd",
       "executable": false
     },
     "src/coffer/giving/saved-card-consent.ts": {
@@ -4875,7 +4875,7 @@
       "executable": false
     },
     "src/coffer/tribute-notifications.ts": {
-      "sha256": "62e680e9b0a03cc06f7c92e60dc3250c2cccee68d1521cef30adb0f749d1b96c",
+      "sha256": "63713623d65787148df0c56ff22997ae226e49f72e3381975635b61df186fbfd",
       "executable": false
     },
     "src/coffer/ui/acknowledgment-filters.ts": {
@@ -5087,7 +5087,7 @@
       "executable": false
     },
     "src/coffer/ui/letters.ts": {
-      "sha256": "114e0116f7c5eb9edec5833bd0a4aa39c88597de29eefb54203ee34354ebb14b",
+      "sha256": "757ab7cee959b8b41b0f8bd64b2fb6f4c27572f1d1e63d3b9278c50f92e00428",
       "executable": false
     },
     "src/coffer/ui/major-gifts.ts": {
@@ -5247,7 +5247,7 @@
       "executable": false
     },
     "src/coffer/ui/tribute-notifications.ts": {
-      "sha256": "b97f9ec305732d113bb340ba6fb10a29ab67d9c99f4dea3e378d04d72bac591b",
+      "sha256": "4630b6beff94d36995f6621ba35a35799efb9af2704c672252bcfbc2d1cedf18",
       "executable": false
     },
     "src/coffer/ui/vault-mapping.ts": {
@@ -8411,11 +8411,11 @@
       "executable": false
     },
     "tests/tribute-gifts-browser.mjs": {
-      "sha256": "e795339d57e5dee89377a72234d6efb9c7aceb08d006bf10a35f0fa30d1f3833",
+      "sha256": "ebaef67431ca45f5d96f47871060ffee65972bbdc96bf7a0aa5a2b9b070d6ebc",
       "executable": false
     },
     "tests/tribute-gifts-journey.mjs": {
-      "sha256": "be55554a08bb020458bd7e8b2ed081b3a44d3550520673b179d745a8a0787c29",
+      "sha256": "b8391269496b212d606e0bcdd1a096a50aa4220483e0af3989e2e6a9eb673bb0",
       "executable": false
     },
     "tests/tribute-import-journey.mjs": {
