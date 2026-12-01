@@ -39,12 +39,15 @@ let claims=readFileSync('docs/CLAIMS.md','utf8')
 const claimMappings={
  // This clause's source evidence changes without changing approved homepage copy.
  'COMM-002':{},
+ 'RCPT-004':{
+  44:['in code','January preparation resumes in saved batches for staff review in Letters, including whole households. The 501-recipient journey proves complete statements after interruption and replay. Approved statements use email, print and the donor portal with frozen imported benefit facts and tracked copy requests (`RCPT-004`, `tests/annual-statements-journey.mjs`, `tests/annual-statement-batches-journey.mjs`).'],
+ },
  'GIVE-004':{
   24:['partly','Card and Link use Stripe Checkout on the installation’s own account, once or on a subscription; Apple Pay is offered on eligible devices. Ordinary one-time campaign forms now offer hosted ACH with instant verification requested, current-state settlement and return reconciliation. Live ACH qualification and broader bank, wallet and PayPal acceptance remain owed (`GIVE-004`, `tests/ach-checkout-journey.mjs`).'],
   31:['partly','The native bank checkout stays pending without a gift, receipt, recognition or raised total until independently verified success; a late insufficient-funds return appends a reversal and an owned non-ask task. A predicted clearing date and live settlement qualification remain unclaimed (`GIVE-004`, `tests/ach-checkout-journey.mjs`, `tests/ach-checkout-browser.mjs`).'],
  },
 }
-for(const id of ids)if(claims.includes('`'+id+'`')){
+for(const id of ids)if(claimMappings[id] || claims.includes('`'+id+'`')){
  const mapping=claimMappings[id]
  if(!mapping)throw Error('A changed homepage claim needs its mapped source generator: '+id)
  claims=claims.split('\n').map(line=>{

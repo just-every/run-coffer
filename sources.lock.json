@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "7513036ec6f55c48a0cc7793f0043a0188195b41c3d8ae30c4df035790a428e7",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "da31325a2e12f2c0aeee72d46dfdb4f37899fd873fbf8f422b9228ed7439d3ee",
       "executable": false
     },
     "deploy-demo.json": {
@@ -615,7 +615,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7075c2ede07a845e610bcb158356e785b1fcb3145bfbab57d4dea59c618cfbe9",
+      "sha256": "d7f8fdf43d15b86124a81a6dee5da3420805fbe3773e7bd8693b85a8eed5e118",
       "executable": false
     },
     "docs/COMMUNICATIONS.md": {
@@ -851,7 +851,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "280b05c53cc9c6ac32cacc1577295dacb61c9eb9474ce147d98d3b3e68f1f787",
+      "sha256": "936855303c24f59284c943635b27c4a842659d049b38df01fed49096063ee954",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1639,7 +1639,7 @@
       "executable": false
     },
     "migrations/core/0195_coffer_annual_progress.sql": {
-      "sha256": "d9847d883cab4fd272aeecaa6162e44d12442d35c7e0554f2bd87529a2f9a228",
+      "sha256": "e610eeab94627cd26cdce3113955092ff3519ca37971716598b8337e2ca68905",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2091,7 +2091,7 @@
       "executable": false
     },
     "scripts/contract-docs.mjs": {
-      "sha256": "97edaab310218caee57e6005f7eae98bf52fef2b4b4b6dbbab21f58ac879cf9a",
+      "sha256": "b06315d2c193df1c61973547bc071b3c10ea1111d385bf937d60f3721be9cd09",
       "executable": false
     },
     "scripts/delivery/base/artifact.mjs": {
@@ -3135,7 +3135,7 @@
       "executable": false
     },
     "src/coffer/agent/grants-ui.ts": {
-      "sha256": "051f7edef050dce9a6efd28f13da6f915bb537ff27f5589fb8dc7fba27a4a57d",
+      "sha256": "11fd8c2451a59ed61be29a3650dce94fd01726d02bff373e5f9730b8dcb8af37",
       "executable": false
     },
     "src/coffer/agent/http.ts": {
@@ -3231,7 +3231,7 @@
       "executable": false
     },
     "src/coffer/annual-scheduler.ts": {
-      "sha256": "14af93c5e81c35de5cd193a7ed54bd1f4440945e05961cc2c52ae17deedfe83f",
+      "sha256": "6747036bcba5fa4ac5d539844c74a2fc54785bb89b1465675c4ae3119531b387",
       "executable": false
     },
     "src/coffer/api/custody.ts": {
@@ -5091,7 +5091,7 @@
       "executable": false
     },
     "src/coffer/ui/letters.ts": {
-      "sha256": "114e0116f7c5eb9edec5833bd0a4aa39c88597de29eefb54203ee34354ebb14b",
+      "sha256": "faaee58eccbba28115e99b00e9df01121fd0109bcfb03d8ac9d37b17bee4bae4",
       "executable": false
     },
     "src/coffer/ui/major-gifts.ts": {
@@ -5299,7 +5299,7 @@
       "executable": false
     },
     "src/coffer/year-end.ts": {
-      "sha256": "9a69d907897fb703b3ff098db6d6b59eec0821bae960e1ffa497519427ec2c40",
+      "sha256": "09d3a3230db4a3b92e6cba603ba7aaf9d69cf3849a6857c401997a2a2c1c10ef",
       "executable": false
     },
     "src/demo.ts": {
@@ -7358,6 +7358,10 @@
       "sha256": "2fa9848ea3bff1e4861bb623dc05c6c6bdf048b79adcea1a62bde8e35fcfa7af",
       "executable": false
     },
+    "tests/annual-statement-batches-journey.mjs": {
+      "sha256": "c780e89dc02a8189b6b3e4287996a4989f22da964ee4fa11a458a910e179c07e",
+      "executable": false
+    },
     "tests/annual-statements-journey.mjs": {
       "sha256": "7dde313ce2c0a935477f356e3bf83f62c7d0a8df4b3fa6d1fc6c4ef97797fac2",
       "executable": false
@@ -8163,7 +8167,7 @@
       "executable": false
     },
     "tests/receipts.test.mjs": {
-      "sha256": "a27e5bbad16815de1b470a0043e5b1c7d13e618796e1e0a022207e4fdb3226cc",
+      "sha256": "e43cb20607e3d2d0dc688d7e55b8e3d4fe9ac885ab63a65be93731cce6ea2bd9",
       "executable": false
     },
     "tests/recognition-browser.mjs": {
