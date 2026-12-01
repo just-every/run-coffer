@@ -43,6 +43,7 @@ export async function standaloneFormJourney() {
    const formId = new URL(page.url()).pathname.split('/').at(-1)
    const settingsURL = page.url()
    for (const suffix of ['', '/embed.js', '/media/image']) assert.equal((await h.request(path+suffix,{as:''})).status,404)
+   assert.equal((await h.request(path+'/checkout',{...formPost({}),as:''})).status,404)
 
    await page.getByLabel('Form copy').fill('Your gift puts books in the hands of local readers.')
    await page.getByLabel('Button color').fill('#254f3f')
@@ -80,7 +81,7 @@ export async function standaloneFormJourney() {
    const embedMarkup = (await page.getByLabel('Embed script',{exact:true}).inputValue()).replace(h.origin,origin)
    await page.getByRole('link',{name:'Open hosted form'}).click()
    await page.getByRole('heading',{name,exact:true}).waitFor()
-   assert.equal(await page.locator('header img').getAttribute('src'),path+'/media/image')
+   assert.equal(await page.getByRole('img',{name:'Community Library logo'}).getAttribute('src'),path+'/media/image')
    assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(243, 246, 238)')
    assert.equal(await page.getByRole('region',{name:'Campaign progress'}).count(),0)
 
@@ -153,7 +154,7 @@ export async function standaloneFormJourney() {
   assert.equal(report.dimensions.form.find(row=>row.key===formId).currentCents,5000)
   const {entries} = await h.get(dashboard+'/entries?dimension=form&key='+formId)
   assert.deepEqual(entries.map(row=>[row.gift_id,row.fund,row.form_id,row.campaign_id,row.amount_cents]),[[letter.gift_id,giftFund,formId,null,5000]])
-  const backup = await archive(h)
+  const backup = await archive(h,{maxParts:16})
   await run(async restored=>{
    await restore(restored,backup)
    assert.equal((await restored.request(path,{as:''})).status,200)

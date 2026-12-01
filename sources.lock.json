@@ -747,7 +747,7 @@
       "executable": false
     },
     "docs/ONLINE-GIVING.md": {
-      "sha256": "25c70a432571d2d1286d8746a3eb19e08404e949a775a70f7b0554e57ecc4549",
+      "sha256": "6f8d7d2bf3f91e4780af34f9df2964c4e724e38b7ac6a5899ed65dbd28330a60",
       "executable": false
     },
     "docs/PAYMENTS.md": {
@@ -851,7 +851,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "b49ef1af65f20448a23ea01445c02d28de2f055e2d8bae4994e732efca1d7815",
+      "sha256": "d076a607647ee5d5119b6d46a7c88e50e10864c502c32874adf107af4db8eb5f",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1639,7 +1639,7 @@
       "executable": false
     },
     "migrations/core/0195_coffer_standalone_forms.sql": {
-      "sha256": "09cbf8fc06e4ae3c8ad39bc4ef6dda24bd5e714facd5c7bce528d1b7b8aca474",
+      "sha256": "f9c4fe6698b195ff814527ce1a89ea12a4306bd9a9b30e8ac248f9a3e4f563fc",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3739,7 +3739,7 @@
       "executable": false
     },
     "src/coffer/giving/form-configuration.ts": {
-      "sha256": "b066d05335d99b3a84cdb37c8088429b35ccea3bda18d6d372a381efb600dba9",
+      "sha256": "5d51cbc20ddb697632a6f23941e88488a63fa078e5d734b3670b4d2afc411646",
       "executable": false
     },
     "src/coffer/giving/form-embed.ts": {
@@ -3751,7 +3751,7 @@
       "executable": false
     },
     "src/coffer/giving/form-manage-ui.ts": {
-      "sha256": "effebacdf2577af46ada4b7a30fdd53c2b7269eb98d9da112f1aeedd349ad498",
+      "sha256": "96143a87e40d2877dec3dadc69f77497af285173dff42abb37e8e5c89a4769a7",
       "executable": false
     },
     "src/coffer/giving/form-recording.ts": {
@@ -3895,7 +3895,7 @@
       "executable": false
     },
     "src/coffer/giving/ui.ts": {
-      "sha256": "9264ad5c763c9dfb5fbd0500c2120d4f227c559206bfc8b3ad62ad5f69a48e87",
+      "sha256": "dba92873f046778f65aea40a0eeedaefa73d6f75fc1d1a8b8806f9c29a6b2343",
       "executable": false
     },
     "src/coffer/giving/video.ts": {
@@ -7919,7 +7919,7 @@
       "executable": false
     },
     "tests/letter-templates-journey.mjs": {
-      "sha256": "ca7c6cd387c19cc44d98784493e761154cde59d462b622ffe027297ba79d7475",
+      "sha256": "7d2085b230b913ca6284c9a3ea797d8930122028170d2c6614a1c6d235132618",
       "executable": false
     },
     "tests/list-pending-browser.mjs": {
@@ -8359,7 +8359,7 @@
       "executable": false
     },
     "tests/standalone-form-journey.mjs": {
-      "sha256": "dfaf651ea78bcf43753ab0698c949220f2892e9f811ac6152fe0937632c5981f",
+      "sha256": "8e87e54aec2c43ca30cbefc32e8399cd33486f2fb628da5dc0aa545b03b41898",
       "executable": false
     },
     "tests/state-report-journey.mjs": {

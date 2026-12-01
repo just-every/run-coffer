@@ -29,10 +29,17 @@ export async function letterTemplatesJourney(){
   await save({kind:'first_gift',name:'Unknown default',subject:'Welcome',body:body+' {{unknown_field|a default}}'},{status:400})
   await save({kind:'first_gift',name:'Nested default',subject:'Welcome',body:body+' {{email|{{donor_name}}}}'},{status:400})
   await save({kind:'first_gift',name:'Empty default',subject:'Welcome',body:body+' {{email| }}'},{status:400})
+  await h.command('fund.define',{name:'Template fund',restriction:'unrestricted'})
+  const form = await h.request('/app/settings/giving-forms/standalone/new',{
+   method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},
+   raw:new URLSearchParams({name:'Template form',slug:'template-form',fund:'Template fund'}).toString(),
+  })
+  assert.equal(form.status,303,await form.text())
+  const formId = form.headers.get('location').split('/').at(-1)
   // All current RCPT-007 kinds accept household tokens without changing required receipt facts.
   for(const {kind,required} of catalog.templates) {
-   const sample={kind,name:'Household fields '+kind,subject:'Thank you {{household_formal_salutation|Supporter}}',body:required.map(f=>'{{'+f+'}}').join(' ')+'\n'+householdLine,...(kind==='major_gift'?{minAmount:'1000'}:{})}
-   if(kind==='campaign'||kind==='form')continue // These kinds require a campaign or standalone form.
+   const sample={kind,name:'Household fields '+kind,subject:'Thank you {{household_formal_salutation|Supporter}}',body:required.map(f=>'{{'+f+'}}').join(' ')+'\n'+householdLine,...(kind==='major_gift'?{minAmount:'1000'}:{}),...(kind==='form'?{formId}:{})}
+   if(kind==='campaign')continue // The real campaign template below proves the same fields.
    const saved=await save(sample)
    const stored=(await h.get('/api/coffer/letter-templates')).templates.find(t=>t.id===saved.id)
    assert.ok(stored.body.includes('{{household_addressee|Individual donor}}'))
@@ -241,7 +248,7 @@ export async function letterTemplatesJourney(){
   // Every RCPT-007 kind accepts defined fields while retaining mandatory facts.
   for(const entry of customCatalog.templates){
    const current=(await h.get('/api/coffer/letter-templates')).templates.find(t=>t.kind===entry.kind)
-   const sample={kind:entry.kind,name:'Custom '+entry.kind,subject:'Thanks {{custom.board_term|our board}}',body:entry.required.map(f=>'{{'+f+'}}').join(' ')+' {{custom.board_term|our board}}',...(entry.kind==='campaign'?{campaignId:campaign.id}:{}),...(entry.kind==='major_gift'?{minAmount:'1000'}:{}),...(current?{templateId:current.id,version:current.version}:{})}
+   const sample={kind:entry.kind,name:'Custom '+entry.kind,subject:'Thanks {{custom.board_term|our board}}',body:entry.required.map(f=>'{{'+f+'}}').join(' ')+' {{custom.board_term|our board}}',...(entry.kind==='campaign'?{campaignId:campaign.id}:{}),...(entry.kind==='form'?{formId}:{}),...(entry.kind==='major_gift'?{minAmount:'1000'}:{}),...(current?{templateId:current.id,version:current.version}:{})}
    await save(sample)
    assert.ok((await h.get('/api/coffer/letter-templates')).templates.find(t=>t.kind===entry.kind).body.includes('{{custom.board_term|our board}}'))
   }

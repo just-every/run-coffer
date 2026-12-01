@@ -44,7 +44,8 @@ async function questions(c: Database, input: unknown): Promise<GivingQuestion[]>
 export const givingFormPath = (source: Row) => (source.standalone ? '/give/forms/' : '/give/') + source.slug
 
 export async function standaloneGivingForm(c: Database, slug: string) {
- const row = await one(c,'SELECT *,1 AS standalone FROM cf_standalone_forms WHERE slug=? AND active=1',slug)
+ const row = await one(c,`SELECT f.*,i.description AS logo_description,1 AS standalone FROM cf_standalone_forms f
+  LEFT JOIN cf_standalone_form_images i ON i.form_id=f.id WHERE f.slug=? AND f.active=1`,slug)
  if (!row) fail('not_found','This donation form is not available.',404)
  return row
 }

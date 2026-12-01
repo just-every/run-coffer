@@ -144,4 +144,8 @@ DROP TABLE cf_giving_fraud_events;
 CREATE TABLE cf_giving_fraud_events (event_id TEXT PRIMARY KEY, campaign_id TEXT NOT NULL, created_at TEXT NOT NULL);
 INSERT INTO cf_giving_fraud_events SELECT * FROM cf_giving_fraud_events_saved;
 DROP TABLE cf_giving_fraud_events_saved;
+
+-- Check the rebuilt graph before clearing the deferred DROP counter.
+INSERT INTO cf_assert(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM pragma_foreign_key_check) THEN 1 ELSE 0 END;
+DELETE FROM cf_assert;
 PRAGMA defer_foreign_keys=OFF;

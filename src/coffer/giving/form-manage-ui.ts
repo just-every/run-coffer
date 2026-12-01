@@ -61,7 +61,7 @@ export async function newStandaloneFormSettings(c: Context) {
  ${field('Form name','name','text','','required maxlength="120"')}
  ${field('Public slug','slug','text','','required maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*" aria-describedby="slug-help"')}
  <p id="slug-help">Use lowercase letters, digits and hyphens. This becomes part of the public link.</p>
- ${select('Default fund','fund',funds.map(f=>f.name))}<button>Create draft</button></form>` : '<p>Define a fund before creating a donation form.</p>')}`
+ ${select('Default fund','fund',funds.map(f=>f.name))}<button>Create draft</button></form>` : '<p><a href="/app/funds/restrictions">Define a fund</a> before creating a donation form.</p>')}`
 }
 
 export async function standaloneFormSettings(c: Context, source: Row, saved: boolean) {

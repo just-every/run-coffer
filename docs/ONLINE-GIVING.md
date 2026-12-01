@@ -1,6 +1,6 @@
 # Online and monthly giving
 
-Coffer takes gifts on your own campaign pages through Stripe, the payment company that handles donors' cards. Donors pay on Stripe's secure page, so card numbers never reach Coffer. Stripe sends the money to your bank account; Coffer records each gift on the donor's record, adds it to the campaign total and reconciles your payouts.
+Coffer takes gifts on your campaign pages and standalone donation forms through Stripe. Donors pay on Stripe's secure page, so card numbers never reach Coffer. Stripe sends the money to your bank account. Coffer records each gift on the donor's record, attributes it to the giving form and fund, and reconciles your payouts.
 
 ## Connect Stripe
 
@@ -48,7 +48,13 @@ The file stays readable only by you. The webhook is optional on your computer: S
 | Disputes | `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated` |
 | Payouts | `payout.created`, `payout.updated`, `payout.paid`, `payout.failed`, `payout.canceled`, `payout.reconciliation_completed` |
 
-Without the signing secret, webhook requests are refused. Coffer verifies each message's signature, reads the current state from Stripe, matches the donor by email and writes each successful gift once to the ledger with its campaign and fund. A failed payment never counts as money raised.
+Without the signing secret, webhook requests are refused. Coffer verifies each message's signature, reads the current state from Stripe, matches the donor by email and writes each successful gift once to the ledger with its fund and any campaign. A failed payment never counts as money raised.
+
+## Standalone donation forms
+
+An owner or admin opens **Settings → Donation forms → Create standalone form**, chooses a default fund and creates a draft. Add your logo, colors, copy and suggested amounts, then save and publish. **Open hosted form** gives you the public page. Copy **Embed script** into an HTML block on your website to accept one-time gifts there.
+
+To choose wording for the form's receipts, open **Thank-you templates** in Settings, select **Standalone donation form** as the template kind and choose your form. Each receipt records the version it used. The fundraising dashboard and processing fee report both identify the form and fund, with the gift grouped under **No campaign**.
 
 ## Campaign pages
 
