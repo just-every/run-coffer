@@ -1,5 +1,5 @@
 import { requireRole } from './auth'
-import { proposalFollowUp } from './call-tasks'
+import { proposalFollowUp, taskOwners } from './call-tasks'
 import { addDays, all, commit, date, event, fail, guard, id, integer, longText, newId, one, optional, sql, text, today, type Context, type Row } from './db'
 import { settings } from './settings'
 
@@ -10,7 +10,7 @@ export async function cultivationState(c: Context, prospectId: string) {
  staff(c)
  const prospect = await one(c, `SELECT p.*,d.name AS donor_name FROM cf_prospects p JOIN cf_donors d ON d.id=p.donor_id WHERE p.id=? AND d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=d.id)`, id(prospectId,'Opportunity'))
  if (!prospect) fail('NOT_FOUND','That opportunity no longer exists.',404)
- const [templates,tasks,proposals,owners] = await Promise.all([
+ const [templates,tasks,proposals,owners,followUpOwners] = await Promise.all([
   all(c,'SELECT * FROM cf_cultivation_templates ORDER BY lower(name),id'),
   all(c,'SELECT t.*,o.display_name AS owner_name FROM cf_cultivation_tasks t LEFT JOIN oa_operators o ON o.id=t.owner_id WHERE prospect_id=? ORDER BY due_on,created_at,id',prospectId),
   all(c,`SELECT r.id,r.prospect_id,r.title,r.body,r.version,r.file_name,r.media_type,r.sent_on,r.sent_method,r.sent_evidence,r.response_on,r.response,r.updated_at,
@@ -18,8 +18,9 @@ export async function cultivationState(c: Context, prospectId: string) {
    FROM cf_proposals r LEFT JOIN cf_call_tasks t ON t.source_key='proposal:'||r.id AND t.prospect_id=r.prospect_id
    LEFT JOIN oa_operators o ON o.id=t.owner_id WHERE r.prospect_id=? ORDER BY r.updated_at,r.id`,prospectId),
   all(c,"SELECT id,display_name FROM oa_operators WHERE status='active' AND role IN ('owner','admin','member') ORDER BY lower(display_name),id"),
+  taskOwners(c,true),
  ])
- return {prospect,templates:templates.map(t=>({...t,steps:JSON.parse(t.steps)} as Row)),tasks,proposals,owners}
+ return {prospect,templates:templates.map(t=>({...t,steps:JSON.parse(t.steps)} as Row)),tasks,proposals,owners,followUpOwners}
 }
 
 export async function cultivationCommand(c: Context, command: string, p: Row): Promise<Row|undefined> {

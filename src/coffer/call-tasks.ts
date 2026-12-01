@@ -1,14 +1,17 @@
 import type { Bindings } from '../auth.server'
 import { donorMailUnavailable, sendDonorMail, DonorMailError } from './outbound-mail'
 import { prepareSolicitationRun, solicitationRunGuards } from './solicitation'
-import { askFlag, phoneHolds, withTaskRestrictions, completedAsk } from './solicitation-tasks'
+import { askFlag, phoneHolds, phoneConsentGuard, withTaskRestrictions, completedAsk } from './solicitation-tasks'
 import { addDays, all, choice, commit, date, event, fail, guard, id, integer, longText, newId, one, optional, sql, today, type Context, type Row } from './db'
 import { requireRole } from './auth'
 import { settings } from './settings'
 import { lapses } from './lapses'
 import { annualLapses } from './annual-lapses'
 
-export const taskOwners = (c: Context) => all(c, "SELECT id,display_name AS name FROM oa_operators WHERE status='active' AND role IN ('owner','admin','member') ORDER BY display_name,id")
+const activeOwner = "status='active' AND role IN ('owner','admin','member')"
+const canCompleteTask = 'NOT EXISTS(SELECT 1 FROM cf_team_access WHERE operator_id=oa_operators.id AND read_only=1)'
+export const taskOwners = (c: Context, requireWriteAccess=false) => all(c, `SELECT id,display_name AS name FROM oa_operators
+ WHERE ${activeOwner}${requireWriteAccess?` AND ${canCompleteTask}`:''} ORDER BY display_name,id`)
 /** Call sources split into those a person can call and those held back, counted under the constituent's status. */
 export async function taskCandidates(c: Context, isAsk=true) {
  const day = today((await settings(c)).timezone, new Date(c.now))
@@ -40,7 +43,9 @@ export async function callTasks(c: Context, ownerId?: string | null, status?: st
  return ownerId?rows.filter(t=>t.owner_id===ownerId||t.escalated_to===ownerId):rows
 }
 const live = (donorId: string) => guard('EXISTS(SELECT 1 FROM cf_donors WHERE id=? AND erased_at IS NULL) AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=?)', 'DONOR_CHANGED', 'That donor changed. Refresh the call list.', donorId, donorId)
-const owner = (ownerId: string) => guard("EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin','member'))", 'OWNER_CHANGED', 'Choose a current team member.', ownerId)
+const owner = (ownerId: string, requireWriteAccess=false) => guard(
+ `EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND ${activeOwner}${requireWriteAccess?` AND ${canCompleteTask}`:''})`,
+ 'OWNER_CHANGED', requireWriteAccess?'Choose an active team member who can complete call tasks.':'Choose a current team member.', ownerId)
 
 export function proposalFollowUp(c: Context, input: {
  proposalId: string; prospectId: string; donorId: string; title: string; ownerId: string; dueOn: string
@@ -48,7 +53,7 @@ export function proposalFollowUp(c: Context, input: {
  const {proposalId,prospectId,donorId,title,ownerId,dueOn} = input
  const taskId=newId()
  return [
-  live(donorId),owner(ownerId),
+  live(donorId),owner(ownerId,true),phoneConsentGuard(donorId),
   guard(`EXISTS(SELECT 1 FROM cf_prospects p JOIN cf_donors d ON d.id=p.donor_id
    WHERE p.id=? AND d.id=? AND d.constituent_status='active')`,
    'DONOR_STATUS','The opportunity must belong to a current active constituent to schedule a call.',prospectId,donorId),
@@ -103,7 +108,7 @@ export async function callTaskCommand(c: Context, command: string, p: Row): Prom
  const checks = [live(task.donor_id), guard("EXISTS(SELECT 1 FROM cf_call_tasks WHERE id=? AND version=? AND status<>'done')", 'TASK_CHANGED', 'This task changed or is already done. Refresh before saving.', taskId,version)]
  if (command === 'task.assign') {
   const ownerId = id(p.ownerId,'Owner'), due = date(p.dueOn,'Due date')
-  await commit(c,[...checks,owner(ownerId),sql('UPDATE cf_call_tasks SET owner_id=?,due_on=?,version=version+1 WHERE id=?',ownerId,due,taskId),event(c,command,'task',taskId,task.donor_id,{ownerId,dueOn:due})])
+  await commit(c,[...checks,owner(ownerId,task.source_kind==='proposal'),sql('UPDATE cf_call_tasks SET owner_id=?,due_on=?,version=version+1 WHERE id=?',ownerId,due,taskId),event(c,command,'task',taskId,task.donor_id,{ownerId,dueOn:due})])
  } else if (command === 'task.snooze') {
   const due = date(p.dueOn,'Snooze until'), day = today((await settings(c)).timezone,new Date(c.now))
   if (due<=day) fail('INPUT','Snooze until a future date.',400)

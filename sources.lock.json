@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "68a18d480b03fdbf00bac5964a1fabec7783bebcf25817ce2193ec81a39e882b",
+      "sha256": "2c8aa7e96b2391c9fbf9ea9aaae0921706410a53f4fb772d1e93faa763faf7eb",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "1a556c9ca67d9aeada200c7416053fa67c2cf0e74331869b907db2d87841da6f",
+      "sha256": "489a3d0c974b617506b01880a8b05b564bb025db2f518f2752ee70840c9fac61",
       "executable": false
     },
     "deploy-demo.json": {
@@ -3351,7 +3351,7 @@
       "executable": false
     },
     "src/coffer/call-tasks.ts": {
-      "sha256": "722f76b017b8d4341df571afee7958c7d62804b9079ea1c96e703920150ed917",
+      "sha256": "f92144e525da7d56b881c8b84e249d3ae79e8a6ec5588a86e1a3823a940f4627",
       "executable": false
     },
     "src/coffer/campaign-progress.ts": {
@@ -3491,7 +3491,7 @@
       "executable": false
     },
     "src/coffer/cultivation.ts": {
-      "sha256": "1c94266bae2242be3f36104ec175e46e0535174e3ec90f61328013bce94cf1d9",
+      "sha256": "ea69c0c7090850a32579853742decb8b5e53397e5a72a333d85081c576f42f55",
       "executable": false
     },
     "src/coffer/custom-choices.ts": {
@@ -4831,7 +4831,7 @@
       "executable": false
     },
     "src/coffer/solicitation-tasks.ts": {
-      "sha256": "829677a838d1decd708ebc56cb8aafc039d6f64e8ade94e0f5153f1916858946",
+      "sha256": "03a1e810acbf0efa2daa22354eb737f3c529d0418f1c95a0e5fd887c1604453c",
       "executable": false
     },
     "src/coffer/solicitation.ts": {
@@ -4919,7 +4919,7 @@
       "executable": false
     },
     "src/coffer/ui/call-tasks.ts": {
-      "sha256": "b4345a022c58a81c6aa163104b90b364e14cbda63f4a2ae383babe259665189b",
+      "sha256": "f51ec1e11654c4cdb8ff59ef5119c1751346934ae5a48fa627fd7b28f836880b",
       "executable": false
     },
     "src/coffer/ui/campaign-progress.ts": {
@@ -4947,7 +4947,7 @@
       "executable": false
     },
     "src/coffer/ui/cultivation.ts": {
-      "sha256": "3712e8f8feebde679f162d4346a3a4257bd62ed5bcde20a90914f5ca01424a08",
+      "sha256": "065cc45b565b25dc12ca96a8f2430d54359db3655a114225735b4beb2fa8beec",
       "executable": false
     },
     "src/coffer/ui/custom-entry.ts": {
@@ -7491,7 +7491,7 @@
       "executable": false
     },
     "tests/cultivation-journey.mjs": {
-      "sha256": "e39f0a3f6ac6ae4a5bd8504159b74b15b0e80e7d5ae1c889323844f711635cda",
+      "sha256": "639b69d3c27a64afd3795d252caf46ae0366bf0416ffdea6082a11811795f9b9",
       "executable": false
     },
     "tests/custom-fields-browser.mjs": {

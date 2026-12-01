@@ -28,11 +28,16 @@ export async function withTaskRestrictions(c:Context,rows:Row[]) {
  }
  return rows
 }
+const phoneConsentMessage='Phone consent is withdrawn for this constituent.'
+export const phoneConsentGuard=(donorId:string)=>guard(
+ "COALESCE((SELECT status FROM cf_consents WHERE donor_id=? AND channel='phone' ORDER BY id DESC LIMIT 1),'unknown')<>'withdrawn'",
+ 'PHONE_CONSENT',phoneConsentMessage,donorId)
 export async function completedAsk(c:Context,task:Row,p:Row) {
+ const currentPhoneConsent=phoneConsentGuard(task.donor_id)
+ if(!task.is_ask)return [currentPhoneConsent]
  const permission=await one(c,"SELECT status FROM cf_consents WHERE donor_id=? AND channel='phone' ORDER BY id DESC LIMIT 1",task.donor_id)
- if(permission?.status==='withdrawn')fail('PHONE_CONSENT','Phone consent is withdrawn; no ask call may be completed through this task.')
- if(!task.is_ask)return []
+ if(permission?.status==='withdrawn')fail('PHONE_CONSENT',phoneConsentMessage)
  const classification=await prepareSolicitationRun(c,{kind:'call',id:task.id,channel:'phone',isAsk:true,donorIds:[task.donor_id],includes:p.includeReason?[{donorId:task.donor_id,reason:p.includeReason}]:[]})
  if(classification.excluded.length)fail('SOLICITATION_RESTRICTED',classification.excluded[0].reason)
- return [guard("COALESCE((SELECT status FROM cf_consents WHERE donor_id=? AND channel='phone' ORDER BY id DESC LIMIT 1),'unknown')<>'withdrawn'",'PHONE_CONSENT','Phone consent is withdrawn; no ask call may be completed through this task.',task.donor_id),...classification.statements,...await solicitationAskStatements(c,'call',task.id,[task.donor_id],classification)]
+ return [currentPhoneConsent,...classification.statements,...await solicitationAskStatements(c,'call',task.id,[task.donor_id],classification)]
 }

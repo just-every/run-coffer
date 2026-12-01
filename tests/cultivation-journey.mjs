@@ -33,10 +33,17 @@ export async function cultivationJourney(){
   await cmd('proposal.sent',{...send,followUpOn:''},{status:400})
   await cmd('proposal.sent',{...send,followUpOn:'2026-10-18'},{status:400})
   await cmd('proposal.sent',{...send,followUpOwnerId:'unknown'},{status:409})
+  const setMemberAccess=(version,readOnly)=>cmd('team.access',{operatorId:member.id,operatorVersion:member.session.operator.version,version,readOnly})
+  await setMemberAccess(0,'1')
+  assert.ok(!(await get(path)).followUpOwners.some(o=>o.id===member.id))
+  assert.equal((await cmd('proposal.sent',send,{status:409})).error,'OWNER_CHANGED')
+  await setMemberAccess(1,'0')
   assert.equal((await get(path)).proposals[0].sent_on,null)
   assert.equal((await get('/api/coffer/tasks')).tasks.length,0)
-  await cmd('proposal.sent',send)
-  await cmd('proposal.sent',send,{status:409})
+  const submissions=await Promise.all([1,2].map(()=>h.request('/api/coffer/commands',{
+   method:'POST',body:{command:'proposal.sent',input:send},headers
+  })))
+  assert.deepEqual(submissions.map(r=>r.status).sort(),[200,409])
   const {tasks:followUps}=await get('/api/coffer/tasks?owner='+member.id,{as:member.cookie})
   assert.deepEqual(followUps.map(t=>[t.source_key,t.prospect_id,t.donor_id,t.amount_cents,t.owner_id,t.due_on,t.task_kind,t.is_ask]),
    [['proposal:'+proposal.id,prospectId,ada.id,500000,member.id,'2026-10-23','call',0]])
@@ -50,7 +57,19 @@ export async function cultivationJourney(){
   assert.equal(h.messages.length,1,'Only the staff invitation reached a mail edge; sending a proposal is recorded, not performed')
   await get(path,{as:'',status:401});await h.request('/api/coffer/proposals/'+proposal.id+'/download',{as:'',headers}).then(r=>assert.equal(r.status,401))
   const saved=await archive(h)
-  await run(async fresh=>{await restore(fresh,saved);const copy=await fresh.get(path);assert.deepEqual(copy.tasks.map(t=>[t.title,t.due_on,t.status,t.notes]),state.tasks.map(t=>[t.title,t.due_on,t.status,t.notes]));assert.equal(copy.proposals[0].response,state.proposals[0].response);assert.equal(copy.proposals[0].follow_up_task_id,followUp.id);assert.equal((await readFollowUp(fresh,{headers})).amount_cents,500000);const file=await fresh.request('/api/coffer/proposals/'+proposal.id+'/download');assert.equal(await file.text(),content)})
+  await run(async fresh=>{
+   await fresh.get(path,{as:member.cookie,status:401})
+   await fresh.get(path,{status:404})
+   assert.equal(await readFollowUp(fresh,{headers}),undefined)
+   await restore(fresh,saved)
+   const copy=await fresh.get(path)
+   assert.deepEqual(copy.tasks.map(t=>[t.title,t.due_on,t.status,t.notes]),state.tasks.map(t=>[t.title,t.due_on,t.status,t.notes]))
+   assert.equal(copy.proposals[0].response,state.proposals[0].response)
+   assert.equal(copy.proposals[0].follow_up_task_id,followUp.id)
+   assert.equal((await readFollowUp(fresh,{headers})).amount_cents,500000)
+   const file=await fresh.request('/api/coffer/proposals/'+proposal.id+'/download')
+   assert.equal(await file.text(),content)
+  })
   if(process.env.COFFER_CULTIVATION_BROWSER){
    const directory=process.env.COFFER_CULTIVATION_BROWSER;await mkdir(directory,{recursive:true})
    await withBrowserWorker(h,async(context,origin)=>{
@@ -125,6 +144,12 @@ export async function cultivationJourney(){
   }
   const unscheduled=await cmd('proposal.save',{prospectId,title:'Proposal without a follow-up',body:'A copy for the donor records.'})
   await cmd('proposal.attach',{prospectId,proposalId:unscheduled.id,version:1,fileName:'copy.txt',mediaType:'text/plain',contentBase64:Buffer.from(content).toString('base64')})
+  await cmd('consent.record',{donorIds:[ada.id],channel:'phone',status:'withdrawn',method:'verbal',evidence:'Donor asked us to follow up in writing.',capturedOn:send.sentOn})
+  assert.equal((await cmd('proposal.sent',{...send,proposalId:unscheduled.id},{status:409})).error,'PHONE_CONSENT')
+  assert.equal((await get(path)).proposals.find(r=>r.id===unscheduled.id).sent_on,null)
+  const followUpOnHold=await readFollowUp(h,{headers})
+  assert.equal(followUpOnHold.solicitationHold,'phone consent withdrawn')
+  assert.equal((await cmd('task.complete',{taskId:followUp.id,version:followUpOnHold.version,outcome:'connected',notes:'Proposal check-in'},{as:member.cookie,status:409})).error,'PHONE_CONSENT')
   await cmd('proposal.sent',{prospectId,proposalId:unscheduled.id,version:2,sentOn:send.sentOn,method:send.method,evidence:send.evidence})
   const unscheduledState=(await get(path)).proposals.find(r=>r.id===unscheduled.id)
   assert.equal(unscheduledState.sent_on,send.sentOn)
