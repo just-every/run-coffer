@@ -87,8 +87,11 @@ export function householdTimeline(
   const kind = gift?'gift':tribute?'tribute':'soft-credit'
   const day = gift?giftDay(gift,timezone):source.received_on
   const giftLabel = gift?`<p>Gift from ${memberLink(gift.donor_id)}</p>`:''
-  const tributeText = tribute?`<p><strong>Tribute</strong> · In ${tribute.kind==='memory'?'memory':'honor'} of ${e(tribute.honoree)}${names.has(tribute.donor_id)?` · Honoree ${memberLink(tribute.donor_id)}`:''}</p>`:''
-  const creditText = credits.map(credit=>`<p><strong>Soft credit</strong> · ${money(credit.recognized_cents)} · ${memberLink(credit.donor_id)}</p>`).join('')
+  const familyContact = tribute?.notification_donor_id
+  const contactText = names.has(familyContact)&&familyContact!==tribute?.donor_id?
+   ` · Family contact ${memberLink(familyContact)}`:''
+  const tributeText = tribute?`<p><strong>Tribute</strong> · In ${tribute.kind==='memory'?'memory':'honor'} of ${e(tribute.honoree)}${names.has(tribute.donor_id)?` · Honoree ${memberLink(tribute.donor_id)}`:''}${contactText}</p>`:''
+  const creditText = credits.sort((a,b)=>names.get(a.donor_id)!.localeCompare(names.get(b.donor_id)!) || a.donor_id.localeCompare(b.donor_id)).map(credit=>`<p><strong>Soft credit</strong> · ${money(credit.recognized_cents)} · ${memberLink(credit.donor_id)}</p>`).join('')
   const detail = giftLabel+tributeText+creditText
   const html = gift?append(giftItem(gift,timezone),detail):`<li>${longDay(day)}${detail}</li>`
   items.push({kind,day,order:source.created_at,html})

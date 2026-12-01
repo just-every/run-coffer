@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "d76dceb05622f6b0fb189ae052f9e33e101d6e062f7961eb565a78d567f58310",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "08e4cafb2f0a139f9d17695af23df5477ee2fcc840ac04ca115e854d8133ff8e",
       "executable": false
     },
     "deploy-demo.json": {
@@ -615,7 +615,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7075c2ede07a845e610bcb158356e785b1fcb3145bfbab57d4dea59c618cfbe9",
+      "sha256": "b7615199b36416776c67a975475ceb9688e2d80b40baf87f8b4555646933ae0c",
       "executable": false
     },
     "docs/COMMUNICATIONS.md": {
@@ -2087,7 +2087,7 @@
       "executable": false
     },
     "scripts/contract-docs.mjs": {
-      "sha256": "97edaab310218caee57e6005f7eae98bf52fef2b4b4b6dbbab21f58ac879cf9a",
+      "sha256": "42f45a5cdfb875308e34c2bd8c9e05f15a6baa4a83831eede40c7ac59697470e",
       "executable": false
     },
     "scripts/delivery/base/artifact.mjs": {
@@ -3567,7 +3567,7 @@
       "executable": false
     },
     "src/coffer/donor-depth.ts": {
-      "sha256": "4e52251e58a899fc77068b10dbd4004ea555719f1a98063ea1fc1f08636743bf",
+      "sha256": "69dffe849698c425d99040c89e2427853188058c6c6d965c80d68d155d688dad",
       "executable": false
     },
     "src/coffer/donor-file.ts": {
@@ -3583,7 +3583,7 @@
       "executable": false
     },
     "src/coffer/donors.ts": {
-      "sha256": "ad34a9a403988813c6668269c667090bce85b802bc93fb64c917ad7f0cb80f6f",
+      "sha256": "f152513a69f3685476a2b0be2f5fd08323097cfae65e9eb9e9662584c9cb2e9c",
       "executable": false
     },
     "src/coffer/duplicates.ts": {
@@ -3679,7 +3679,7 @@
       "executable": false
     },
     "src/coffer/gift-depth.ts": {
-      "sha256": "73419b1dac03fac320fdcc5147b5e21ca109f03200567adddf185b2839d0ef17",
+      "sha256": "53358d0fa98217ff06712f8e8a41109f6396b30b45aece8c357823da7d2ed245",
       "executable": false
     },
     "src/coffer/gift-list.ts": {
@@ -3912,6 +3912,10 @@
     },
     "src/coffer/household-statements.ts": {
       "sha256": "6c1b69aff0fa148c8a4e2d4d1c73020d022354a7718c536e9f5a35120e02f7ac",
+      "executable": false
+    },
+    "src/coffer/household-timeline.ts": {
+      "sha256": "edecf5f960650b2a11122424c7a5d328adec3c86dea7deebb972a11789972fcf",
       "executable": false
     },
     "src/coffer/household-totals.ts": {
@@ -4983,11 +4987,11 @@
       "executable": false
     },
     "src/coffer/ui/donor-timeline.ts": {
-      "sha256": "22e52ac45461502d6d0d6d016b714011fb27ed679cece89202a3ee62f033bb21",
+      "sha256": "2e25eee41c252e0e4f54147e562e68153e8407d486cedc180f4aa89ec31863c4",
       "executable": false
     },
     "src/coffer/ui/donors.ts": {
-      "sha256": "e1387f4e26d2538d91cb64d01f881be42d57c1de359d6350b27af6c3b38adffc",
+      "sha256": "35304c1481907559df97f28ef958e490c0054bdc53b2aa875f33754bc7462a94",
       "executable": false
     },
     "src/coffer/ui/duplicates.ts": {
@@ -5059,7 +5063,7 @@
       "executable": false
     },
     "src/coffer/ui/households.ts": {
-      "sha256": "5e36856e20529fd51c9756f71506bdfd0c4eb6842df77775e29b1f1f02dac7f6",
+      "sha256": "a722a2478fea04d4c0247107d356205ef2812e53b48d1fa1db08965e83ee199f",
       "executable": false
     },
     "src/coffer/ui/icons.ts": {
@@ -7451,7 +7455,7 @@
       "executable": false
     },
     "tests/coffer.test.mjs": {
-      "sha256": "55779af34ab39718dfb0307fd050e29593dbcbae78f58f176c3156b0466dc606",
+      "sha256": "c144d226797f0cbcb9fb540c32940da413fbd3a5b4fa4c5c848a304fd50f61f2",
       "executable": false
     },
     "tests/communication-authority-journey.mjs": {
@@ -7856,6 +7860,10 @@
     },
     "tests/household-mail-journey.mjs": {
       "sha256": "7568b4c95521e441c01d233a2c7f35bd95e67ef422f3de01287bb3e735804770",
+      "executable": false
+    },
+    "tests/household-timeline-journey.mjs": {
+      "sha256": "52b91e0e127ebc6e4f8fd6434fa675660a44f78760fbb08c40ad46a5388ba7ad",
       "executable": false
     },
     "tests/households-browser.mjs": {
