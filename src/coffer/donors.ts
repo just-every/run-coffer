@@ -25,7 +25,7 @@ import { allGiftAllocations } from './gift-splits'
 import { communicationHistory } from './communications/outbound'
 import { all, choice, commit, date, email, event, fail, guard, id, integer, newId, one, optional, sql, text, today, sha256, type Context, type Row, type Stmt } from './db'
 import { canonicalDonor } from './donor-merge'
-import { donorDepth } from './donor-depth'
+import { donorDepth, donorNotes } from './donor-depth'
 import { donorGiftDepth } from './gift-depth'
 import { pledgeHistory } from './pledges'
 import { contactPoints,contactSearchSql } from './contact-points'
@@ -122,24 +122,29 @@ export async function listDonors(c: { db: D1Database }, query: { q?: string | nu
  return { donors: rows.slice(0, PAGE), more: rows.length > PAGE, page, q, total: count?.n ?? 0 }
 }
 
+export async function donorTimelineGifts(c: Context, donorIds: string[]) {
+ const gifts=await all(c, `SELECT g.*,(SELECT fee_cents FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_fee_cents,(SELECT campaign_name FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_campaign,COALESCE((SELECT a.name FROM cf_gift_appeals ga JOIN cf_appeal_codes a ON a.code=ga.appeal WHERE ga.gift_id=g.id),(SELECT c.name FROM cf_campaign_gifts cg JOIN cf_campaigns c ON c.id=cg.campaign_id WHERE cg.gift_id=g.id)) AS appeal,(SELECT r.id FROM cf_gifts r WHERE r.reverses=g.id) AS reversed_by,
+    (SELECT CASE WHEN a.printed_at IS NOT NULL THEN 'printed' ELSE COALESCE(NULLIF(a.delivery_status,'pending'),b.status) END FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id WHERE a.gift_id=g.id AND a.live=1) AS ack_status,
+    (SELECT b.sent_on FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id WHERE a.gift_id=g.id AND a.live=1) AS ack_sent_on,
+    (SELECT a.batch_id FROM cf_acks a WHERE a.gift_id=g.id AND a.live=1) AS ack_batch
+   FROM cf_contribution_ledger g WHERE g.donor_id IN (SELECT value FROM json_each(?)) ORDER BY g.received_on DESC, g.created_at DESC, g.id DESC`, JSON.stringify(donorIds))
+ await withGiftAcknowledgments(c,gifts)
+ return gifts
+}
+
 export async function donorHistory(c: Context, donorId: string) {
  donorId = await canonicalDonor(c, donorId)
  const donor = await one(c, 'SELECT d.*,h.name AS household FROM cf_donors d LEFT JOIN cf_households h ON h.id=d.household_id WHERE d.id=?', donorId)
  if (!donor) fail('NOT_FOUND', 'That donor does not exist.', 404)
  const [household, gifts, pledges, consents, letters, appeals, events] = await Promise.all([
   donor.household_id ? all(c, 'SELECT id,name,erased_at FROM cf_donors WHERE household_id=? AND id<>? ORDER BY lower(name)', donor.household_id, donorId) : Promise.resolve([]),
-  all(c, `SELECT g.*,(SELECT fee_cents FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_fee_cents,(SELECT campaign_name FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_campaign,COALESCE((SELECT a.name FROM cf_gift_appeals ga JOIN cf_appeal_codes a ON a.code=ga.appeal WHERE ga.gift_id=g.id),(SELECT c.name FROM cf_campaign_gifts cg JOIN cf_campaigns c ON c.id=cg.campaign_id WHERE cg.gift_id=g.id)) AS appeal,(SELECT r.id FROM cf_gifts r WHERE r.reverses=g.id) AS reversed_by,
-    (SELECT CASE WHEN a.printed_at IS NOT NULL THEN 'printed' ELSE COALESCE(NULLIF(a.delivery_status,'pending'),b.status) END FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id WHERE a.gift_id=g.id AND a.live=1) AS ack_status,
-    (SELECT b.sent_on FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id WHERE a.gift_id=g.id AND a.live=1) AS ack_sent_on,
-    (SELECT a.batch_id FROM cf_acks a WHERE a.gift_id=g.id AND a.live=1) AS ack_batch
-   FROM cf_contribution_ledger g WHERE g.donor_id=? ORDER BY g.received_on DESC, g.created_at DESC, g.id DESC`, donorId),
+  donorTimelineGifts(c,[donorId]),
   pledgeHistory(c, donorId),
   all(c, 'SELECT * FROM cf_consents WHERE donor_id=? ORDER BY id DESC', donorId),
   all(c, `SELECT a.id,a.batch_id,a.gift_id,a.amount_cents,a.received_on,a.delivery_status,a.route,a.printed_at,a.delivered_at,a.delivery_note,b.kind,b.statement_year,b.status,b.sent_on FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id WHERE a.donor_id=? AND (a.live=1 OR b.kind='statement') AND b.status<>'discarded' ORDER BY a.received_on DESC`, donorId),
   all(c, 'SELECT p.id,p.name,p.channel,p.status,p.sent_on,p.prepared_at FROM cf_appeal_recipients r JOIN cf_appeals p ON p.id=r.appeal_id WHERE r.donor_id=? AND p.status<>\'discarded\' ORDER BY p.prepared_at DESC', donorId),
   all(c, 'SELECT * FROM cf_events WHERE donor_id=? ORDER BY id DESC LIMIT 100', donorId),
  ])
- await withGiftAcknowledgments(c,gifts)
  await withReceiptBenefits(c, gifts)
  const byYear = new Map<string, number>()
  const monetaryGifts=gifts.filter(g=>g.kind==='gift'||g.kind==='reversal')
@@ -160,7 +165,7 @@ export async function donorHistory(c: Context, donorId: string) {
   ruleTags:await all(c,'SELECT donor_id,tag,created_at FROM cf_donor_rule_tags WHERE donor_id=? UNION SELECT donor_id,tag,created_at FROM cf_donor_tags WHERE donor_id=? ORDER BY tag',donorId,donorId),
   solicitation:(await solicitationState(c,[donorId]))[0], smsPreferences:await smsPreferenceHistory(c,donorId), names: personNames(await withNameDefaults(c,donor)), organization:await organizationState(c,donorId), tributeNotifications:await tributeNotifications(c,donorId), receiptTasks:await receiptTasks(c,donorId), recognition:await donorRecognition(c,donorId), timelineSources:await timelineSources(c,donorId), engagement: await donorEngagement(c,donorId), donor, household, gifts, pledges, consents, letters, appeals, events, communications:await communicationHistory(c,donorId),journeys:manager(c.actor)?await all(c,'SELECT e.*,j.name AS journey_name FROM cf_journey_enrollments e JOIN cf_journeys j ON j.id=e.journey_id WHERE e.donor_id=? ORDER BY e.enrolled_at,e.id',donorId):[],welcome:await one(c,'SELECT * FROM cf_welcome_enrollments WHERE donor_id=?',donorId),marketingPreference:await one(c,'SELECT * FROM cf_preference_sync WHERE donor_id=?',donorId), subscriptions: plans, summary,
   volunteering:await volunteering(c,donorId), inKind:await inKindState(c,donorId), depth, giftDepth, plannedGiving:await plannedGiving(c,donorId),
-  notes: await all(c, 'SELECT * FROM cf_donor_notes WHERE donor_id=? AND (confidential=0 OR ?=1) ORDER BY occurred_on DESC,recorded_at DESC', donorId,manager(c.actor)?1:0),
+  notes: await donorNotes(c,[donorId]),
   firstGift: await one(c, `SELECT g.*,(SELECT fee_cents FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_fee_cents,(SELECT campaign_name FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_campaign,COALESCE((SELECT a.name FROM cf_gift_appeals ga JOIN cf_appeal_codes a ON a.code=ga.appeal WHERE ga.gift_id=g.id),(SELECT c.name FROM cf_campaign_gifts cg JOIN cf_campaigns c ON c.id=cg.campaign_id WHERE cg.gift_id=g.id)) AS appeal FROM cf_gift_balances g WHERE g.donor_id=? AND g.net_cents>0 ORDER BY g.received_on,g.created_at,g.id LIMIT 1`,donorId),
   totals: { lifetimeCents: monetaryGifts.reduce((s, g) => s + g.amount_cents, 0), byYear: [...byYear].sort((a, b) => b[0].localeCompare(a[0])).map(([year, cents]) => ({ year, cents })) },
   current: { email: consent('email'), mail: consent('mail') },

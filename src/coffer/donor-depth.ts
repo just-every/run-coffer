@@ -82,6 +82,12 @@ export async function donorDepthCommand(c: Context, command: string, p: Row): Pr
  return { id: interactionId, donorId, kind, occurredOn: occurred }
 }
 
+export function donorNotes(c: Context, donorIds: string[]) {
+ return all(c,`SELECT * FROM cf_donor_notes
+  WHERE donor_id IN (SELECT value FROM json_each(?)) AND (confidential=0 OR ?=1)
+  ORDER BY occurred_on DESC,recorded_at DESC`,JSON.stringify(donorIds),manager(c.actor)?1:0)
+}
+
 export async function donorDepth(c: { db: D1Database }, donorId: string): Promise<DonorDepth> {
  const [relationships, interactions] = await Promise.all([
   all<Omit<DonorRelationship, 'label'>>(c, `SELECT r.*,other.id AS other_donor_id,other.name AS other_name,
