@@ -17,7 +17,7 @@ try {
  const setupName='Ashgrove Library and Community Outreach Foundation'
  const answers='branding-answers.json'
  await invoke(['install','--cwd',checkout])
- await writeFile(join(checkout,answers),JSON.stringify({APP_NAME:setupName,OWNER_EMAIL:'owner@example.test',MAIL_PROVIDER:'none'}),{mode:0o600})
+ await writeFile(join(checkout,answers),JSON.stringify({APP_NAME:setupName,OWNER_EMAIL:'owner@example.test',MAIL_PROVIDER:'development'}),{mode:0o600})
  try{await invoke(['setup','--cwd',checkout,'--answers',answers,'--non-interactive'])}
  finally{await rm(join(checkout,answers),{force:true})}
  await invoke(['dev','--cwd',checkout,'--detach'])
