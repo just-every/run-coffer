@@ -123,13 +123,11 @@ export async function listDonors(c: { db: D1Database }, query: { q?: string | nu
 }
 
 export async function donorTimelineGifts(c: Context, donorIds: string[]) {
- const gifts=await all(c, `SELECT g.*,(SELECT fee_cents FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_fee_cents,(SELECT campaign_name FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_campaign,COALESCE((SELECT a.name FROM cf_gift_appeals ga JOIN cf_appeal_codes a ON a.code=ga.appeal WHERE ga.gift_id=g.id),(SELECT c.name FROM cf_campaign_gifts cg JOIN cf_campaigns c ON c.id=cg.campaign_id WHERE cg.gift_id=g.id)) AS appeal,(SELECT r.id FROM cf_gifts r WHERE r.reverses=g.id) AS reversed_by,
+ return all(c, `SELECT g.*,(SELECT fee_cents FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_fee_cents,(SELECT campaign_name FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_campaign,COALESCE((SELECT a.name FROM cf_gift_appeals ga JOIN cf_appeal_codes a ON a.code=ga.appeal WHERE ga.gift_id=g.id),(SELECT c.name FROM cf_campaign_gifts cg JOIN cf_campaigns c ON c.id=cg.campaign_id WHERE cg.gift_id=g.id)) AS appeal,(SELECT r.id FROM cf_gifts r WHERE r.reverses=g.id) AS reversed_by,
     (SELECT CASE WHEN a.printed_at IS NOT NULL THEN 'printed' ELSE COALESCE(NULLIF(a.delivery_status,'pending'),b.status) END FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id WHERE a.gift_id=g.id AND a.live=1) AS ack_status,
     (SELECT b.sent_on FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id WHERE a.gift_id=g.id AND a.live=1) AS ack_sent_on,
     (SELECT a.batch_id FROM cf_acks a WHERE a.gift_id=g.id AND a.live=1) AS ack_batch
    FROM cf_contribution_ledger g WHERE g.donor_id IN (SELECT value FROM json_each(?)) ORDER BY g.received_on DESC, g.created_at DESC, g.id DESC`, JSON.stringify(donorIds))
- await withGiftAcknowledgments(c,gifts)
- return gifts
 }
 
 export async function donorHistory(c: Context, donorId: string) {
@@ -145,6 +143,7 @@ export async function donorHistory(c: Context, donorId: string) {
   all(c, 'SELECT p.id,p.name,p.channel,p.status,p.sent_on,p.prepared_at FROM cf_appeal_recipients r JOIN cf_appeals p ON p.id=r.appeal_id WHERE r.donor_id=? AND p.status<>\'discarded\' ORDER BY p.prepared_at DESC', donorId),
   all(c, 'SELECT * FROM cf_events WHERE donor_id=? ORDER BY id DESC LIMIT 100', donorId),
  ])
+ await withGiftAcknowledgments(c,gifts)
  await withReceiptBenefits(c, gifts)
  const byYear = new Map<string, number>()
  const monetaryGifts=gifts.filter(g=>g.kind==='gift'||g.kind==='reversal')

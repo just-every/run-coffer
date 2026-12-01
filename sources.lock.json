@@ -615,7 +615,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "b7615199b36416776c67a975475ceb9688e2d80b40baf87f8b4555646933ae0c",
+      "sha256": "13f6b57e9b4a81604b4b5e97e2853dd6cff4242d7d8577f653825ad095097c2e",
       "executable": false
     },
     "docs/COMMUNICATIONS.md": {
@@ -2087,7 +2087,7 @@
       "executable": false
     },
     "scripts/contract-docs.mjs": {
-      "sha256": "42f45a5cdfb875308e34c2bd8c9e05f15a6baa4a83831eede40c7ac59697470e",
+      "sha256": "737154f21f543ef1a42a0680112c72a7a11cd059ca797b4d7c8efcba36e27bd5",
       "executable": false
     },
     "scripts/delivery/base/artifact.mjs": {
@@ -3583,7 +3583,7 @@
       "executable": false
     },
     "src/coffer/donors.ts": {
-      "sha256": "f152513a69f3685476a2b0be2f5fd08323097cfae65e9eb9e9662584c9cb2e9c",
+      "sha256": "307f825a0a21d5c3350bd5c3af60f582ca6044a4760e4d70ee5bb760ed829d5c",
       "executable": false
     },
     "src/coffer/duplicates.ts": {
@@ -3915,7 +3915,7 @@
       "executable": false
     },
     "src/coffer/household-timeline.ts": {
-      "sha256": "edecf5f960650b2a11122424c7a5d328adec3c86dea7deebb972a11789972fcf",
+      "sha256": "fa5a7d413d54a88321651f93723cac4f6b66d15dd81f389ab31fa08b09422ccf",
       "executable": false
     },
     "src/coffer/household-totals.ts": {
@@ -4987,7 +4987,7 @@
       "executable": false
     },
     "src/coffer/ui/donor-timeline.ts": {
-      "sha256": "2e25eee41c252e0e4f54147e562e68153e8407d486cedc180f4aa89ec31863c4",
+      "sha256": "fcacb0a18a166a21a43cc7ee53cc0f241668a92422cd58870978605f2e29005b",
       "executable": false
     },
     "src/coffer/ui/donors.ts": {
@@ -7863,7 +7863,7 @@
       "executable": false
     },
     "tests/household-timeline-journey.mjs": {
-      "sha256": "52b91e0e127ebc6e4f8fd6434fa675660a44f78760fbb08c40ad46a5388ba7ad",
+      "sha256": "7f992086ebce94e14cb4d0fe695f6033dbfc028b4ac044a7c88b1441102f65e3",
       "executable": false
     },
     "tests/households-browser.mjs": {

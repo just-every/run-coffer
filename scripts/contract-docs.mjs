@@ -40,7 +40,7 @@ const claimMappings={
  // This clause's source evidence changes without changing approved homepage copy.
  'COMM-002':{},
  'DONOR-004':{
-  40:['in code','The donor page shows lifetime giving for the household and the first gift for the individual donor. The Household panel combines current members’ gifts, tributes, soft credits, calls and notes newest first, with each shared gift shown once and each member’s role visible. The 1440- and 390-pixel journey verifies ordering, attribution, gift identity, current membership and confidential-note authority (`DONOR-004`, `tests/household-timeline-journey.mjs`).'],
+  40:['in code','The donor page shows lifetime giving for the household and the first gift for the individual donor (`src/coffer/giving-summary.ts`). The Household panel combines current members’ gifts, tributes, soft credits, calls and notes newest first, with each shared gift shown once and each member’s role visible (`DONOR-004`, `tests/household-timeline-journey.mjs`, 1440 and 390 pixels). The GIFT-010 journey verifies the DAF sponsor gift, the advisor’s soft credit and the tax-report totals (`tests/contribution-types-journey.mjs`).'],
  },
  'GIVE-004':{
   24:['partly','Card and Link use Stripe Checkout on the installation’s own account, once or on a subscription; Apple Pay is offered on eligible devices. Ordinary one-time campaign forms now offer hosted ACH with instant verification requested, current-state settlement and return reconciliation. Live ACH qualification and broader bank, wallet and PayPal acceptance remain owed (`GIVE-004`, `tests/ach-checkout-journey.mjs`).'],

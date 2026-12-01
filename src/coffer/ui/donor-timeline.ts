@@ -17,9 +17,9 @@ function noteItem(n: Row) {
  return `<li><strong>${n.confidential?'Confidential ':''}${n.kind==='visit'?'Visit':'Note'}</strong> · ${longDay(n.occurred_on)}<p>${e(n.body).replace(/\n/g,'<br>')}</p><span class="muted">${n.source==='Coffer'?'Recorded by '+e(n.recorded_by):'Imported from '+e(n.source)}</span></li>`
 }
 
-function giftItem(g: Row, timezone: string) {
+function giftItem(g: Row, timezone: string, showAcknowledgment = true) {
  if(g.source==='in_kind')return inKindTimelineItem(g,timezone)
- return `<li><strong>${g.kind === 'reversal' ? 'Gift reversal' : 'Gift'} · ${money(g.amount_cents)}</strong> · ${longDay(g.received_on)}<p>${e(g.fund)} · ${e(g.method)}${g.appeal ? ` · Appeal: ${e(g.appeal)}` : ''}</p>${g.note ? `<p>${e(g.note)}</p>` : ''}${g.kind==='gift'?acknowledgmentStatus(g):''}</li>`
+ return `<li><strong>${g.kind === 'reversal' ? 'Gift reversal' : 'Gift'} · ${money(g.amount_cents)}</strong> · ${longDay(g.received_on)}<p>${e(g.fund)} · ${e(g.method)}${g.appeal ? ` · Appeal: ${e(g.appeal)}` : ''}</p>${g.note ? `<p>${e(g.note)}</p>` : ''}${showAcknowledgment&&g.kind==='gift'?acknowledgmentStatus(g):''}</li>`
 }
 
 function giftDay(g: Row, timezone: string) {
@@ -85,15 +85,18 @@ export function householdTimeline(
  for(const {gift,credits,tribute} of gifts.values()) {
   const source = gift ?? tribute ?? credits[0]
   const kind = gift?'gift':tribute?'tribute':'soft-credit'
-  const day = gift?giftDay(gift,timezone):source.received_on
+  const day = source.received_on
   const giftLabel = gift?`<p>Gift from ${memberLink(gift.donor_id)}</p>`:''
-  const familyContact = tribute?.notification_donor_id
-  const contactText = names.has(familyContact)&&familyContact!==tribute?.donor_id?
-   ` · Family contact ${memberLink(familyContact)}`:''
-  const tributeText = tribute?`<p><strong>Tribute</strong> · In ${tribute.kind==='memory'?'memory':'honor'} of ${e(tribute.honoree)}${names.has(tribute.donor_id)?` · Honoree ${memberLink(tribute.donor_id)}`:''}${contactText}</p>`:''
+  let tributeText = ''
+  if(tribute) {
+   const honoree = names.has(tribute.donor_id) ? ` · Honoree ${memberLink(tribute.donor_id)}` : ''
+   const unlinkedName = tribute.donor_id ? '' : ` of ${e(tribute.honoree)}`
+   const contact = names.has(tribute.notification_donor_id) ? ` · Family contact ${memberLink(tribute.notification_donor_id)}` : ''
+   tributeText = `<p><strong>Tribute</strong> · In ${tribute.kind==='memory'?'memory':'honor'}${unlinkedName}${honoree}${contact}</p>`
+  }
   const creditText = credits.sort((a,b)=>names.get(a.donor_id)!.localeCompare(names.get(b.donor_id)!) || a.donor_id.localeCompare(b.donor_id)).map(credit=>`<p><strong>Soft credit</strong> · ${money(credit.recognized_cents)} · ${memberLink(credit.donor_id)}</p>`).join('')
   const detail = giftLabel+tributeText+creditText
-  const html = gift?append(giftItem(gift,timezone),detail):`<li>${longDay(day)}${detail}</li>`
+  const html = gift?append(giftItem(gift,timezone,false),detail):`<li>${longDay(day)}${detail}</li>`
   items.push({kind,day,order:source.created_at,html})
  }
  return `<section id="household-timeline" aria-labelledby="household-timeline-title"><h3 id="household-timeline-title">Combined household timeline</h3>
