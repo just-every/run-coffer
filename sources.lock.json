@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ba8d1d6fd9a86e86f5647dbcd0860bce8836ff35f27f7bdea95301d1292ee45f",
+      "sha256": "cfd7749c2a1f5fdde2192e3b81b0124c877c9cf4f05ee7a27c8d6b79da0bc7e9",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "beab16ca7d1faf9c7f8f4ca43c9d83ee865ce69b80b6e701c4aa3966181cb8d8",
+      "sha256": "aac5cdeac6e9235336f9a9a1f4a314a92cc8d5810144a6177f74af796cc58abc",
       "executable": false
     },
     "deploy-demo.json": {
@@ -4015,7 +4015,7 @@
       "executable": false
     },
     "src/coffer/list-tasks.ts": {
-      "sha256": "9ea9af8975e382341aaaa08ec345252ba52288621fe7f183a85a4e4fc2903ce5",
+      "sha256": "6b775fbeac2245dbef1f213f7b0cacca5d3295e8b0eb5b47754388e1aa7b9288",
       "executable": false
     },
     "src/coffer/mail-contacts.ts": {
@@ -8275,7 +8275,7 @@
       "executable": false
     },
     "tests/retention-journey.mjs": {
-      "sha256": "89067aea92af452d9c474783918923e3bb10ad15b3d9e1e7bcbe2027d2871f91",
+      "sha256": "adbacf00d5be9fbcba2b68941edc38f46baf85bc8a6c86df0405c96ef90393f0",
       "executable": false
     },
     "tests/runtime.mjs": {

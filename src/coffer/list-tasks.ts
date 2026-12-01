@@ -50,6 +50,9 @@ async function retentionTasks(c:Context,p:Row){
  const {scope,query,params}=await retentionRecordSelection(c,url)
  const {start,end,asOf,fund,campaignId}=scope
  const sourcePrefix=`retention:${start}:`
+ // Merging a donor transfers the task without rewriting its source key.
+ const existingCalls='SELECT donor_id FROM cf_call_tasks WHERE source_key GLOB ? AND donor_id IN (SELECT value FROM json_each(?))'
+ const periodCalls=sourcePrefix+'*'
  const lapsed=`SELECT donorId,priorCents FROM (${query}) AS reported
   WHERE donorId IN (SELECT value FROM json_each(?)) AND priorCents>0 AND currentCents<=0
   AND (SELECT COALESCE(SUM(l.amount_cents),0) FROM cf_fund_ledger l
@@ -58,14 +61,14 @@ async function retentionTasks(c:Context,p:Row){
  const lapsedParams=(ids:string[])=>[...params,JSON.stringify(ids),end,asOf,fund,fund,campaignId,campaignId]
  const [rows,existing,holds]=await Promise.all([
   all<{donorId:string;priorCents:number}>(c,lapsed,...lapsedParams(donorIds)),
-  all<{source_key:string}>(c,'SELECT source_key FROM cf_call_tasks WHERE source_key IN (SELECT ?||value FROM json_each(?))',sourcePrefix,JSON.stringify(donorIds)),
+  all<{donor_id:string}>(c,existingCalls,periodCalls,JSON.stringify(donorIds)),
   phoneHolds(c,donorIds,true),
  ])
  const priorGiving=new Map(rows.map(row=>[row.donorId,row.priorCents]))
- const used=new Set(existing.map(row=>row.source_key)),excluded:Record<string,number>={}
+ const used=new Set(existing.map(row=>row.donor_id)),excluded:Record<string,number>={}
  const exclude=(reason:string)=>{excluded[reason]=(excluded[reason]??0)+1}
  const eligible=donorIds.filter(donorId=>{
-  const reason=!priorGiving.has(donorId)?'no longer lapsed in this selection':holds.get(donorId)??(used.has(sourcePrefix+donorId)?'existing retention call':null)
+  const reason=!priorGiving.has(donorId)?'no longer lapsed in this selection':holds.get(donorId)??(used.has(donorId)?'existing retention call':null)
   if(reason)exclude(reason)
   return !reason
  })
@@ -78,6 +81,7 @@ async function retentionTasks(c:Context,p:Row){
   if(recipients.length){
    const selected=JSON.stringify(recipients)
    tasks.push(...recipients.map(donorId=>({id:newId(),donorId})))
+   const planned=JSON.stringify(tasks.map(task=>({...task,priorCents:priorGiving.get(task.donorId)})))
    if(scope.savedId||scope.list!=='all'){
     const listUrl=new URL('https://coffer.invalid')
     listUrl.searchParams.set('list',scope.savedId?'saved:'+scope.savedId:scope.list)
@@ -87,8 +91,10 @@ async function retentionTasks(c:Context,p:Row){
      'LIST_CHANGED','Live list membership changed. Review the Lapsed group again.',...membership.params,selected))
    }
    writes.push(
-    guard('NOT EXISTS(SELECT 1 FROM cf_call_tasks WHERE source_key IN (SELECT ?||value FROM json_each(?)))','RETENTION_TASK_EXISTS','A call was just added. Refresh the call list.',sourcePrefix,selected),
-    guard(`(SELECT COUNT(*) FROM (${lapsed}))=?`,'RETENTION_CHANGED','Giving or membership changed. Review the Lapsed group again.',...lapsedParams(recipients),recipients.length),
+    guard(`NOT EXISTS(${existingCalls})`,'RETENTION_TASK_EXISTS','A call was just added. Refresh the call list.',periodCalls,selected),
+    guard(`(SELECT COUNT(*) FROM (${lapsed}) AS current JOIN json_each(?) AS expected
+     ON current.donorId=json_extract(expected.value,'$.donorId') AND current.priorCents=json_extract(expected.value,'$.priorCents'))=?`,
+     'RETENTION_CHANGED','Giving or membership changed. Review the Lapsed group again.',...lapsedParams(recipients),planned,recipients.length),
     guard(`NOT EXISTS(SELECT 1 FROM cf_donors WHERE id IN (SELECT value FROM json_each(?)) AND constituent_status<>'active')`,
      'DONOR_CHANGED','A donor’s status changed. Review the Lapsed group again.',selected),
     guard(`NOT EXISTS(SELECT 1 FROM json_each(?) AS d WHERE (SELECT status FROM cf_consents WHERE donor_id=d.value AND channel='phone' ORDER BY id DESC LIMIT 1)='withdrawn')`,
@@ -97,7 +103,7 @@ async function retentionTasks(c:Context,p:Row){
     sql(`INSERT INTO cf_call_tasks(id,donor_id,source_key,source_kind,reason,amount_cents,owner_id,due_on,created_at,is_ask)
      SELECT json_extract(value,'$.id'),json_extract(value,'$.donorId'),?||json_extract(value,'$.donorId'),'retention',
       'Follow up with a lapsed donor from Retention.',json_extract(value,'$.priorCents'),?,?,?,1 FROM json_each(?)`,
-     sourcePrefix,ownerId,dueOn,c.now,JSON.stringify(tasks.map(task=>({...task,priorCents:priorGiving.get(task.donorId)})))),
+     sourcePrefix,ownerId,dueOn,c.now,planned),
    )
   }
  }

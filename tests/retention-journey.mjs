@@ -129,6 +129,19 @@ async function retentionCallJourney(h,gift,directory){
  const parallel=await Promise.all([1,2].map(()=>h.command('retention.tasks',{...input,donorIds:[unchecked.id]},{as:member.cookie})))
  assert.deepEqual(parallel.map(result=>result.created).sort(),[0,1])
  assert.equal((await h.get('/api/coffer/tasks')).tasks.filter(t=>t.donor_id===unchecked.id).length,1)
+
+ const survivor=await donor(h,'Gloria Call Test',{phone:'202-555-0150'})
+ const comparison=await h.get(`/api/coffer/duplicates/compare?source=${first.id}&target=${survivor.id}`)
+ const merge=await h.command('donor.merge',{sourceDonorId:first.id,donorId:survivor.id,sourceVersion:comparison.source.version,version:comparison.target.version,reason:'duplicate_record'})
+ const survivorInput={...input,donorIds:[survivor.id]}
+ const merged=(await h.get('/api/coffer/tasks')).tasks.find(t=>t.donor_id===survivor.id)
+ assert.equal(merged.id,initial.find(t=>t.donor_id===first.id).id)
+ const afterMerge=await h.command('retention.tasks',survivorInput,{as:member.cookie})
+ assert.deepEqual([afterMerge.created,afterMerge.excluded],[0,{'existing retention call':1}])
+ assert.deepEqual((await h.get('/api/coffer/tasks')).tasks.filter(t=>t.donor_id===survivor.id),[merged])
+ await h.command('donor.unmerge',{mergeId:merge.mergeId,reason:'incorrect_match'})
+ const afterUndo=await h.command('retention.tasks',{...input,donorIds:[first.id]},{as:member.cookie})
+ assert.deepEqual([afterUndo.created,afterUndo.excluded],[0,{'existing retention call':1}])
 }
 
 async function retentionBrowser(h,directory){
