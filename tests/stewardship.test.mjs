@@ -174,3 +174,8 @@ test('DEV-004: donor-linked attendance and private replies ground three reviewed
  const {stewardshipSourcesJourney}=await import('./stewardship-sources-journey.mjs')
  await stewardshipSourcesJourney()
 })
+
+test('DEV-004: no-AI call and card drafts create exactly one reviewed non-ask task for each relationship manager',async()=>{
+ const {stewardshipFollowupsJourney}=await import('./stewardship-followups-journey.mjs')
+ await stewardshipFollowupsJourney()
+})

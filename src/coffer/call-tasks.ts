@@ -41,6 +41,30 @@ export async function callTasks(c: Context, ownerId?: string | null, status?: st
 }
 const live = (donorId: string) => guard('EXISTS(SELECT 1 FROM cf_donors WHERE id=? AND erased_at IS NULL) AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=?)', 'DONOR_CHANGED', 'That donor changed. Refresh the call list.', donorId, donorId)
 const owner = (ownerId: string) => guard("EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin','member'))", 'OWNER_CHANGED', 'Choose a current team member.', ownerId)
+
+export const relationshipManagerSql = (donor: string) => `SELECT o.id FROM cf_portfolio_members m
+ JOIN cf_portfolios p ON p.id=m.portfolio_id JOIN oa_operators o ON o.id=p.manager_id
+ WHERE m.donor_id=${donor} AND o.status='active' AND o.role IN ('owner','admin','member')`
+
+/** Build the task writes so approval and assignment commit in the same batch. */
+export async function stewardshipTask(c: Context, draft: Row, ownerId: string, call: boolean) {
+ const taskId = newId(), channel = call ? 'phone' : 'mail', kind = call ? 'call' : 'thank_you'
+ const day = today((await settings(c)).timezone, new Date(c.now))
+ const giftId = (JSON.parse(draft.citations) as {sourceId: string}[]).find(citation => citation.sourceId.startsWith('gift:'))!.sourceId.slice(5)
+ const classification = await prepareSolicitationRun(c,{kind:'call-task',id:taskId,channel,isAsk:false,donorIds:[draft.donor_id]})
+ return { taskId, statements: [
+  live(draft.donor_id),
+  guard("EXISTS(SELECT 1 FROM cf_donors WHERE id=? AND constituent_status='active')", 'DONOR_STATUS', 'Choose an active constituent.', draft.donor_id),
+  guard(`(${relationshipManagerSql('?')})=?`, 'OWNER_CHANGED', 'The donor needs the active relationship manager shown on this draft. Refresh or assign a portfolio before approving.', draft.donor_id, ownerId),
+  guard("COALESCE((SELECT status FROM cf_consents WHERE donor_id=? AND channel=? ORDER BY id DESC LIMIT 1),'unknown')<>'withdrawn'", 'CONSENT_REQUIRED', 'Consent for this follow-up channel is withdrawn.', draft.donor_id, channel),
+  ...classification.statements, ...await solicitationRunGuards(c,'call-task',taskId,[draft.donor_id],classification),
+  sql(`INSERT INTO cf_call_tasks(id,donor_id,source_key,source_kind,reason,amount_cents,owner_id,due_on,created_at,is_ask,task_kind,gift_id)
+   VALUES(?,?,?,'stewardship',?,0,?,?,?,0,?,?)`,
+   taskId,draft.donor_id,'stewardship:'+draft.id,draft.subject+'\n\n'+draft.body,ownerId,day,c.now,kind,giftId),
+  event(c,'task.stewardship','task',taskId,draft.donor_id,{draftId:draft.id,kind,ownerId,dueOn:day}),
+ ] }
+}
+
 export async function callTaskCommand(c: Context, command: string, p: Row): Promise<Row | undefined> {
  if (!['task.create','task.policy','task.reminders','task.generate','task.assign','task.snooze','task.complete'].includes(command)) return undefined
  requireRole(c.actor, ['owner','admin','member'], 'manage call tasks')
