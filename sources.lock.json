@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "40cad30e5ede3b0021796812b98729d007c193122e3e09c1e72794fe3470b963",
+      "sha256": "08190c2337e0f8f461cb714de4955f08037b3841860e50b409ec475e4515683a",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "073310719a53c46fb4c95fac14847dc001108e16e83372961e7a0a1c3ce0bc86",
+      "sha256": "729d9630d3605f491dcff630d61dc46351268dae6749a69f2ae31c45a5f56d5b",
       "executable": false
     },
     "deploy-demo.json": {
@@ -8087,7 +8087,7 @@
       "executable": false
     },
     "tests/portal-journey.mjs": {
-      "sha256": "4f440a2f67205180fa8143b84aa4186dc964a19216ad5867252193c21dbc61ae",
+      "sha256": "f63ab49b083253a39f05ef81d45da62f537628cebef0a95035fc85edc54c5bde",
       "executable": false
     },
     "tests/portfolios-journey.mjs": {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {createHmac,randomUUID,generateKeyPairSync,sign} from 'node:crypto'
-import {mkdir} from 'node:fs/promises'
+import {mkdir,readFile} from 'node:fs/promises'
 import {run,donor,reviewed} from './harness.mjs'
 import {withBrowserWorker} from './browser-worker.mjs'
 
@@ -192,7 +192,7 @@ export async function portalJourney(){
   assert.equal((await sendRegrant()).status,409,'Staff review invalidates the old donor request')
 
   assert.equal((await h.request('/giving/portal/copy',portalForm({letter:ownLetter.id,requestId:randomUUID()},as))).status,303,'Requested transactional copies survive appeal withdrawal')
-  if(process.env.COFFER_PORTAL_BROWSER)await portalBrowser(h,edge,person,ownLetter)
+  if(process.env.COFFER_PORTAL_BROWSER)await portalBrowser(h,edge,person)
   const cancel={subscription:'sub_portal',requestId:randomUUID(),confirm:'yes'}
   assert.equal((await h.request('/giving/portal/cancel',portalForm(cancel,as))).status,303)
   assert.equal((await h.request('/giving/portal/cancel',portalForm(cancel,as))).status,303)
@@ -221,8 +221,10 @@ export async function portalJourney(){
   assert.ok(!(await h.get('/api/coffer/tasks')).tasks.some(t=>t.donor_id===person.id),'Erasure removes consent review tasks as well as cancellation follow-up')
  },edge.options)
 }
-async function portalBrowser(h,edge,person,letter){
+async function portalBrowser(h,edge,person){
  const directory=process.env.COFFER_PORTAL_BROWSER;await mkdir(directory,{recursive:true})
+ const attachment=edge.state.messages.find(message=>message.attachments?.length)?.attachments[0]
+ assert.ok(attachment,'The paid online gift emailed its receipt PDF')
  await withBrowserWorker(h,async(context,origin)=>{
   const page=await context.newPage();page.setDefaultTimeout(15000)
   const browserErrors=[];page.on('console',message=>{if(message.type()==='error')browserErrors.push(message.text())})
@@ -230,6 +232,12 @@ async function portalBrowser(h,edge,person,letter){
   // provider at Chromium's network edge so the real application's 303 remains
   // intact and no synthetic hosted session reaches Stripe's live service.
   const provider=await context.newCDPSession(page)
+  const cardRedirects=[]
+  await provider.send('Network.enable')
+  provider.on('Network.requestWillBeSent',({redirectResponse})=>{
+   // Observe the Worker redirect before Chromium fulfills the Stripe request.
+   if(redirectResponse?.url===origin+'/giving/portal/card')cardRedirects.push(redirectResponse.status)
+  })
   await provider.send('Fetch.enable',{patterns:[{urlPattern:'https://billing.stripe.com/*'}]})
   provider.on('Fetch.requestPaused',async({requestId})=>{
    const back=new URL(edge.state.hostedReturn)
@@ -244,20 +252,23 @@ async function portalBrowser(h,edge,person,letter){
    const message=edge.state.messages.findLast(m=>plain(m).includes('/giving/portal/confirm')),link=new URL(plain(message).match(/https?:\/\/[^\s<>]+\/giving\/portal\/confirm\?token=[^\s<>]+/)[0])
    await page.goto(origin+link.pathname+link.search);await capture('confirm',width);await page.getByRole('button',{name:'Continue',exact:true}).click();await capture('account',width);await page.getByRole('link',{name:'View gifts, receipts and statements'}).click()
    await capture('history',width)
+   const [receipt]=await Promise.all([page.waitForEvent('download'),page.getByRole('link',{name:'Download receipt',exact:true}).click()])
+   assert.equal(receipt.suggestedFilename(),attachment.filename)
+   assert.deepEqual(await readFile(await receipt.path()),Buffer.from(attachment.content,'base64'))
    const downloading=page.waitForEvent('download');await page.getByRole('link',{name:'Download statement',exact:true}).click();const download=await downloading;await download.saveAs(`${directory}/GIVE-005-statement-${width}.html`)
    await page.getByRole('link',{name:'Read statement',exact:true}).click();await page.getByText('Total gifts: $125.00',{exact:false}).waitFor();await capture('statement',width)
    await page.goto(origin+'/giving/portal/plan?subscription=sub_portal');await page.getByLabel('Amount (USD)',{exact:true}).fill(width===1440?'14':'12');await page.getByRole('combobox',{name:/Frequency/}).selectOption('monthly');await page.getByRole('checkbox',{name:'I confirm this amount and billing frequency.'}).check();await capture('recurring-edit',width);await page.getByRole('button',{name:'Save recurring gift',exact:true}).click();await page.getByRole('status').waitFor();await capture('amount-lowered',width)
    // Stripe's hosted page is the network edge, outside the application. The
    // synthetic provider confirms its opaque default method on hosted submit.
-   const cardResponse=page.waitForResponse(response=>new URL(response.url()).pathname==='/giving/portal/card')
+   const priorRedirects=cardRedirects.length
    await page.getByRole('button',{name:'Update payment card',exact:true}).click()
-   const handoff=await cardResponse;if(handoff.status()!==303)assert.fail(`Payment handoff returned ${handoff.status()}: ${await handoff.text()}`)
    try{await page.getByRole('heading',{name:'Update payment method at Stripe'}).waitFor()}catch(error){await capture('hosted-error',width);throw new Error(`${error.message}\nAt ${new URL(page.url()).origin+new URL(page.url()).pathname}\n${await page.locator('body').innerText()}\n${browserErrors.join('\n')}`)}
+   assert.deepEqual(cardRedirects.slice(priorRedirects),[303],'The Worker redirects once to the hosted payment update')
    await capture('stripe-hosted',width)
    edge.state.method='synthetic-coffer-'+(2200+width);await page.getByRole('button',{name:'Save payment method at Stripe'}).click()
    await page.getByText('Your payment method change was confirmed at Stripe.').waitFor();await capture('payment-updated',width)
    await h.command('consent.record',{donorId:person.id,channel:'email',status:'granted',method:'paper form',evidence:'Synthetic explicit permission before browser withdrawal',capturedOn:'2025-01-01'})
-   await page.getByRole('link',{name:'Email preferences',exact:true}).click();await capture('consent',width);await page.getByRole('button',{name:'Withdraw email consent',exact:true}).click();await page.getByRole('status').waitFor();await capture('consent-withdrawn',width)
+   await page.getByRole('link',{name:'Communication preferences',exact:true}).click();await capture('consent',width);await page.getByRole('button',{name:'Withdraw email consent',exact:true}).click();await page.getByRole('status').waitFor();await capture('consent-withdrawn',width)
    await page.getByText('Request email permission again',{exact:true}).click()
    await page.getByRole('checkbox',{name:'I want to receive email news and appeals again.'}).check();await capture('consent-regrant-request',width)
    await page.getByRole('button',{name:'Request email regrant',exact:true}).click();await page.getByRole('status').waitFor();await page.goto(origin+'/giving/portal/communications');await page.getByRole('status').waitFor();await capture('consent-regrant-held',width)
