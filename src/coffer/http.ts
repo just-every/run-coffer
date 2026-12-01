@@ -615,6 +615,7 @@ function actionPage(command: string, input: any, result: any, actor: Actor, time
  if (command.startsWith('singleLetter.')) return redirect('/app/single-letters/'+result.id)
  if (command.startsWith('ack.')) return redirect(`/app/letters/${result.id ?? input.batchId}`)
  if (command === 'appeal.prepareRouted' || command === 'appeal.approveRouted') return redirect(`/app/appeals/routed/${result.id}`)
+ if (command === 'appeal.exportRouted') return download(result.csv,`coffer-routed-appeal-${result.channel}`)
  if (command.startsWith('appeal.')) return redirect(`/app/appeals/${result.id ?? input.appealId}`)
  return redirect(input.donorId ? `/app/donors/${input.donorId}` : '/app/donors')
 }

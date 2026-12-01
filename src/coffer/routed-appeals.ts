@@ -37,6 +37,8 @@ const donorQuery = `
  SELECT d.*,g.received_on AS last_gift,g.net_cents AS ask_cents,
   e.status AS email_consent,m.status AS mail_consent,p.status AS phone_consent,
   json_array(d.id,d.version,d.constituent_status,g.id,g.received_on,g.net_cents,e.id,m.id,p.id,s.version,
+   (SELECT SUM(r.version) FROM cf_solicitation r WHERE r.donor_id=d.id OR r.donor_id IN
+    (SELECT donor_id FROM cf_donor_merges WHERE into_id=d.id)),
    (SELECT json_group_array(json_array(cp.id,cp.version) ORDER BY cp.id)
     FROM cf_contact_points cp WHERE cp.donor_id=d.id AND cp.active=1)) AS stamp
  FROM cf_donors d
@@ -88,7 +90,8 @@ export function callPriorityDate(day: string) {
 }
 
 async function route(c: Context, appeal: Pick<RoutedAppeal,'id' | 'name' | 'call_before' | 'approved_at'> & {postal_pass_id?: string | null}) {
- const day = today((await settings(c)).timezone,new Date(c.now))
+ const {timezone,fiscal_year_start} = await settings(c)
+ const day = today(timezone,new Date(c.now))
  const [donors, pass] = await Promise.all([
   all(c,`${donorQuery} ORDER BY d.id LIMIT ${maxDonors + 1}`,day),
   appeal.postal_pass_id === null ? null : one<{id: string}>(c,`SELECT r.id ${validPostalPass}
@@ -119,6 +122,7 @@ async function route(c: Context, appeal: Pick<RoutedAppeal,'id' | 'name' | 'call
  const lists: Record<Channel,RoutedDonor[]> = {email:[],mail:[],phone:[]}
  const excluded: Exclusion[] = []
  const usedEmails = new Set<string>()
+ let reviewedPostal = false
 
  // Donor IDs give a stable tie break for members who share one inbox.
  function destination(d: Row, channel: Channel): Destination | string {
@@ -133,6 +137,7 @@ async function route(c: Context, appeal: Pick<RoutedAppeal,'id' | 'name' | 'call
    return usedEmails.has(d.email.toLowerCase()) ? 'shared email already assigned' : {value:d.email}
   }
   if (!d.address_line1 || !d.city || !d.postal_code) return 'no postal address'
+  reviewedPostal = true
   if (!pass) return 'no current postal address pass'
   const hold = postalHolds.get(d.id)
   if (hold) return hold.reason
@@ -162,7 +167,7 @@ async function route(c: Context, appeal: Pick<RoutedAppeal,'id' | 'name' | 'call
   }
   if (Object.keys(reasons).length === routedChannels.length) excluded.push({id:d.id,name:d.name,reason:reasons})
  }
- const postalPassId = pass?.id ?? null
+ const postalPassId = reviewedPostal ? pass?.id ?? null : null
  const byName = (a: {name: string}, b: {name: string}) => a.name.localeCompare(b.name)
  for (const rows of Object.values(lists)) rows.sort(byName)
  excluded.sort(byName)
@@ -171,7 +176,9 @@ async function route(c: Context, appeal: Pick<RoutedAppeal,'id' | 'name' | 'call
   AND r.consumed_routed_appeal_id IS ?)`,
   'ROUTED_APPEAL_CHANGED',stale,appeal.approved_at ? appeal.id : null,mailPassCutoff(c),c.now,postalPassId,
   lists.mail.length && appeal.approved_at ? appeal.id : null)] : []
- return {lists,excluded,hash,postalPassId,guards:[...reviewGuards(donors,day),...postalGuard]}
+ const calendarGuard = guard('EXISTS(SELECT 1 FROM cf_settings WHERE id=1 AND timezone=? AND fiscal_year_start=?)',
+  'ROUTED_APPEAL_CHANGED',stale,timezone,fiscal_year_start)
+ return {lists,excluded,hash,postalPassId,guards:[calendarGuard,...reviewGuards(donors,day),...postalGuard]}
 }
 
 async function readRoutedAppeal(c: Context, appealId: string) {
@@ -199,9 +206,13 @@ export async function routedAppealCommand(c: Context, command: string, p: Row): 
   await commit(c,[...plan.guards,
    sql('INSERT INTO cf_routed_appeals(id,name,call_before,content_hash,prepared_at,prepared_by_name,postal_pass_id) VALUES(?,?,?,?,?,?,?)',
     appeal.id,name,callBefore,plan.hash,c.now,c.actor.name,plan.postalPassId),
-   event(c,command,'routed_appeal',appeal.id,null),
+   event(c,command,'routed_appeal',appeal.id,null,{contentHash:plan.hash}),
   ])
   return {id:appeal.id,status:'prepared'}
+ }
+ if (command === 'appeal.exportRouted') {
+  const appealId = id(p.appealId,'Routed appeal'), channel = choice(p.channel,['email','mail'] as const,'output')
+  return {id:appealId,channel,csv:await routedAppealCsv(c,appealId,channel,true)}
  }
  if (command !== 'appeal.approveRouted') return
  const appeal = await readRoutedAppeal(c,id(p.appealId,'Routed appeal'))
@@ -214,7 +225,7 @@ export async function routedAppealCommand(c: Context, command: string, p: Row): 
   const donorIds = plan.lists[channel].map(d => d.id)
   const prepared = await prepareSolicitationRun(c,{kind:runKind,id:runId(appeal.id,channel),channel,isAsk:true,donorIds})
   if (prepared.excluded.length) fail('ROUTED_APPEAL_CHANGED',stale)
-  return [...prepared.statements,...await solicitationAskStatements(c,runKind,prepared.id,donorIds,prepared)]
+  return [...prepared.statements,...await solicitationRunGuards(c,runKind,prepared.id,donorIds,prepared)]
  }))
  await commit(c,[
   guard('EXISTS(SELECT 1 FROM cf_routed_appeals WHERE id=? AND approved_at IS NULL AND content_hash=?)','ALREADY_APPROVED','This routed appeal has already been approved.',appeal.id,appeal.content_hash),
@@ -226,13 +237,23 @@ export async function routedAppealCommand(c: Context, command: string, p: Row): 
  return {id:appeal.id,status:'approved'}
 }
 
-export async function routedAppealCsv(c: Context, appealId: string, requestedChannel: string) {
+export async function routedAppealCsv(c: Context, appealId: string, requestedChannel: string, exporting = false) {
  const channel = choice(requestedChannel,routedChannels,'output'), appeal = await readRoutedAppeal(c,appealId)
  if (!appeal.approved_at) fail('NOT_APPROVED','Approve the routed preview before downloading its lists.')
  const plan = await route(c,appeal)
  if (plan.hash !== appeal.content_hash) fail('ROUTED_APPEAL_CHANGED',stale)
  const rows = plan.lists[channel]
- await commit(c,[...plan.guards,...(rows.length ? await solicitationRunGuards(c,runKind,runId(appeal.id,channel)) : [])])
+ const releaseId = runId(appeal.id,channel)
+ const checks = [...plan.guards]
+ if (rows.length && exporting) {
+  checks.push(...await solicitationAskStatements(c,runKind,releaseId,rows.map(row => row.id)),
+   event(c,'appeal.exportRouted','routed_appeal',appeal.id,null,{contentHash:plan.hash,channel,recipients:rows.length}))
+ } else if (rows.length) {
+  if (channel !== 'phone') checks.push(guard('EXISTS(SELECT 1 FROM cf_solicitation_asks WHERE kind=? AND run_id=?)',
+   'NOT_EXPORTED','Use the approved appeal’s download button to export the list.',runKind,releaseId))
+  checks.push(...await solicitationRunGuards(c,runKind,releaseId,rows.map(row => row.id)))
+ }
+ await commit(c,checks)
  if (channel === 'mail') return csv(
   ['name','address_line1','address_line2','city','state','zip','country','ask_amount'],
   rows.map(d => {

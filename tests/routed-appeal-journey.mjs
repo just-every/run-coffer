@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {csvRows,donor,run} from './harness.mjs'
+import {archive,csvRows,donor,restore,run} from './harness.mjs'
 import {prepareVerifiedMail} from './verified-mail-edge.mjs'
 
 export function routedAppealJourney() {
@@ -40,6 +40,7 @@ export function routedAppealJourney() {
   await consent([email.id,caller.id,excluded.id],'phone')
   await consent([paper.id,excluded.id],'email','withdrawn')
   await command('communication.preferences',{donorId:excluded.id,channel:'phone',version:0,topics:['events'],frequency:'unlimited',confirm:'yes'},clock)
+  await command('communication.preferences',{donorId:email.id,channel:'email',version:0,topics:['appeals'],frequency:'monthly',confirm:'yes'},clock)
   await command('solicitation.set',{donorId:restricted.id,version:0,type:'stop',startsOn:'2026-01-01'},clock)
   await command('solicitation.set',{donorId:caller.id,version:0,type:'limit',maxAsks:1,startsOn:'2026-01-01'},clock)
 
@@ -97,6 +98,16 @@ export function routedAppealJourney() {
   const usedPass = await command('appeal.approveRouted',{appealId:competing.id},{...clock,status:409})
   assert.equal(usedPass.error,'ROUTED_APPEAL_CHANGED')
   const approvedPage = await (await request(current.path,clock)).text()
+  const lastAsk = async d => (await get(`/api/coffer/donors/${d.id}`,clock)).solicitation.lastAskOn
+  for (const d of [email,paper,caller]) assert.equal(await lastAsk(d),null,'Approval alone uses no ask slot')
+  await err(current.api+'/email.csv','NOT_EXPORTED')
+  await err(current.api+'/mail.csv','NOT_EXPORTED')
+  const origin = await request('/app/actions',{
+   ...clock,method:'POST',headers:{...clock.headers,origin:'https://another-company.example','content-type':'application/x-www-form-urlencoded'},
+   raw:new URLSearchParams({command:'appeal.exportRouted',appealId:current.id,channel:'email'}).toString(),
+  })
+  assert.equal(origin.status,403)
+  assert.equal(await lastAsk(email),null)
   const files = {
    email:['name,email','Recent Email,recent.email@example.org'],
    mail:['name,address_line1,address_line2,city,state,zip,country,ask_amount','Paper Donor,32 Oak Street,,Springfield,IL,62701,US,75.00'],
@@ -104,17 +115,38 @@ export function routedAppealJourney() {
   }
   for (const [channel,expected] of Object.entries(files)) {
    const path = current.path+'/'+channel+'.csv'
-   assert.ok(approvedPage.includes(path))
-   const output = await request(path,clock)
+   assert.ok(approvedPage.includes(channel === 'phone' ? path : `name="channel" value="${channel}"`))
+   const output = channel === 'phone' ? await request(path,clock) : await submit('appeal.exportRouted',{appealId:current.id,channel})
    assert.equal(output.status,200)
    assert.match(output.headers.get('content-disposition'),/attachment/)
    assert.deepEqual(csvRows(await output.text()),expected,channel)
+   assert.deepEqual(csvRows(await (await request(path,clock)).text()),expected,`${channel} re-download`)
   }
+  assert.equal(await lastAsk(email),'2026-10-14')
+  assert.equal(await lastAsk(paper),'2026-10-14')
+  assert.equal(await lastAsk(caller),null,'Downloading the call list does not complete a call')
+  const next = await preview('Independent follow-up')
+  const followup = await get(next.api,clock)
+  assert.ok(!followup.lists.email.some(d => d.id === email.id),'An exported email uses the donor’s monthly slot')
+  assert.ok(followup.lists.phone.some(d => d.id === caller.id),'The unused call slot remains available')
   await err(current.api+'/email.csv','FORBIDDEN',403,{as:viewer.cookie})
+  await command('appeal.exportRouted',{appealId:current.id,channel:'email'},{...clock,as:viewer.cookie,status:403})
   const duplicate = await command('appeal.approveRouted',{appealId:current.id},{...clock,status:409})
   assert.equal(duplicate.error,'ALREADY_APPROVED')
 
+  const {appeal: approved} = await get(current.api,clock)
+  const backup = await archive(h,{maxParts:20})
+  await run(async other => {
+   const foreign = await other.request(current.api,clock)
+   assert.equal(foreign.status,404,'An owner cannot read an appeal from a different installation')
+   await restore(other,backup)
+   const restored = await other.get(current.api,clock)
+   assert.deepEqual(restored.appeal,approved)
+   assert.equal(restored.changed,true,'A restored postal run cannot be released with address processing disabled')
+  },{verifiedMail:true,entry:'tests/advancing-clock-worker.ts'})
   await consent([email.id],'phone','withdrawn')
   for (const channel of Object.keys(files)) await err(current.api+'/'+channel+'.csv','ROUTED_APPEAL_CHANGED')
+  const staleExport = await command('appeal.exportRouted',{appealId:current.id,channel:'email'},{...clock,status:409})
+  assert.equal(staleExport.error,'ROUTED_APPEAL_CHANGED')
  },{verifiedMail:true,entry:'tests/advancing-clock-worker.ts'})
 }

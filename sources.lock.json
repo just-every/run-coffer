@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "3353d62e1feee5ef80993adf95c5638eda819d65f2a7ccd10094dde6e0dc30f5",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "f856ec695c68576280181153139f4dee2a586b4930e9902cdebc03850de31d8f",
       "executable": false
     },
     "deploy-demo.json": {
@@ -615,7 +615,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "7075c2ede07a845e610bcb158356e785b1fcb3145bfbab57d4dea59c618cfbe9",
+      "sha256": "08aed4a2c405a7c7b5779641a4245d03a93106517885ba5e7d80bf46a4e6d429",
       "executable": false
     },
     "docs/COMMUNICATIONS.md": {
@@ -2091,7 +2091,7 @@
       "executable": false
     },
     "scripts/contract-docs.mjs": {
-      "sha256": "97edaab310218caee57e6005f7eae98bf52fef2b4b4b6dbbab21f58ac879cf9a",
+      "sha256": "723e302b6f0d19229f4725f785b7259c1ef24acc01d777291706d13e54903ba0",
       "executable": false
     },
     "scripts/delivery/base/artifact.mjs": {
@@ -3275,7 +3275,7 @@
       "executable": false
     },
     "src/coffer/appeals.ts": {
-      "sha256": "bb5a41fc1a7b38c189a4aef367592b01fef21980f6cb933e69d84ab6eacf320c",
+      "sha256": "70d7bb060deceb849f1555552553d57a9e93bb2fae9f7a56d3cad65aa0e6c32d",
       "executable": false
     },
     "src/coffer/archive-policy.d.mts": {
@@ -3363,7 +3363,7 @@
       "executable": false
     },
     "src/coffer/commands.ts": {
-      "sha256": "fb75ca0ec5726aab58145a5728c24bcb53c8ef7a055f56517c8a4cae0d7b51d7",
+      "sha256": "f2a124081cf22b3dd88ca7349306f651a8f1cc32f802654372532e773f0ded1c",
       "executable": false
     },
     "src/coffer/communications/commands.ts": {
@@ -3927,7 +3927,7 @@
       "executable": false
     },
     "src/coffer/http.ts": {
-      "sha256": "ae7735261fee9766e4d368d79f0578c3407f23c9f4c45191e2c3e0def6762a63",
+      "sha256": "f71fe0dd90dedf694098dfc6c9d1beb475cc67e0a8bbfb8826525d0ee3927271",
       "executable": false
     },
     "src/coffer/imports/context.ts": {
@@ -4779,7 +4779,7 @@
       "executable": false
     },
     "src/coffer/routed-appeals.ts": {
-      "sha256": "c60d4c71601265f5f1b3a6c16861d15c40993dbdfb7bfb799bd70e249c92aea1",
+      "sha256": "5aae29db258c7f9b1ae563cde55790b4fa6fe14109042b245573597ea0f60eaf",
       "executable": false
     },
     "src/coffer/saved-lists.ts": {
@@ -4907,7 +4907,7 @@
       "executable": false
     },
     "src/coffer/ui/appeals.ts": {
-      "sha256": "0ac0940558347fbc2b5334b1f4bb0959bed7182250f7f2c7d744cf588ed118a1",
+      "sha256": "d57898641b3360cdba1bac5e2a8a82ef2d32f582a44514e730fd9822c498d628",
       "executable": false
     },
     "src/coffer/ui/attribution.ts": {
@@ -8287,7 +8287,7 @@
       "executable": false
     },
     "tests/routed-appeal-journey.mjs": {
-      "sha256": "5ddddb5e35cde8c618e3b7ca52f15685769e1312587db9440c7b6b2d920abeb3",
+      "sha256": "2854dae28e76e7f7e53f072734723d6a8b98e08b375a5c3e4f128ee9f248615d",
       "executable": false
     },
     "tests/runtime.mjs": {

@@ -65,7 +65,7 @@ export async function audience(c: { db: D1Database; now?:string }, channel: 'ema
 }
 
 export async function appealCommand(c: Context, command: string, p: Row, selection?: {donorIds:string[];resendOf:string}): Promise<Row | undefined> {
- if (command === 'appeal.prepareRouted' || command === 'appeal.approveRouted') return routedAppealCommand(c, command, p)
+ if (command === 'appeal.prepareRouted' || command === 'appeal.approveRouted' || command === 'appeal.exportRouted') return routedAppealCommand(c, command, p)
  if (command === 'appeal.prepare') {
   const purpose=choice(p.purpose??'appeal',['appeal','newsletter'] as const,'run purpose'),isAsk=purpose==='appeal'
   const includes: {donorId:string;reason:string}[] = p.includeDonorId ? [{donorId:id(p.includeDonorId,'Included donor'),reason:text(p.includeReason,'Reason for including this donor',1000)}] : Array.isArray(p.includes)?p.includes.map((x:Row)=>({donorId:id(x.donorId,'Included donor'),reason:text(x.reason,'Reason for including this donor',1000)})):[]

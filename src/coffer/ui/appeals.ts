@@ -52,7 +52,10 @@ export async function routedAppealPage(c: Context, appealId: string) {
  const reviewed = `<p>Prepared by ${e(appeal.prepared_by_name)} on ${when(appeal.prepared_at,tz)}.${appeal.approved_at ? ` Approved by ${e(appeal.approved_by_name)} on ${when(appeal.approved_at,tz)}.` : ''}</p>`
  const groups = routedChannels.map(channel => {
   const rows = lists[channel], label = routedLabels[channel]
-  const file = appeal.approved_at && rows.length ? `<p><a class="button secondary" href="/app/appeals/routed/${e(appeal.id)}/${channel}.csv">Download ${label.toLowerCase()} (CSV)</a></p>` : ''
+  const downloadLabel = `Download ${label.toLowerCase()} (CSV)`
+  const file = !appeal.approved_at || !rows.length ? '' : channel === 'phone' ?
+   `<p><a class="button secondary" href="/app/appeals/routed/${e(appeal.id)}/${channel}.csv">${downloadLabel}</a></p>` :
+   form('appeal.exportRouted','',downloadLabel,{appealId:appeal.id,channel},'secondary')
   return box(`${label} (${rows.length})`,file + (rows.length ? `<ul class="list">${rows.map(r => `<li><a href="/app/donors/${e(r.id)}">${e(r.name)}</a><br>${e(r.destination.value)}<br><span class="muted">Last gift ${longDay(r.lastGift)} · ${money(r.askCents)}</span></li>`).join('')}</ul>` : empty('No donors assigned.')))
  }).join('')
  const exclusions = excluded.map(({id,name,reason}) => {
