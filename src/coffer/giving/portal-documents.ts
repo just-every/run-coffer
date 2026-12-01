@@ -1,7 +1,9 @@
 import { propertyHistory } from './portal-property'
 import { currentDocumentGifts } from '../acknowledgements'
 import { all, commit, event, fail, guard, one, sql, type Row } from '../db'
-import { receiptNumber, receiptText } from '../receipt-format'
+import { download } from '../print-address'
+import { giftReceiptPdf } from '../print-exports'
+import { isOnlineGiftReceipt, receiptNumber, receiptPdfFilename, receiptText } from '../receipt-format'
 import { assertReceiptMailAvailable, sendReceipt } from '../receipt-mail'
 import { box, e, hidden, money } from '../ui/common'
 import { portalContext, type PortalDonor } from './portal-identity'
@@ -20,7 +22,11 @@ export async function givingHistory(env:GivingEnv,donor:PortalDonor,saved=false)
   propertyHistory(env,donor),
   all(c,'SELECT * FROM cf_portal_copies WHERE donor_id=? ORDER BY requested_at DESC,id DESC',donor.id),
  ])
- const rows=letters.map(l=>{const lastCopy=copies.find(copy=>copy.letter_id===l.id);return `<article><h3>${e(l.kind==='statement'?`${l.statement_year} giving statement`:`Receipt ${receiptNumber(l)}`)}</h3>${l.void_reason?`<p>Void: ${e(l.void_reason)}. A corrected copy needs the organization’s approval.</p>`:`<p><a href="/giving/portal/document?letter=${encodeURIComponent(l.id)}&view=1">Read ${l.kind==='statement'?'statement':'receipt'}</a> · <a href="/giving/portal/document?letter=${encodeURIComponent(l.id)}" download>Download ${l.kind==='statement'?'statement':'receipt'}</a></p><form method="post" action="/giving/portal/copy">${hidden('letter',l.id)}${hidden('requestId',requestId())}<button>Email me a copy</button></form>`}${lastCopy?`<p>Requested copy ${e(lastCopy.delivery_status!=='pending'?lastCopy.delivery_status:lastCopy.state==='submitted'?'submitted · awaiting delivery':lastCopy.state)}.</p>`:''}</article>`}).join('')
+ const rows=letters.map(l=>{
+  const lastCopy=copies.find(copy=>copy.letter_id===l.id)
+  const name=l.kind==='statement'?'statement':'receipt', path=`/giving/portal/document?letter=${encodeURIComponent(l.id)}`
+  return `<article><h3>${e(l.kind==='statement'?`${l.statement_year} giving statement`:`Receipt ${receiptNumber(l)}`)}</h3>${l.void_reason?`<p>Void: ${e(l.void_reason)}. A corrected copy needs the organization’s approval.</p>`:`<p><a href="${path}&view=1">Read ${name}</a> · <a href="${path}" download>Download ${name}${isOnlineGiftReceipt(l)?' PDF':''}</a></p><form method="post" action="/giving/portal/copy">${hidden('letter',l.id)}${hidden('requestId',requestId())}<button>Email me a copy</button></form>`}${lastCopy?`<p>Requested copy ${e(lastCopy.delivery_status!=='pending'?lastCopy.delivery_status:lastCopy.state==='submitted'?'submitted · awaiting delivery':lastCopy.state)}.</p>`:''}</article>`
+ }).join('')
  return portalPage('Your gifts and statements',`${saved?'<p class="notice" role="status">Your copy request was submitted to the email provider. Delivery is not yet confirmed.</p>':''}${box('Receipts and year-end statements',rows||'<p>Approved documents will appear here when the organization prepares them.</p>')}${box('Your gift history',gifts.length?`<ul class="list">${gifts.map(g=>`<li>${e(g.received_on)} · ${money(g.amount_cents)} · ${e(g.fund)} · ${e(g.method)}${g.net_cents!==g.amount_cents?` · remaining after refunds or reversals: ${money(g.net_cents)}`:''}</li>`).join('')}</ul>`:'<p>No gifts are recorded on this account.</p>')}${property}<p><a href="/giving/portal">Back to your giving account</a></p>`)
 }
 async function ownDocument(env:GivingEnv,donor:PortalDonor,letterId:string){
@@ -30,11 +36,17 @@ async function ownDocument(env:GivingEnv,donor:PortalDonor,letterId:string){
  await commit(c,[currentDocumentGifts(letter.id)])
  return {c,letter}
 }
-/** A portable printable HTML copy, using only approved frozen document text.
- * It is also readable inline; the browser can save the same snapshot as PDF. */
+/** Online gift downloads use the attached PDF. Inline reads and other
+ * documents use the printable HTML snapshot. */
 export async function downloadDocument(env:GivingEnv,donor:PortalDonor,letterId:string,inline=false){
  const {c,letter}=await ownDocument(env,donor,letterId)
+ const pdf=!inline&&isOnlineGiftReceipt(letter)?await giftReceiptPdf(letter):null
  await commit(c,[currentDocumentGifts(letter.id),event(c,'portal.documentDownloaded','acknowledgement',letter.id,donor.id,{kind:letter.kind,receiptNumber:receiptNumber(letter)})])
+ if(pdf){
+  const response=download(pdf,'application/pdf',receiptPdfFilename(letter))
+  response.headers.set('x-robots-tag','noindex, nofollow')
+  return response
+ }
  const body=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(letter.subject)}</title><style>body{font:16px/1.6 system-ui,sans-serif;max-width:48rem;padding:24px;margin:auto;color:#182128}h1{font-size:1.4rem}pre{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}@page{size:letter;margin:.75in}@media print{nav{display:none}body{padding:0}}</style></head><body><nav><a href="/giving/portal/history">Back to your gifts</a><p>Use your browser’s Print menu to print or save as PDF.</p></nav><h1>${e(letter.subject)}</h1><p>${e(letter.recipient_name)}</p><pre>${e(receiptText(letter))}</pre></body></html>`
  return new Response(body,{headers:{'content-type':'text/html; charset=utf-8','content-disposition':`${inline?'inline':'attachment'}; filename="coffer-${letter.kind==='statement'?`statement-${letter.statement_year}`:`receipt-${receiptNumber(letter)}`}.html"`,'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}})
 }
@@ -57,7 +69,7 @@ export async function requestDocumentCopy(env:GivingEnv,donor:PortalDonor,data:U
   const sent=await sendReceipt(env,{...letter,attempt_id:id})
   await env.DB.batch([env.DB.prepare("UPDATE cf_portal_copies SET state='submitted',message_id=? WHERE id=? AND state='sending'").bind(sent.messageId,id),env.DB.prepare(event(c,'portal.copySubmitted','acknowledgement',letter.id,donor.id,{requestId:id}).sql).bind(...event(c,'portal.copySubmitted','acknowledgement',letter.id,donor.id,{requestId:id}).params)])
  }catch(error:any){
-  await env.DB.prepare('UPDATE cf_portal_copies SET state=? WHERE id=?').bind(['mail_rejected','mail_rate_limited'].includes(error?.code)?'rejected':'uncertain',id).run()
+  await env.DB.prepare('UPDATE cf_portal_copies SET state=? WHERE id=?').bind(['mail_rejected','mail_rate_limited','receipt_pdf_unavailable'].includes(error?.code)?'rejected':'uncertain',id).run()
   throw error
  }
 }

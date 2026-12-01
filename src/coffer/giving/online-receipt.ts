@@ -45,7 +45,7 @@ export async function sendOnlineReceipt(env: GivingEnv, giftId: string): Promise
   const receiptContext={db:env.DB,now,actor:{id:SYSTEM[0],name:SYSTEM[1],role:'owner' as const},authority:{sql:'1',params:[]}}
   await env.DB.batch((await receiptAcceptance(receiptContext,{id:letterId,attempt_id:attempt},sent.messageId)).map(s=>env.DB.prepare(s.sql).bind(...s.params)))
  } catch (error: any) {
-  const refused = ['mail_rejected', 'mail_rate_limited', 'mail_unavailable'].includes(error?.code)
+  const refused = ['mail_rejected', 'mail_rate_limited', 'mail_unavailable', 'receipt_pdf_unavailable'].includes(error?.code)
   await env.DB.prepare("UPDATE cf_acks SET route=CASE WHEN ? THEN 'print' ELSE route END,delivery_status=?,delivery_note=? WHERE id=? AND attempt_id=? AND delivery_status='sending'")
    .bind(refused ? 1 : 0, refused ? 'rejected' : 'uncertain', refused ? `The receipt email was not sent (${error?.message ?? 'mail unavailable'}). This letter is in the print batch.` : 'Email submission could not be confirmed. Check the provider before printing; Coffer will not resend automatically.', letterId, attempt).run()
  }

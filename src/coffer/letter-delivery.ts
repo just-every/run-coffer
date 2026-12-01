@@ -68,8 +68,9 @@ export async function deliveryCommand(c: Context, command: string, p: Row): Prom
    const sent = await sendReceipt(c.env, letter)
    await c.db.batch((await receiptAcceptance(c,letter,sent.messageId)).map(s=>c.db.prepare(s.sql).bind(...s.params)))
   } catch (error: any) {
-   if (['mail_rejected','mail_rate_limited'].includes(error?.code)) {
-    await c.db.prepare("UPDATE cf_acks SET route='print',delivery_status='rejected',delivery_note='The provider did not accept this email. This letter is in the print batch.' WHERE id=? AND attempt_id=? AND delivery_status='sending'").bind(l.id, attempt).run()
+   if (['mail_rejected','mail_rate_limited','receipt_pdf_unavailable'].includes(error?.code)) {
+    const note = error.code === 'receipt_pdf_unavailable' ? `${error.message} This letter is in the print batch.` : 'The provider did not accept this email. This letter is in the print batch.'
+    await c.db.prepare("UPDATE cf_acks SET route='print',delivery_status='rejected',delivery_note=? WHERE id=? AND attempt_id=? AND delivery_status='sending'").bind(note, l.id, attempt).run()
     continue
    }
    // A timeout can mean accepted by the provider. Keep an uncertain send for

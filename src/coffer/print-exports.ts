@@ -105,17 +105,27 @@ function envelopePages(pdf: PDFDocument, letters: Row[], organisation: string, f
  }
 }
 
-/** A real downloadable PDF; long letters continue without sharing recipients. */
-export async function lettersPdfResponse(letters: Row[], organisation: string, filename = 'letters.pdf', format: PrintFormat = 'letters'): Promise<Response> {
+async function printPdf(letters: Row[], heading: string, format: PrintFormat | 'receipt'): Promise<Uint8Array> {
  if (!letters.length) fail('NO_PRINTABLE_LETTERS', 'There are no letters in this selection.', 409)
- const pdf = await PDFDocument.create()
+ const pdf = await PDFDocument.create({ updateMetadata: format !== 'receipt' })
  pdf.registerFontkit(fontkit)
  const font = await pdf.embedFont(printFontBytes(), { subset: true })
- validateFont(letters, organisation, font, format)
- pdf.setTitle(format === 'labels' ? 'Avery 5160 mailing labels' : format === 'envelopes' ? '#10 envelopes' : 'Acknowledgment letters')
- pdf.setAuthor(organisation)
+ validateFont(letters, heading, font, format === 'receipt' ? 'letters' : format)
+ pdf.setTitle(format === 'labels' ? 'Avery 5160 mailing labels' : format === 'envelopes' ? '#10 envelopes' : format === 'receipt' ? 'Gift receipt' : 'Acknowledgment letters')
+ if (format !== 'receipt') pdf.setAuthor(heading)
  if (format === 'labels') labelPages(pdf, letters, font)
- else if (format === 'envelopes') envelopePages(pdf, letters, organisation, font)
- else letterPages(pdf, letters, organisation, font)
- return download(await pdf.save(), 'application/pdf', filename)
+ else if (format === 'envelopes') envelopePages(pdf, letters, heading, font)
+ else letterPages(pdf, letters, heading, font)
+ return pdf.save()
+}
+
+/** A real downloadable PDF; long letters continue without sharing recipients. */
+export async function lettersPdfResponse(letters: Row[], organisation: string, filename = 'letters.pdf', format: PrintFormat = 'letters'): Promise<Response> {
+ return download(await printPdf(letters, organisation, format), 'application/pdf', filename)
+}
+
+/** The electronic copy uses the frozen receipt text and addressee. Omit the
+ * postal block and generation timestamps so email and portal copies match. */
+export function giftReceiptPdf(letter: Row): Promise<Uint8Array> {
+ return printPdf([{ ...letter, address: null }], 'Gift receipt', 'receipt')
 }

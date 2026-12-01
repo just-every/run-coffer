@@ -43,8 +43,13 @@ const claimMappings={
   24:['partly','Card and Link use Stripe Checkout on the installation’s own account, once or on a subscription; Apple Pay is offered on eligible devices. Ordinary one-time campaign forms now offer hosted ACH with instant verification requested, current-state settlement and return reconciliation. Live ACH qualification and broader bank, wallet and PayPal acceptance remain owed (`GIVE-004`, `tests/ach-checkout-journey.mjs`).'],
   31:['partly','The native bank checkout stays pending without a gift, receipt, recognition or raised total until independently verified success; a late insufficient-funds return appends a reversal and an owned non-ask task. A predicted clearing date and live settlement qualification remain unclaimed (`GIVE-004`, `tests/ach-checkout-journey.mjs`, `tests/ach-checkout-browser.mjs`).'],
  },
+ 'RCPT-001':{
+  3:['in code','Paid online gifts with automatic receipts enabled send the approved PDF through the installation’s attachment-capable sender. The organization can also hold receipts for review in Letters (`RCPT-001`, `tests/receipt-pdf-journey.mjs`).'],
+  25:['partly','Single-use email sign-in, own approved receipt and statement downloads, provider-confirmed hosted payment update and recurring self-service are proved at 1440 and 390 pixels (`tests/portal-journey.mjs`). Donors can download the same approved PDF attached to their online gift receipt (`RCPT-001`, `tests/receipt-pdf-journey.mjs`). Ct approved mailbox denial, frozen recipient access and staff-evidenced positive regrant on 23 October. GIVE-005 remains partial: verified donor regrant requests are held for staff evidence; immediate donor activation remains a named Gap.'],
+  26:['in code','The approved online gift receipt PDF includes its receipt number, gift amount and reviewed goods-or-services wording. The email attachment matches the approved copy in the donor portal (`RCPT-001`, `tests/receipt-pdf-journey.mjs`).'],
+ },
 }
-for(const id of ids)if(claims.includes('`'+id+'`')){
+for(const id of ids)if(claimMappings[id]||claims.includes('`'+id+'`')){
  const mapping=claimMappings[id]
  if(!mapping)throw Error('A changed homepage claim needs its mapped source generator: '+id)
  claims=claims.split('\n').map(line=>{
