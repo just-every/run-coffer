@@ -5,6 +5,7 @@ import { savedLists } from '../saved-lists'
 import { welcomePanel } from '../communications/welcome-ui'
 import { repliesPanel } from '../communications/replies-ui'
 import { preferenceState } from '../communications/preferences'
+import { communicationReasons } from '../communications/preference-rules'
 import { emailConnection, providerTitle } from '../communications/connection'
 import { appealListName, sendBatch } from '../communications/commands'
 import { mangoMessage } from '../communications/mango-message'
@@ -39,7 +40,8 @@ export async function appealPage(c: Context, appealId: string) {
  const { organisation, timezone: tz } = await settings(c), boss = manager(c.actor), day = today(tz, new Date(c.now))
  const segment = JSON.parse(a.segment), postal = a.channel === 'mail', appealPath = `/app/appeals/${e(a.id)}`
  const hasLetters = postal && mailPieces.length > 0 && mailPieces.every(piece => piece.response_code)
- const consentChanged=consentChangedCount+restrictionChanged+Number(addressChanged)
+ const missingPieces = postal && segment.pieceCount !== undefined && mailPieces.length !== segment.pieceCount
+ const consentChanged=consentChangedCount+restrictionChanged+Number(addressChanged)+Number(missingPieces)
  const v = { appealId: a.id, version: a.version }, excluded = Object.entries(JSON.parse(a.excluded) as Record<string, number>).filter(([, n]) => n > 0)
  const lastAskDates=Object.entries(JSON.parse(a.segment).lastAskDates??{}).map(([day,n])=>`<li>${e(n)} at solicitation limit · Last ask ${e(day)}</li>`).join('')
  const complete=Boolean(message)&&recipients.every(r=>r.communication_id)
@@ -54,16 +56,23 @@ export async function appealPage(c: Context, appealId: string) {
  const progress=messages.length?box('Email submissions',`<ul class="list">${messages.map(m=>`<li><a href="/app/donors/${e(m.donor_id)}">${e(m.name)}</a> ${chip(m.remote_status??(m.status==='listed'?'On Mango list':m.status))}<p>${e(m.note)}</p></li>`).join('')}</ul>${boss&&conn?.provider==='mailchimp'?form('marketing.refresh','','Refresh email results'):''}`):''
  const blankReview=mergeReview.length?box('Empty appeal fields',`<p>These frozen recipients contain empty fields. Review them before approval; discard and prepare again to use corrected data or literal defaults.</p><ul>${mergeReview.map(r=>`<li><a href="/app/donors/${e(r.donorId)}">${e(r.recipientName)}</a>: ${r.fields.map((key:string)=>`<code>{{${e(key)}}}</code>`).join(', ')}</li>`).join('')}</ul>`):''
  const preview=message?box(a.status==='prepared'?'Prepared message':a.status==='discarded'?'Saved message':'Approved message',`<h3>${e(message.subject)}</h3><p class="copy" style="white-space:pre-wrap">${e(message.body)}</p>`):''
- const letterDownload = !hasLetters || mailPieces.length !== segment.pieceCount ? '' : consentChangedCount || restrictionChanged
-  ? '<p class="alert" role="alert">Recipient permission or solicitation choices changed. Prepare a new mailing to download letters.</p>'
-  : `<p><a class="button" href="${appealPath}/letters.pdf">Download letters (PDF)</a></p>`
+ let downloadWarning = ''
+ if (boss && postal && ['exported', 'sent'].includes(a.status)) {
+  const preferences = await communicationReasons(c, recipients.map(r => r.donor_id), 'mail',
+   segment.isAsk === false ? 'newsletter' : 'appeals', {kind: 'appeal', id: a.id})
+  if (missingPieces) downloadWarning = 'This mailing no longer matches the approved audience. Prepare a new appeal.'
+  else if (consentChangedCount || restrictionChanged || [...preferences.values()].some(Boolean)) downloadWarning = 'Recipient permission, status or solicitation choices changed. Prepare a new mailing to download files.'
+ }
+ const downloads = downloadWarning ? `<p class="alert" role="alert">${e(downloadWarning)}</p>`
+  : `${hasLetters ? `<p><a class="button" href="${appealPath}/letters.pdf">Download letters (PDF)</a></p>` : ''}
+    <p><a class="button${hasLetters ? ' secondary' : ''}" href="${appealPath}/recipients.csv">${postal ? 'Download mail-house CSV' : 'Download audience (CSV)'}</a></p>`
  const actions = !boss ? '<p class="muted">An owner or admin approves, exports and records appeals.</p>'
   : a.status === 'prepared' ? `<div class="actions">${consentChanged?'':form('appeal.approve', '', 'Approve this audience', v)}${form('appeal.discard', '', 'Discard', v, 'secondary')}</div>`
   : a.status === 'approved' && complete ? `<p>${listed?'Every recipient is on the Mango list. Finish the campaign in Mango below.':'Every recipient has a saved submission. Refresh email results below to check the provider’s progress.'}</p>`
-  : a.status === 'approved' && postal ? `<p>Export the approved mailing to download the letters and the mail-house CSV.</p><div class="actions">${consentChanged?'':form('appeal.export', '', 'Export mailing', v)}${form('appeal.discard', '', 'Discard', v, 'secondary')}</div>`
+  : a.status === 'approved' && postal ? `<p>Export the approved mailing to download ${hasLetters ? 'the letters and ' : ''}the mail-house CSV.</p><div class="actions">${consentChanged?'':form('appeal.export', '', 'Export mailing', v)}${form('appeal.discard', '', 'Discard', v, 'secondary')}</div>`
   : a.status === 'approved' ? `<p>${message?`Send the saved email${label?` through ${e(label)}`:''}, or export`:'Export'} the audience for your mailing tool.</p><div class="actions">${consentChanged?'':form('appeal.export', '', 'Export audience', v)}${messages.length?'':form('appeal.discard', '', 'Discard', v, 'secondary')}</div>`
-  : a.status === 'exported' ? `${letterDownload}<p><a class="button${hasLetters?' secondary':''}" href="${appealPath}/recipients.csv">Download audience (CSV)</a></p>${form('appeal.markSent', field('Sent on', 'sentOn', 'date', day, 'required'), 'Record as sent', v)}`
-  : a.status === 'sent' ? `<p>Sent on ${longDay(a.sent_on)}, recorded by ${e(a.sent_recorded_by)}. Each recipient’s history shows this appeal.</p>${letterDownload}<p><a href="${appealPath}/recipients.csv">Download audience (CSV)</a></p>` : '<p>This appeal was discarded.</p>'
+  : a.status === 'exported' ? `${downloads}${form('appeal.markSent', field('Sent on', 'sentOn', 'date', day, 'required'), 'Record as sent', v)}`
+  : a.status === 'sent' ? `<p>Sent on ${longDay(a.sent_on)}, recorded by ${e(a.sent_recorded_by)}. Each recipient’s history shows this appeal.</p>${downloads}` : '<p>This appeal was discarded.</p>'
  const inclusionPanel=inclusions.length?box('Deliberate inclusions',`<ul class="list">${inclusions.map(r=>`<li><a href="/app/donors/${e(r.donor_id)}">Open included donor</a> · ${e(r.reason)} · ${e(r.actor_name)}</li>`).join('')}</ul>`):''
  const decided = approval ? `<p>Prepared by ${e(approval.prepared_by_name)} (${e(approval.prepared_by_role)}) · approved by ${e(approval.approved_by_name)} (${e(approval.approved_by_role)}) on ${when(approval.approved_at, tz)}.</p>` : `<p>Prepared by ${e(a.prepared_by_name)} (${e(a.prepared_by_role)}) on ${when(a.prepared_at, tz)}.</p>`
  const grouped = mailPieces.length ? box('Mail pieces', `<p>${pieceCount} pieces after grouping · ${a.recipients} consenting constituents. ${segment.postagePerPieceCents===null?'Postage estimate not configured.':'Estimated postage: '+money(pieceCount*segment.postagePerPieceCents)+'.'}</p>
@@ -75,7 +84,7 @@ export async function appealPage(c: Context, appealId: string) {
     <p>${e(JSON.parse(piece.names).informal_salutation)}</p>${piece.response_code?`<p>Reply code: <code>${e(piece.response_code)}</code> · ${segment.purpose==='newsletter'?'Newsletter · no ask':`Ask: ${piece.ask_cents==null?'No prior monetary gift':money(piece.ask_cents)}`}</p>`:''}
     <p>Current members as of ${e(snapshot.asOf)}. ${snapshot.gifts.length} distinct hard-credit gifts.</p>
     ${letter ? `<details><summary>Preview letter for ${e(piece.name)}</summary>
-     <p>${e(organisation)}</p><address>${postalLines(letter).map(e).join('<br>')}</address>
+     <p>${e(segment.postalLetterhead ?? organisation)}</p><address>${postalLines(letter).map(e).join('<br>')}</address>
      <h3>${e(letter.subject)}</h3><p class="copy" style="white-space:pre-wrap;overflow-wrap:anywhere">${e(letter.body)}</p>
     </details>` : ''}</li>`
   }).join('')}</ul>`) : ''

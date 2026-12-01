@@ -40,7 +40,7 @@ const claimMappings={
  // This clause's source evidence changes without changing approved homepage copy.
  'COMM-002':{},
  'COMM-007':{
-  21:['in code','On the appeal screen staff preview one personalized letter per verified household or personal mail piece. After owner or admin approval and export, the US Letter PDF keeps one page per piece with the frozen mailing address, salutation, last-gift ask and reply code. Current permission is checked at export and PDF download. Coded replies attribute to the appeal and its results (`COMM-007`, `tests/mail-appeals-journey.mjs`).'],
+  21:['in code','On the appeal screen staff preview one personalized letter per verified household or personal mail piece. After owner or admin approval and export, the US Letter PDF keeps one page per piece with the frozen letterhead, wording, mailing address, salutation, last-gift ask and reply code. Current permission is checked at export and at each file download. Coded replies attribute to the appeal and its results (`COMM-007`, `tests/mail-appeals-journey.mjs`).'],
  },
  'GIVE-004':{
   24:['partly','Card and Link use Stripe Checkout on the installation’s own account, once or on a subscription; Apple Pay is offered on eligible devices. Ordinary one-time campaign forms now offer hosted ACH with instant verification requested, current-state settlement and return reconciliation. Live ACH qualification and broader bank, wallet and PayPal acceptance remain owed (`GIVE-004`, `tests/ach-checkout-journey.mjs`).'],

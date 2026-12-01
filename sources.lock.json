@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a1169a49ba23d13e8d42e77e8b54289fe3153430fe5c3acfd206ce6c4e3fceed",
+      "sha256": "8a076e71519411fcfb9634486c532593a21f7ac6c5df55199d7d899c62f7b937",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "561d4d64fe8728bdefac8506b341f75b26198e7b697f8b65432bfbd3e7c74788",
+      "sha256": "d09bb6e00bbf6090a77baf57a6eb178b5b3c8e27ae469330eb554e484ce7e817",
       "executable": false
     },
     "deploy-demo.json": {
@@ -615,7 +615,7 @@
       "executable": false
     },
     "docs/CLAIMS.md": {
-      "sha256": "8dfb41ed2298c17c703e818f9632463bb046343ecee72e7e374c0afc58060bdd",
+      "sha256": "45e7d6c7a408615e33ccfc2a5c0508b9286b7241bd8b724ffddf0a78b8929cc6",
       "executable": false
     },
     "docs/COMMUNICATIONS.md": {
@@ -2087,7 +2087,7 @@
       "executable": false
     },
     "scripts/contract-docs.mjs": {
-      "sha256": "0acb3a7ce60aea59c1c5ba2ca819514c38c796a77d5be920dd82bceab5ddc006",
+      "sha256": "55aa6e8e4c21fec8a367a1ae6703e84872aba2c98df86c7d059b53226209afa6",
       "executable": false
     },
     "scripts/delivery/base/artifact.mjs": {
@@ -3267,11 +3267,11 @@
       "executable": false
     },
     "src/coffer/appeal-results.ts": {
-      "sha256": "836c9f42b4703a3004b43172d656d79c8e96ea00f9cb1748aa51f770d6dc8393",
+      "sha256": "bbe7394295b93e405d22917e497fc6b88c02a2bce080b26dd01be94cd9e3e9e2",
       "executable": false
     },
     "src/coffer/appeals.ts": {
-      "sha256": "0ef37ea4fd361b39e3a5c07ec96927bbffd217988016bb1a329c4991821258c8",
+      "sha256": "a0a962be8f7d62f17c392d3310155c372497d4887c5be6c6866aaa4bca54168f",
       "executable": false
     },
     "src/coffer/archive-policy.d.mts": {
@@ -3923,7 +3923,7 @@
       "executable": false
     },
     "src/coffer/http.ts": {
-      "sha256": "1ccca4748cafdc384d620b7b38007ca47b1e8e8ede04a4b1143a374504a00fae",
+      "sha256": "ebdf4bb992a3ec773cc66913dc3df38fded268e8fd81bad60e7f04e3f6e9dc41",
       "executable": false
     },
     "src/coffer/imports/context.ts": {
@@ -4023,7 +4023,7 @@
       "executable": false
     },
     "src/coffer/mail-pieces.ts": {
-      "sha256": "3d41b766269838683ff96ce4a32c5fc1cd01522088d5ad39213b0821a5c0097f",
+      "sha256": "8e7dc452a8b5ba5b8fe9bc0230e67e55393eda8952335e58afd10baf660c6f53",
       "executable": false
     },
     "src/coffer/major-gifts.ts": {
@@ -4899,7 +4899,7 @@
       "executable": false
     },
     "src/coffer/ui/appeals.ts": {
-      "sha256": "f70936800d181aaf4f8526f5599fe4233bb31990fe43b4c23e59ff901921178b",
+      "sha256": "43d47677ebcef43b34576120b5fc250934da1799657b60843c4440082a1038f9",
       "executable": false
     },
     "src/coffer/ui/attribution.ts": {
@@ -7923,7 +7923,7 @@
       "executable": false
     },
     "tests/mail-appeals-journey.mjs": {
-      "sha256": "2940b07bbd466cd3a912f79a92f2b44d4f80e2fe27c27ef3ba4f4c0eeccb4e78",
+      "sha256": "0923395052a87549b89b7296895e2bc71924ea783da00069fe9afcc7e093c44a",
       "executable": false
     },
     "tests/mcp-browser.mjs": {

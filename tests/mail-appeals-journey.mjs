@@ -73,6 +73,8 @@ async function mailReplies(h) {
  assert.ok(preparedHtml.includes('Please include this reply code with your response: '+single.response_code))
  assert.doesNotMatch(preparedHtml,/Download letters \(PDF\)/)
  assert.equal((await h.get(apiPath+'/letters.pdf',{status:409})).error,'NOT_EXPORTED')
+ await h.command('settings.update',{...settings,organisation:'Riverbend Community Fund',version:(await h.get('/api/coffer/settings')).version})
+ assert.match(await (await h.request(appPath)).text(),/<p>Riverbend Literacy Project<\/p><address>/,'Letterhead stays as previewed when settings change before approval')
  await h.command('appealCode.define',{code:joint.response_code,name:'Duplicate'},{status:409})
  const member=await h.person('synthetic-coffer-2113@example.test'),admin=await h.person('synthetic-coffer-2114@example.test','admin')
  const agent=await h.command('agent.create',{label:'synthetic-coffer-2115'})
@@ -201,8 +203,14 @@ async function mailReplies(h) {
  assert.equal(refused.error,'CONSENT_CHANGED')
  assert.equal((await h.get('/api/coffer/appeals/'+withdrawnRun.id)).appeal.status,'approved')
  assert.equal((await h.get('/api/coffer/appeals/'+withdrawnRun.id+'/letters.pdf',{status:409})).error,'NOT_EXPORTED')
- assert.equal((await h.get(apiPath+'/letters.pdf',{status:409})).error,'CONSENT_CHANGED','A CSV export must not bypass consent when letters are downloaded later')
+ for(const file of ['letters.pdf','recipients.csv']){
+  assert.equal((await h.get(apiPath+'/'+file,{status:409})).error,'CONSENT_CHANGED','Each postal download checks current consent')
+ }
+ const withdrawnPage=await (await h.request(appPath)).text()
+ assert.match(withdrawnPage,/Prepare a new mailing to download files/)
+ assert.doesNotMatch(withdrawnPage,/Download letters \(PDF\)|Download mail-house CSV/)
  await run(async fresh=>{
+  assert.equal((await fresh.get(apiPath+'/letters.pdf',{status:404})).error,'NOT_FOUND','An owner in a separate installation cannot fetch the mailing')
   await restore(fresh,saved)
   assert.deepEqual((await fresh.get('/api/coffer/appeals/'+appeal.id)).results,corrected)
   assert.deepEqual((await fresh.get('/api/coffer/appeals/'+appeal.id)).mailPieces,frozen)
@@ -213,6 +221,40 @@ async function mailReplies(h) {
   assert.equal((await fresh.get(apiPath+'/letters.pdf',{status:409})).error,'CONTENT_CHANGED')
   assert.equal((await fresh.get('/api/coffer/appeals/'+appeal.id)).results.dollarsCents,10000,'Redaction retains non-identifying code-to-run ledger custody')
  })
+ await erasedOrganizationContact(h)
+}
+
+async function erasedOrganizationContact(h) {
+ const organization=await donor(h,'Clover Foundation',{constituentKind:'organization',organizationType:'foundation'})
+ const contact=await donor(h,'Rosa Contact')
+ await h.command('organization.contact',{donorId:organization.id,contactDonorId:contact.id,version:organization.version,role:'Director',primary:true})
+ await h.command('consent.record',{donorId:organization.id,channel:'mail',status:'granted',method:'paper form',evidence:'Organization mailing permission',capturedOn:'2025-01-01'})
+ await prepareVerifiedMail(h)
+ const appeal=await h.command('appeal.prepare',{name:'Foundation newsletter',channel:'mail',purpose:'newsletter'})
+ const path='/api/coffer/appeals/'+appeal.id
+ if(process.env.COFFER_MAIL_APPEALS_BROWSER){
+  await withBrowserWorker(h,async(context,origin)=>{
+   const page=await context.newPage(),screen=origin+'/app/appeals/'+appeal.id
+   await page.setViewportSize({width:390,height:1000})
+   await page.goto(screen)
+   await page.getByRole('button',{name:'Approve this audience'}).click()
+   await page.getByRole('button',{name:'Export mailing'}).click()
+   await page.getByRole('link',{name:'Download letters (PDF)'}).waitFor({state:'visible'})
+  })
+ }else{
+  await h.command('appeal.approve',{appealId:appeal.id,version:1})
+  await h.command('appeal.export',{appealId:appeal.id,version:2})
+ }
+ const page=(await appealPdfPages(h,path+'/letters.pdf')).find(page=>page.text.some(line=>line.text==='Clover Foundation'))
+ assert.ok(page)
+ assert.ok(page.text.some(line=>line.text==='Attn: Rosa Contact'))
+ assert.ok(page.text.some(line=>line.text==='Thank you for staying connected with our work.'))
+ assert.ok(!page.text.some(line=>line.text.includes('consider a gift')||line.text.includes('making a gift')))
+ await h.command('donor.erase',{donorId:contact.id,confirm:'ERASE'})
+ assert.ok(!(await h.get(path)).mailPieces.some(piece=>piece.name.includes('Rosa Contact')))
+ for(const file of ['letters.pdf','recipients.csv']){
+  assert.equal((await h.get(path+'/'+file,{status:409})).error,'CONTENT_CHANGED')
+ }
 }
 
 async function appealPdfPages(h,path,options){

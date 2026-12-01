@@ -150,7 +150,7 @@ import { canonicalDonor } from './donor-merge'
 import { execute } from './commands'
 import { listDonors, donorHistory } from './donors'
 import { batchDetail, batches, batchLetters, dueGifts, lettersCsv, currentLetterGiftsCondition } from './acknowledgements'
-import { appealDetail, appeals, downloadAppealLetters, recipientsCsv, recipientsOf } from './appeals'
+import { appealDetail, appeals, checkPostalDownload, downloadAppealLetters, recipientsCsv, recipientsOf } from './appeals'
 import { settings } from './settings'
 import * as imports from './imports/index'
 import { readStripe } from './imports/live-stripe'
@@ -530,7 +530,7 @@ async function eraseSingleDonor(c: Context, authority: Authority, donorId: strin
   { sql: 'DELETE FROM cf_donor_merges WHERE donor_id=?', params: [donorId] },
   { sql: 'UPDATE cf_pledge_installments SET reminder_subject=NULL,reminder_body=NULL,reminder_template_version=NULL,reminder_merge_blanks=NULL,reminder_merge_checked_at=NULL,recipient_email=NULL,recipient_contact_id=NULL,recipient_contact_version=NULL,message_id=NULL,attempt_id=NULL WHERE pledge_id IN (SELECT id FROM cf_pledges WHERE donor_id=?)', params: [placeholder] },
   { sql: 'DELETE FROM cf_donor_tokens WHERE donor_id=?', params: [donorId] },
-  {sql:"DELETE FROM cf_appeal_pieces WHERE EXISTS(SELECT 1 FROM json_each(members) WHERE value=?) OR EXISTS(SELECT 1 FROM json_each(snapshot,'$.gifts') g WHERE json_extract(g.value,'$.donorId')=?)",params:[donorId,donorId]},
+  {sql:"DELETE FROM cf_appeal_pieces WHERE EXISTS(SELECT 1 FROM json_each(members) WHERE value=?) OR EXISTS(SELECT 1 FROM json_each(snapshot,'$.gifts') g WHERE json_extract(g.value,'$.donorId')=?) OR json_extract(names,'$._attention')=?",params:[donorId,donorId,donorId]},
   {sql:'DELETE FROM cf_donor_tags WHERE donor_id=?',params:[donorId]},
   {sql:"DELETE FROM cf_ack_mail_pieces WHERE EXISTS(SELECT 1 FROM json_each(members) WHERE value=?)",params:[donorId]},
   {sql:"UPDATE cf_list_bulk_jobs SET reason='' WHERE id IN(SELECT job_id FROM cf_list_bulk_rows WHERE donor_id=?)",params:[donorId]},
@@ -763,7 +763,10 @@ async function recipientsFile(c: Context, appealId: string) {
  if (!manager(c.actor)) fail('manager_required', 'Only the owner or an admin downloads an audience.', 403)
  const { appeal } = await appealDetail(c, appealId)
  if (!['exported', 'sent'].includes(appeal.status)) fail('NOT_EXPORTED', 'Export the approved audience first.')
- return download(recipientsCsv(appeal, await recipientsOf(c, appealId),await appealPieces(c,appealId)), `coffer-appeal-${appeal.prepared_at.slice(0, 10)}`)
+ const [recipients, pieces] = await Promise.all([recipientsOf(c, appealId), appealPieces(c, appealId)])
+ const file = recipientsCsv(appeal, recipients, pieces)
+ if (appeal.channel === 'mail') await checkPostalDownload(c, appeal, pieces.length, recipients)
+ return download(file, `coffer-appeal-${appeal.prepared_at.slice(0, 10)}`)
 }
 
 async function screen(c: Context, url: URL, request: Request): Promise<Response> {

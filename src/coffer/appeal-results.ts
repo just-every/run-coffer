@@ -1,4 +1,5 @@
 import { all, one, type Row } from './db'
+import { appealPieceContactExists } from './mail-pieces'
 
 /** COMM-008: signed fund-ledger facts, never inferred tracking or delivery. */
 export async function appealResults(c: { db: D1Database }, appealId: string) {
@@ -17,7 +18,7 @@ export async function appealResults(c: { db: D1Database }, appealId: string) {
   const responded = recipients.filter(d=>responding.has(d.donor_id)).length
   const dollarsCents = entries.reduce((n,e)=>n+Number(e.amount_cents),0)
   const outcomes = await all(c,"SELECT remote_status FROM cf_communications WHERE source_kind='appeal' AND source_id=?",r.appeal_id)
-  const pieces = r.channel==='mail' ? await all(c,'SELECT id,response_code,name FROM cf_appeal_pieces WHERE appeal_id=? AND response_code IS NOT NULL ORDER BY name,id',r.appeal_id) : []
+  const pieces = r.channel==='mail' ? await all(c,`SELECT id,response_code,name FROM cf_appeal_pieces WHERE appeal_id=? AND response_code IS NOT NULL AND ${appealPieceContactExists} ORDER BY name,id`,r.appeal_id) : []
   const pieceResults=pieces.map(p=>{
    const lines=entries.filter(e=>String(e.response_code).toLowerCase()===String(p.response_code).toLowerCase()),balances=new Map<string,number>()
    for(const e of lines)balances.set(e.gift_id,(balances.get(e.gift_id)??0)+Number(e.amount_cents))
