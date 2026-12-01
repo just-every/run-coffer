@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {run,donor,reviewed} from './harness.mjs'
+import {run,donor,reviewed,archive,restore} from './harness.mjs'
 import {journeyMailEdge} from './journey-mail-edge.mjs'
 import {journeyInput} from './journey-actions.mjs'
 
@@ -57,6 +57,9 @@ export async function anniversaryJourney(){
 }
 
 export async function annualAnniversaryJourney(){
+ let saved,survivorId,expectedHistory,expectedTasks
+ const archivedTasks=rows=>rows.filter(t=>t.source_kind==='journey')
+  .map(t=>[t.id,t.donor_id,t.owner_id,t.due_on,t.is_ask,t.reason]).sort((a,b)=>a[0].localeCompare(b[0]))
  await run(async h=>{
   await reviewed(h)
   const admin=await h.person('anniversary-admin@example.test','admin')
@@ -70,6 +73,8 @@ export async function annualAnniversaryJourney(){
    return d
   }
   const eligible=await create('Emery Annual','2023-12-31')
+  const reversed=await gift(eligible,'2023-12-01')
+  await command('gift.reverse',{giftId:reversed.id,reversedOn:'2024-12-30',reason:'Corrected historical gift'})
   await gift(eligible,'2024-06-01')
   const inactive=await create('Inactive Anniversary','2023-12-31')
   const deceased=await create('Deceased Anniversary','2023-12-31')
@@ -126,5 +131,31 @@ export async function annualAnniversaryJourney(){
   const html=await page.text()
   assert.match(html,/Annual donor thank-you[\s\S]*?Giving anniversary · December 31, 2024/)
   assert.match(html,/Annual donor thank-you[\s\S]*?Giving anniversary · December 31, 2025/)
+
+  at='2026-01-01T04:59:10Z'
+  const survivor=await donor(h,'Emery Survivor',{},options())
+  survivorId=survivor.id
+  const compare=await h.get(`/api/coffer/duplicates/compare?source=${eligible.id}&target=${survivorId}`,options())
+  await command('donor.merge',{sourceDonorId:eligible.id,donorId:survivorId,sourceVersion:compare.source.version,version:compare.target.version,reason:'duplicate_record'})
+  await tick('2026-01-01T04:59:30Z')
+  expectedHistory=(await h.get('/api/coffer/donors/'+survivorId)).journeys
+  assert.deepEqual(expectedHistory.map(e=>[e.id,e.anniversary_on]),history.journeys.map(e=>[e.id,e.anniversary_on]))
+  assert.equal(expectedHistory.at(-1).status,'merged')
+  const mergedTasks=await tasks()
+  assert.equal(mergedTasks.length,2,'Merging an enrolled donor does not create another task that year')
+  assert.ok(mergedTasks.every(task=>task.donor_id===survivorId))
+  expectedTasks=archivedTasks(mergedTasks)
+  saved=await archive(h)
  },{entry:'tests/journeys-worker.ts',triggerHandlers:true})
+
+ await run(async h=>{
+  assert.deepEqual((await h.get('/api/coffer/journeys')).journeys,[])
+  assert.equal((await restore(h,saved)).phase,'complete')
+  assert.deepEqual((await h.get('/api/coffer/donors/'+survivorId)).journeys,expectedHistory)
+  assert.deepEqual(archivedTasks((await h.get('/api/coffer/tasks')).tasks),expectedTasks)
+  await h.command('donor.erase',{donorId:survivorId,confirm:'ERASE'})
+  const db=await h.mf.getD1Database('DB')
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM cf_journey_enrollments').first('n'),0)
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM cf_journey_steps').first('n'),0)
+ },{entry:'tests/journeys-worker.ts'})
 }

@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "baddd5f6b8157743c4cb58e462a492a70ffe2a849c879587cb79969cec614d81",
+      "sha256": "1f858569d63ba66c31efd6dcac935b97c93cd3ddb1f3b413191e602ebc74d733",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "160fe3dd27c066fd639d604a54510ba7ab24119268d7c0429462f8a546e0b9b6",
+      "sha256": "c1d0c18bd0b52803711a21dab3e0b5d289698339b9602099b969285b507ddff8",
       "executable": false
     },
     "deploy-demo.json": {
@@ -3399,7 +3399,7 @@
       "executable": false
     },
     "src/coffer/communications/journey-triggers.ts": {
-      "sha256": "851e770dbdde9a0fc25de89808ddae627e74affba9f98d83bd0c599344c68250",
+      "sha256": "6969a34ddddfd5056b97ebe6e2c2a8c533c8a5e880d92f9b8849ca2c83f863b4",
       "executable": false
     },
     "src/coffer/communications/journeys-ui.ts": {
@@ -3587,7 +3587,7 @@
       "executable": false
     },
     "src/coffer/donors.ts": {
-      "sha256": "ad34a9a403988813c6668269c667090bce85b802bc93fb64c917ad7f0cb80f6f",
+      "sha256": "48f7887622e7af8ef4401a0dcf0865610d070cfd3ebcf7710fdf42661a6cc9ef",
       "executable": false
     },
     "src/coffer/duplicates.ts": {
@@ -7903,7 +7903,7 @@
       "executable": false
     },
     "tests/journey-custody.mjs": {
-      "sha256": "ed86c58cfabb8f6675bcae35d3f1c93eda60da14e07745588c3fd39e00a95023",
+      "sha256": "3868281630f9be69042c6203adb768b4254ce970ac34d22d545243214b150458",
       "executable": false
     },
     "tests/journey-mail-edge.mjs": {
