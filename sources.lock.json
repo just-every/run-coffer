@@ -7403,7 +7403,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "c098c5efe69071ef1643ea1daa1d12eed85d6a98381354fc957c414114a81795",
+      "sha256": "eae02328b4369001c5dc7e11451b8eb0fa9aac62287f26999a116a9ddec95912",
       "executable": false
     },
     "tests/browser-worker.mjs": {
@@ -7447,11 +7447,11 @@
       "executable": false
     },
     "tests/clone-journey.mjs": {
-      "sha256": "cf2198ce34579bd53521049cf9a0d645622e6eadb07cb6615710af7cd07c1981",
+      "sha256": "b7cdeefe7b1a4f287f044b50ddd27fcfbf42c890abbe2fe384133c9b6df672b4",
       "executable": false
     },
     "tests/coffer.test.mjs": {
-      "sha256": "55779af34ab39718dfb0307fd050e29593dbcbae78f58f176c3156b0466dc606",
+      "sha256": "5edc01f1371a136cd630a915a749e6f2b47b444373babc49adc20c3335236e46",
       "executable": false
     },
     "tests/communication-authority-journey.mjs": {
@@ -7843,7 +7843,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "43bbb3525f14a0d61ca714026e0e7569add52d7b8f8781c9f6647a89fc5255e7",
+      "sha256": "ca941bb6de940b5745f4aba3f8dfed43c46c4d0e0014e46dbc340bf5f6b219b9",
       "executable": false
     },
     "tests/hosted-mail.test.mjs": {

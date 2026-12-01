@@ -17,7 +17,10 @@ test('API-004: MCP donor context, generated catalog documentation and preparatio
 const agentOf=async h=>{const key=await h.command('agent.create',{label:'Letters assistant'});return {key,as:{as:'',headers:{authorization:`Bearer ${key.token}`}}}}
 const consent=(h,donorIds,channel='email',status='granted',options={})=>h.command('consent.record',{donorIds,channel,status,method:'paper form',evidence:'Ticked the newsletter box on the gala RSVP card',capturedOn:'2026-03-14'},options)
 
+const setupName='Ashgrove Library and Community Outreach Foundation'
 test('sign-in, origin checks and every role boundary hold in the server handlers',()=>run(async h=>{
+ const shell=await (await h.request('/app')).text()
+ assert.ok(shell.includes(`<span data-rer-name>${setupName}</span>`))
  await h.get('/api/coffer/donors',{as:'',status:401})
  await h.command('donor.create',{name:'Ana Diaz'},{headers:{origin:'https://elsewhere.test'},status:403})
  const member=await h.person('volunteer@example.test'),m={as:member.cookie}
@@ -37,7 +40,7 @@ test('sign-in, origin checks and every role boundary hold in the server handlers
  await h.get('/api/coffer/donors',{...as,status:401})
  await h.api('/auth/operator/status',{operatorId:member.id,status:'inactive'})
  await h.get('/api/coffer/donors',{...m,status:401})
-}))
+},{brandName:setupName}))
 
 test('inherited dispatch names stay unknown without exposing Worker bindings',()=>run(async h=>{
  const reports='/api/coffer/agent/reports',member=await h.person('dispatch-member@example.test'),admin=await h.person('dispatch-admin@example.test','admin')

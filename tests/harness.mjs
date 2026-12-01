@@ -11,7 +11,7 @@ const bundles=new Map()
 // `outbound` handles additional network edges; Resend remains captured in messages.
 // `verifiedMail` adds only Smarty/Melissa network fakes; journeys explicitly prepare their real postal pass.
 // `entry` swaps the Worker under test (tests/demo-worker.ts wraps it in withDemo); `bindings` adds or overrides vars.
-export async function installation({entry='tests/worker.ts',bindings={},outbound,outboundService,handleStructuredLogs,triggerHandlers=false,verifiedMail=false,givingProtection=Boolean(bindings.STRIPE_SECRET_KEY&&outbound)}={}) {
+export async function installation({entry='tests/worker.ts',bindings={},outbound,outboundService,handleStructuredLogs,triggerHandlers=false,verifiedMail=false,brandName,givingProtection=Boolean(bindings.STRIPE_SECRET_KEY&&outbound)}={}) {
  // Giving fixtures connect the same required protection as a real installation.
  // Only the Turnstile network boundary is faked; requests still need its token.
  const givingToken='synthetic-coffer-security-token'
@@ -25,8 +25,18 @@ export async function installation({entry='tests/worker.ts',bindings={},outbound
   }
  }
  if(verifiedMail){bindings={...verifiedMailBindings,...bindings};outbound=verifiedMailOutbound(outbound);triggerHandlers=true}
- if(!bundles.has(entry))bundles.set(entry,build({entryPoints:[entry],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],target:'es2022',external:['node:*','cloudflare:*']}))
- const bundle=await bundles.get(entry)
+ const key=JSON.stringify([entry,brandName])
+ const plugins=brandName?[{
+  name:'setup-branding',
+  setup(builder){
+   builder.onLoad({filter:/\/src\/branding\.json$/},async({path})=>{
+    const branding=JSON.parse(await readFile(path,'utf8'))
+    return {contents:JSON.stringify({...branding,name:brandName}),loader:'json'}
+   })
+  },
+ }]:[]
+ if(!bundles.has(key))bundles.set(key,build({entryPoints:[entry],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],target:'es2022',external:['node:*','cloudflare:*'],plugins}))
+ const bundle=await bundles.get(key)
  const directory=await mkdtemp(join(tmpdir(),'coffer-api-')),setup=randomBytes(32).toString('hex'),messages=[]
  const secret=randomBytes(32).toString('hex')
  const options=()=>({...convertV4MiniflareOptions({unsafeTriggerHandlers:triggerHandlers,handleStructuredLogs,host:'127.0.0.1',port:Number(new URL(origin).port),modules:true,script:bundle.outputFiles[0].text,compatibilityDate:'2026-09-08',compatibilityFlags:['nodejs_compat'],d1Databases:['DB'],r2Buckets:['FILES'],bindings:{AUTH_ORIGIN:origin,OWNER_EMAIL:('owner'+String.fromCharCode(64)+'example.test'),SESSION_SECRET:secret,SETUP_TOKEN:setup,MAIL_PROVIDER:'resend',MAIL_API_KEY:'test-mail-edge',MAIL_FROM:('auth'+String.fromCharCode(64)+'example.test'),...bindings},outboundService:outboundService??(async request=>{if(outbound&&new URL(request.url).hostname!=='api.resend.com')return outbound(request);assert.equal(new URL(request.url).hostname,'api.resend.com');messages.push(await request.json());return Response.json({id:randomUUID()})})}),resourcePersistencePath:directory})
