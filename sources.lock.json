@@ -595,7 +595,7 @@
       "executable": false
     },
     "docs/backup.md": {
-      "sha256": "93004cd41ce3f2719e8fd8ad99437f7a27eee3c030ab8833c0fe5a1f3e14925e",
+      "sha256": "de6ecb9daca3e64cefcd52508b86c020e99e927d963784ebf4d1b5f672f76847",
       "executable": false
     },
     "docs/base/operator-auth/README.md": {
@@ -815,7 +815,7 @@
       "executable": false
     },
     "examples/fernleaf/README.md": {
-      "sha256": "d2f42e24f19ef919ae5f50a02de4da811152a38d2247804683053958a5ff3e4d",
+      "sha256": "3c9a9ebb59191a22c452acc287704b3e86dc4a82fdc23daef0666984fcc1c5c3",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {

@@ -66,7 +66,10 @@ A destination with a fresh owner is empty. Sample donors, campaigns, custom
 fields or gifts can make it ineligible. After import, compare the donor and
 gift counts and total, open a known original or attachment, check the custom
 field values and letter settings, and export again from the restored copy.
-Keep the source backup until those checks pass.
+For a same-revision restore with no intervening business writes, compare
+`contentHash` in the last JSON line of both archives. The archive file
+itself can differ because it includes export metadata. Keep the source
+backup until your checks pass.
 
 ## Back up and restore a hosted Coffer
 

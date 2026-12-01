@@ -67,6 +67,11 @@ systems. Use only synthetic records for this walkthrough.
   owner. Check the gift total, crew report, letter deadline and public
   campaign. Re-invite the coordinator and reapply their intended restriction.
 
+The local rehearsal merged v0.1.2 into a Fernleaf copy of v0.1.1 and checked
+the campaign, $325.25 ledger total, crew CSV, five-day deadline and sponsor
+attachment. A fresh local installation restored the same records with its
+own owner. Re-exporting produced the same archive content hash.
+
 The sample uses configuration, campaigns, custom gift fields, reports and
 letter settings. Applying it requires no changes to Coffer's core or
 migration history. The generic changes in this branch improve the procedures
