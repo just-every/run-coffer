@@ -100,8 +100,10 @@ function plainExcerpt(raw: Uint8Array): string {
    const colon = line.indexOf(':')
    if (colon > 0) headers.set(line.slice(0, colon).toLowerCase(), line.slice(colon + 1).trim())
   }
-  if (/\battachment\b/i.test(headers.get('content-disposition') ?? '')) return ''
+  const disposition = headers.get('content-disposition') ?? ''
   const type = headers.get('content-type') ?? 'text/plain', body = part.slice(split.index + split[0].length)
+  if (/^attachment(?:\s*;|\s*$)|;\s*filename(?:\*\d*\*?)?\s*=/i.test(disposition) ||
+      /;\s*name(?:\*\d*\*?)?\s*=/i.test(type)) return ''
   if (/^multipart\//i.test(type)) {
    const boundary = /\bboundary\s*=\s*(?:"([^"]+)"|([^;\s]+))/i.exec(type)
    if (!boundary || (boundary[1] ?? boundary[2]).length > 200) return ''
@@ -132,16 +134,50 @@ function messageHeaderLines(raw: Uint8Array): string[] {
  return separator ? head.slice(0, separator.index).replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/) : []
 }
 
-/** The From address, only when Cloudflare's own receiver header (always the topmost
- * Authentication-Results) says it passed DMARC. Mail services send with their own
- * envelope sender, so a donor replying through one is recognized by this instead. */
+function headerValues(lines: string[], name: string): string[] {
+ const prefix = name + ':'
+ return lines.filter(line => line.toLowerCase().startsWith(prefix)).map(line => line.slice(prefix.length).trim())
+}
+
+// Authentication-Results separates methods with semicolons outside comments
+// and quoted strings. A method-like string inside either has no authority.
+function authenticationSections(value: string): string[] {
+ const sections: string[] = []
+ let section = '', comments = 0, quoted = false
+ for (const token of value.match(/\\.|[();"\\]|[^();"\\]+/g) ?? []) {
+  if (token === '\\') return []
+  if (comments) {
+   if (token === '(') comments++
+   if (token === ')') comments--
+  } else if (!quoted && token === '(') {
+   comments++
+   section += ' '
+  } else if (!quoted && token === ')') {
+   return []
+  } else if (!quoted && token === ';') {
+   sections.push(section.trim())
+   section = ''
+  } else {
+   if (token === '"') quoted = !quoted
+   section += token
+  }
+ }
+ return comments || quoted ? [] : [...sections, section.trim()]
+}
+
+/** Trust only the first result Cloudflare prepends as the receiving MX.
+ * DMARC covers the From domain, even when the result omits header.from. */
 function authenticatedFrom(lines: string[]): string | null {
- const results = lines.find(line => /^authentication-results:/i.test(line))
- if (!results || !/^authentication-results:\s*mx\.cloudflare\.net;/i.test(results)) return null
- const domain = /;\s*dmarc=pass\b[^;]*?\bheader\.from=([^\s;]+)/i.exec(results)?.[1]?.toLowerCase()
- const from = lines.find(line => /^from:/i.test(line))?.slice(5) ?? ''
- const sender = address(/<([^<>\s]+@[^<>\s]+)>/.exec(from)?.[1] ?? from)
- return domain && /^[^@\s]+@[^@\s]+$/.test(sender) && sender.split('@')[1] === domain ? sender : null
+ const from = headerValues(lines, 'from')
+ const sender = from.length === 1 ? mailbox(from[0]) : ''
+ const top = headerValues(lines, 'authentication-results')[0]
+ if (!sender || !top) return null
+ const [service, ...methods] = authenticationSections(top)
+ if (!/^mx\.cloudflare\.net(?:\s+1)?$/i.test(service ?? '')) return null
+ const dmarc = methods.filter(method => /^dmarc\s*=/i.test(method))
+ if (dmarc.length !== 1 || !/^dmarc\s*=\s*pass(?:\s|$)/i.test(dmarc[0])) return null
+ const domains = Array.from(dmarc[0].matchAll(/(?:^|\s)header\.from\s*=\s*("[^"]*"|\S+)/gi), match => match[1].replace(/^"|"$/g, '').toLowerCase())
+ return domains.length === 0 || (domains.length === 1 && domains[0] === sender.split('@')[1]) ? sender : null
 }
 
 
@@ -178,19 +214,13 @@ async function findCommunication(message: ForwardableEmailMessage, env: Bindings
  return communication && communication.donor_id===identities[0].id && address(communication.reply_to ?? '') === destination && senders.some(sender=>sender&&[address(communication.donor_email??''),address(communication.contact_email??'')].includes(sender)) ? communication : null
 }
 
-function headerValues(lines: string[], name: string): string[] {
- const prefix = name + ':'
- return lines.filter(line => line.toLowerCase().startsWith(prefix)).map(line => line.slice(prefix.length).trim())
-}
-
 async function receivePersonalEmail(message: ForwardableEmailMessage, env: Bindings): Promise<void> {
  const raw = await readRaw(message)
  if (!raw) { message.setReject('Email exceeds the 1 MB limit.'); return }
  const lines = messageHeaderLines(raw)
- const from = headerValues(lines, 'from'), to = headerValues(lines, 'to')
- const sender = from.length === 1 ? mailbox(from[0]) : ''
+ const sender = authenticatedFrom(lines), to = headerValues(lines, 'to')
  const recipient = to.length === 1 ? mailbox(to[0]) : ''
- if (!sender || sender !== authenticatedFrom(lines)) {
+ if (!sender) {
   message.setReject('Send from your authenticated Coffer staff address.'); return
  }
  if (!recipient || recipient === sender || recipient === address(message.to) ||
@@ -204,7 +234,7 @@ async function receivePersonalEmail(message: ForwardableEmailMessage, env: Bindi
  const interactionId = 'bcc:' + await sha256(`coffer:bcc:v1\0${sender}\0${messageId[0]}`)
  const db = env.DB, timezone = (await settings({db})).timezone, now = new Date()
  const title = subject(headerValues(lines, 'subject')[0] ?? '').replace(/\s+/g, ' ')
- const excerpt = plainExcerpt(raw).slice(0, 500).trimEnd()
+ const excerpt = Array.from(plainExcerpt(raw)).slice(0, 500).join('').trimEnd()
  const notes = `Personal email · ${title}\n${excerpt || 'No plain-text excerpt is available.'}`
  // Resolve exactly one current constituent and check staff write authority
  // inside the batch. Replays keep their original record, even after erasure.

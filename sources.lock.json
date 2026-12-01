@@ -619,7 +619,7 @@
       "executable": false
     },
     "docs/COMMUNICATIONS.md": {
-      "sha256": "a17cba12b8ccf22ebfd36401ddd3f63a18361d1f19ec360d848b3fb7f45082bc",
+      "sha256": "defb50e80372602d50d671b137f3d504b9e670ebd4c79e1a0803ea00d80e6861",
       "executable": false
     },
     "docs/consent.md": {
@@ -3459,7 +3459,7 @@
       "executable": false
     },
     "src/coffer/communications/replies.ts": {
-      "sha256": "63788b264f59b3070fc9591557555236f43b61295633bf7f95fa9f82e0ca59cc",
+      "sha256": "c31051db17e01f55ae5b9197930c47e8765afbe03d0cbf505fa57816ddf7b646",
       "executable": false
     },
     "src/coffer/communications/reply-stop.ts": {
@@ -5107,7 +5107,7 @@
       "executable": false
     },
     "src/coffer/ui/more.ts": {
-      "sha256": "3bf5d6cc7a3f00708a1d376f3c1a7a641462fbfb6cb0a88f0507f998cda5878f",
+      "sha256": "b12df98a3e4ae2ccb7d8b7d0161726e7e99d07d20fdd8e3e1d2648bab9e0b354",
       "executable": false
     },
     "src/coffer/ui/move-in-checklist.ts": {
@@ -8047,7 +8047,7 @@
       "executable": false
     },
     "tests/personal-email-journey.mjs": {
-      "sha256": "a7475dcf0c2c69500fae58f99fd8bb10d2506d1711c86e4650d35e24545c2302",
+      "sha256": "e4343fa6330b37a67885a2611473f1ed35fa0a41f354268b11b811995ca906d1",
       "executable": false
     },
     "tests/pipeline.test.mjs": {
