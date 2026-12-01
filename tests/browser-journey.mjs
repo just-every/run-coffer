@@ -6,7 +6,7 @@ import {join} from 'node:path'
 // A development lead's first week, through the real pages: review the letter
 // wording, move a year of Stripe gifts in, record consent, send letters and an
 // appeal, hand an agent a key and erase a donor on request.
-export async function browserJourney(openUrl,{directory='.cache/browser',fixtures='tests/fixtures/stripe'}={}) {
+export async function browserJourney(openUrl,{setupName,directory='.cache/browser',fixtures='tests/fixtures/stripe'}={}) {
  await mkdir(directory,{recursive:true})
  const browser=await chromium.launch({headless:true,args:['--use-mock-keychain','--password-store=basic']})
  let stage='open app'
@@ -28,6 +28,7 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
   }
   const click=async name=>{await page.getByRole('button',{name,exact:true}).click();await page.waitForLoadState('domcontentloaded')}
   const go=async label=>{await page.getByRole('navigation',{name:'Main'}).getByRole('link',{name:label}).click();await page.waitForLoadState('domcontentloaded')}
+  assert.deepEqual([await page.locator('.cf-rail [data-rer-name]').innerText(),(await page.title()).split(' · ').at(-1)],[setupName,setupName+' Dev'])
   await shot('01-today')
 
   stage='settings'

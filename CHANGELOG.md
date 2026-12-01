@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 — 2026-12-01
+
+- Use the setup name in browser titles and staff adjustment emails. Wrap long names in the signed-in navigation.
+
 ## 0.1.2 — 2026-11-30
 
 Release carries the site bundle.
