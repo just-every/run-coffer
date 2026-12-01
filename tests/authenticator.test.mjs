@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHmac} from 'node:crypto'
-import {run} from './harness.mjs'
+import {archive,run} from './harness.mjs'
 import {withBrowserWorker} from './browser-worker.mjs'
 
 const email='staff@example.test'
 const settingsPath='/auth/settings/authenticator'
 const instant=new Date(Math.floor(Date.now()/900000)*900000)
 const at=seconds=>({'x-test-now':new Date(instant.getTime()+seconds*1000).toISOString()})
+const enrollmentTime=610, signInTime=640, concurrentTime=670
 
 // Generate app codes independently of the Worker implementation.
 function appCode(setupKey,seconds){
@@ -22,6 +23,10 @@ function appCode(setupKey,seconds){
 const wrongCode=(key,seconds)=>{
  const valid=new Set([-30,0,30].map(offset=>appCode(key,seconds+offset)))
  return ['000000','000001','000002','000003'].find(code=>!valid.has(code))
+}
+async function assertNotEnrolled(h,options,message){
+ const state=await h.get(settingsPath,options)
+ assert.ok(state.enabled===false&&!Object.hasOwn(state,'setupKey'),message)
 }
 function mailLink(message){
  const link=message.text.match(/https?:\/\/[^\s<>]+\/auth\/confirm\?token=[^\s<>]+/)
@@ -39,7 +44,8 @@ test('TEAM-002: staff enroll and only a fresh authenticator code opens Coffer af
   assert.equal((await h.request(settingsPath+'/start',{as:staff.cookie,method:'POST',body:{},headers:{...at(10),origin:'https://other.example.test'}})).status,403)
 
   await withBrowserWorker(h,async(context,origin)=>{
-   await context.setExtraHTTPHeaders(at(10))
+   // Age the invitation session past the existing ten-minute freshness window.
+   await context.setExtraHTTPHeaders(at(enrollmentTime))
    // Replace the harness owner cookie with the member's real invitation session.
    const [cookie]=await context.cookies()
    await context.addCookies([{...cookie,value:staff.cookie.slice(staff.cookie.indexOf('=')+1)}])
@@ -47,17 +53,32 @@ test('TEAM-002: staff enroll and only a fresh authenticator code opens Coffer af
    await page.goto(origin+'/app/more')
    await page.getByRole('link',{name:/Account security/}).click()
    await page.getByRole('button',{name:'Set up authenticator'}).click()
+   await page.getByRole('alert').filter({hasText:'Confirm your identity by email'}).waitFor()
+   await assertNotEnrolled(h,{as:staff.cookie,headers:at(enrollmentTime)},'A stale session cannot generate a setup key')
+   const beforeConfirmation=h.messages.length
+   await page.getByRole('button',{name:'Email a confirmation link'}).click()
+   await page.getByRole('status').filter({hasText:'A confirmation link is on its way'}).waitFor()
+   assert.equal(h.messages.length,beforeConfirmation+1)
+   const confirmation=mailLink(h.messages.at(-1))
+   await page.goto(origin+confirmation.pathname+confirmation.search)
+   await page.getByRole('button',{name:'Confirm',exact:true}).click()
+   await page.waitForURL(origin+settingsPath)
+   await page.getByRole('button',{name:'Set up authenticator'}).click()
    const setupKey=await page.locator('code[aria-label="Setup key"]').innerText()
    assert.ok(/^[A-Z2-7]{32}$/.test(setupKey),'A standard Base32 setup key is shown')
-   assert.deepEqual(await h.get(settingsPath,{headers:at(10)}),{enabled:false},'Another account cannot read pending enrollment')
-   await page.getByLabel('Authenticator code').fill(wrongCode(setupKey,10))
+   await assertNotEnrolled(h,{headers:at(enrollmentTime)},'Another account cannot read pending enrollment')
+   await page.getByLabel('Authenticator code').fill(wrongCode(setupKey,enrollmentTime))
    await page.getByRole('button',{name:'Enable authenticator'}).click()
    await page.getByRole('alert').filter({hasText:'That code did not work'}).waitFor()
-   await page.getByLabel('Authenticator code').fill(appCode(setupKey,10))
+   await page.getByLabel('Authenticator code').fill(appCode(setupKey,enrollmentTime))
    await page.getByRole('button',{name:'Enable authenticator'}).click()
    await page.getByRole('status').filter({hasText:'Authenticator codes are on'}).waitFor()
    assert.equal(await page.locator('code[aria-label="Setup key"]').count(),0)
-   assert.deepEqual(await h.get(settingsPath,{headers:at(10)}),{enabled:false},'Enrollment is per account')
+   await assertNotEnrolled(h,{headers:at(enrollmentTime)},'Enrollment is per account')
+   const audit=await h.get('/api/coffer/audit?action=auth.settings.authenticator&person='+encodeURIComponent(staff.id))
+   assert.equal(audit.rows.length,1,'Only successful enrollment is audited as a settings change')
+   assert.equal(audit.rows[0].subject_id,staff.id)
+   assert.ok(!JSON.stringify(audit.rows[0]).includes(setupKey),'The audit event does not expose the setup key')
    const browserCookie=async()=>{
     const session=(await context.cookies()).find(value=>value.name===cookie.name)
     return session ? session.name+'='+session.value : ''
@@ -68,7 +89,7 @@ test('TEAM-002: staff enroll and only a fresh authenticator code opens Coffer af
     await context.clearCookies()
    }
    await signOut()
-   await context.setExtraHTTPHeaders(at(40))
+   await context.setExtraHTTPHeaders(at(signInTime))
 
    async function requestLink(){
     const count=h.messages.length
@@ -86,7 +107,7 @@ test('TEAM-002: staff enroll and only a fresh authenticator code opens Coffer af
    }
    async function protectedRoutesRefuse() {
     for(const path of ['/auth/session','/api/coffer/donors']){
-     assert.equal((await h.request(path,{as:await browserCookie(),headers:at(40)})).status,401,path)
+     assert.equal((await h.request(path,{as:await browserCookie(),headers:at(signInTime)})).status,401,path)
     }
     const probe=await context.newPage()
     try {
@@ -102,14 +123,14 @@ test('TEAM-002: staff enroll and only a fresh authenticator code opens Coffer af
    const link=await requestLink()
    await openLink(link)
    await protectedRoutesRefuse()
-   await submit(wrongCode(setupKey,40))
+   await submit(wrongCode(setupKey,signInTime))
    await page.getByRole('alert').filter({hasText:'That code did not work'}).waitFor()
    await protectedRoutesRefuse()
-   const fresh=appCode(setupKey,40)
+   const fresh=appCode(setupKey,signInTime)
    await submit(fresh)
    await page.waitForURL(origin+'/app/donors')
    await page.getByRole('heading',{name:'Donors',exact:true}).waitFor()
-   const signedIn={as:await browserCookie(),headers:at(40)}
+   const signedIn={as:await browserCookie(),headers:at(signInTime)}
    assert.equal((await h.request('/api/coffer/donors',signedIn)).status,200)
    assert.equal((await h.get('/auth/session',signedIn)).operator.id,staff.id)
 
@@ -121,16 +142,18 @@ test('TEAM-002: staff enroll and only a fresh authenticator code opens Coffer af
 
    const raceMailStart=h.messages.length
    await Promise.all([1,2].map(async()=>{
-    const response=await h.request('/auth/magic-link',{as:'',headers:at(70),method:'POST',body:{email}})
+    const response=await h.request('/auth/magic-link',{as:'',headers:at(concurrentTime),method:'POST',body:{email}})
     assert.equal(response.status,202)
    }))
    assert.equal(h.messages.length,raceMailStart+2)
-   const code=appCode(setupKey,70)
+   const code=appCode(setupKey,concurrentTime)
    const responses=await Promise.all(h.messages.slice(raceMailStart).map(message=>h.request('/auth/confirm',{
-    as:'',headers:at(70),method:'POST',body:{token:mailLink(message).searchParams.get('token'),code},
+    as:'',headers:at(concurrentTime),method:'POST',body:{token:mailLink(message).searchParams.get('token'),code},
    })))
    assert.deepEqual(responses.map(response=>response.status).sort(),[303,400],'Two email links cannot spend the same code')
    assert.equal(responses.filter(response=>response.headers.has('set-cookie')).length,1)
   })
+  const [manifest]=await archive(h)
+  assert.ok(manifest.tables.every(table=>table.name!=='oa_authenticators'),'The product archive excludes authenticator credentials')
  },{entry:'tests/advancing-clock-worker.ts',bindings:{COFFER_TEST_NOW:instant.toISOString()}})
 })

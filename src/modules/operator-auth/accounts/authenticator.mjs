@@ -4,7 +4,7 @@ import { matchingTotpStep, newTotpSecret, openTotpSecret, sealTotpSecret, totpSe
 
 const enrollmentMs = 10 * 60 * 1000;
 
-export function authenticatorSettings({ config, store, clock, authenticate, limit }) {
+export function authenticatorSettings({ config, store, clock, authenticate, limit, requireFreshProof }) {
   async function current(request) {
     const actor = await authenticate(request);
     if (!actor) deny('unauthenticated', 401);
@@ -27,6 +27,7 @@ export function authenticatorSettings({ config, store, clock, authenticate, limi
     async startAuthenticator(request) {
       requirePost(request, config);
       const actor = await current(request);
+      await requireFreshProof(actor);
       const secret = await sealTotpSecret(config.SESSION_SECRET, actor.operator.id, newTotpSecret());
       const now = clock(), fence = store.actorFence(actor, now);
       const started = await store.first(`INSERT INTO oa_authenticators(operator_id,sealed_secret,pending_session_id,pending_expires_at)

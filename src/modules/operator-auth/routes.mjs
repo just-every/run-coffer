@@ -156,8 +156,8 @@ export function createAuthHandler(auth) {
       if ((authenticatorSettings || ['/auth/settings/identity', '/auth/settings/business'].includes(path)) && representation(request) === 'html') {
         const code = error instanceof AuthError ? error.code : 'auth_unavailable';
         const status = error instanceof AuthError ? error.status : 503;
-        if (authenticatorSettings && code === 'invalid_authenticator_code') {
-          try { return await authenticatorSettingsPage(auth.presentation, await auth.authenticatorSettings(request), { method: request.method, invalidCode: true }); }
+        if (authenticatorSettings && ['invalid_authenticator_code', 'step_up_required'].includes(code)) {
+          try { return await authenticatorSettingsPage(auth.presentation, await auth.authenticatorSettings(request), { method: request.method, error: code }); }
           catch { return settingsRefusalPage(request, auth.presentation, 'auth_unavailable', 503); }
         }
         if (code === 'provider_unlinked' || code === 'step_up_required') {

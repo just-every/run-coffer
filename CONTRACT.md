@@ -1153,7 +1153,7 @@ Current conservative native-member restriction: a current native owner or admin 
 
 Staff sign in with Google Workspace or Microsoft Entra ID, the owner can require it, and accounts without a provider use a second factor.
 
-Staff who use email links can enroll a time-based authenticator from Account security. After enrollment, the email link and a fresh authenticator code are both required before Coffer issues a session. Each accepted code can be used only once.
+Staff who use email links can enroll a time-based authenticator from Account security. If their sign-in proof is stale, they confirm their identity by email before generating a setup key. After enrollment, the email link and a fresh authenticator code are both required before Coffer issues a session. Each accepted code can be used only once.
 
 *Acceptance:* A browser journey with the identity edge faked signs in through an OIDC provider, is refused password-only sign-in after the owner requires SSO, and completes a second factor on a non-SSO account. In the local email-link journey, a staff member enrolls their authenticator in Account security. A fresh code opens Coffer. The email link by itself, an invalid code, and the same code submitted with another email link leave protected routes inaccessible.
 

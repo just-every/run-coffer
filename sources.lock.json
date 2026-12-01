@@ -623,7 +623,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f72677ae417335f0066a7d60003983c5d5126613d0be5cb837f63753142badbe",
+      "sha256": "0ed7356b929d5d63e0782301d70d3a38181c9a91cca66b6988fd2b88318b8aa7",
       "executable": false
     },
     "AGENTS.md": {
@@ -639,7 +639,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "249c4c52d1134d01aa44edb1814bad5ebb82fa0174776d6a910775e6e9077005",
+      "sha256": "bf5253ff1e6e119ff0bf50d098854eb800f69fbd8d34c31cbdbcf41c81dc3717",
       "executable": false
     },
     "deploy-demo.json": {
@@ -6691,7 +6691,7 @@
       "executable": false
     },
     "src/modules/operator-auth/accounts/authenticator.mjs": {
-      "sha256": "b6f596247f6a4cc94152f985047b792257a7d37602c6cb3a6632fb1110d5e995",
+      "sha256": "2b4ea1271436d7596a779f59e40952b79ffdf384db950919a5d9b6c91f8a1031",
       "executable": false
     },
     "src/modules/operator-auth/accounts/business-team.mjs": {
@@ -6823,7 +6823,7 @@
       "executable": false
     },
     "src/modules/operator-auth/authenticator-page.mjs": {
-      "sha256": "3efffbd8c0f2f108133e1e640ad577b32702ded7c0a59778de098f45f1cb744b",
+      "sha256": "473dd3b763fa3d88eaba003175ca1fed089e17e3e4b51974b38da1f3f3ea9680",
       "executable": false
     },
     "src/modules/operator-auth/branding.mjs": {
@@ -6955,7 +6955,7 @@
       "executable": false
     },
     "src/modules/operator-auth/identity/email-link/index.mjs": {
-      "sha256": "eaefb23274c2bf72b3ad24109a618e2b5efb0982d97185ea7304aa563fe6f2ad",
+      "sha256": "088ff8a1e55bc8300f5a179989a3f271c025d55ad03d5c31b029733670e79204",
       "executable": false
     },
     "src/modules/operator-auth/identity/email-link/message.mjs": {
@@ -7035,7 +7035,7 @@
       "executable": false
     },
     "src/modules/operator-auth/index.d.mts": {
-      "sha256": "08a037e48ece1dde79b09abcbd225bc10d5cf5a95c27ad9a7b9f13169987a714",
+      "sha256": "69b91e12f4806385b1c9eb8472a3349d0ae9bcafcb3494685bf0f258ee1ab9f5",
       "executable": false
     },
     "src/modules/operator-auth/index.mjs": {
@@ -7079,7 +7079,7 @@
       "executable": false
     },
     "src/modules/operator-auth/routes.mjs": {
-      "sha256": "4918cfa873719ae3ede3de54732e8f045d468dc1f6b85aad56fffc1b6735165d",
+      "sha256": "98c845d3bd1ad2ff176ceda794f40b12d3216819b5a782ad476d44533549d6a5",
       "executable": false
     },
     "src/modules/operator-auth/scheduled/definition.mjs": {
@@ -7111,7 +7111,7 @@
       "executable": false
     },
     "src/modules/operator-auth/service.mjs": {
-      "sha256": "27cddfc776617cbce4742732623cec32c67dbaedfb2a2910ed26177cd58256a8",
+      "sha256": "b3eaab053c1fa51cadaf4c45d6113648bcf30e128cc59f4b5288d3d18aee9aa7",
       "executable": false
     },
     "src/modules/operator-auth/signin/index.d.mts": {
@@ -7467,7 +7467,7 @@
       "executable": false
     },
     "tests/authenticator.test.mjs": {
-      "sha256": "88b941f56ce534314d5d272cfa269bda194b069dcdaed8d91796fa9f1c25c4fc",
+      "sha256": "68fa67bb0853cc88ccac6c8027bd1085db485e2aa2e70e79aacaf4e38f2536b1",
       "executable": false
     },
     "tests/automation-grants-journey.mjs": {

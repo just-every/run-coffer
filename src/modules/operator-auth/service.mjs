@@ -102,7 +102,7 @@ export function createOperatorAuth(options) {
     ...ownerSignIn({ config, store, clock, sessions, limit }),
     ...emailChange({ config, store, clock, authenticate, requireFreshProof }),
     ...displayNameChange({ config, store, clock, authenticate }),
-    ...authenticatorSettings({ config, store, clock, authenticate, limit }),
+    ...authenticatorSettings({ config, store, clock, authenticate, limit, requireFreshProof }),
     presentation: config.branding,
     oneClick: oneClickAccounts({ config, store, clock, sessions, authorizedLink, requireRoute, afterConfirm: admission.afterConfirm }),
     emailSignInAvailable: Boolean(mailSender),
