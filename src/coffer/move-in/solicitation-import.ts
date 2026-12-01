@@ -1,9 +1,29 @@
 import { all, event, sha256, sql, today, type Context, type Row, type Stmt } from '../db'
 import { settings } from '../settings'
-import { hasCrmPreferences } from './crm-preferences'
+import { consentChannels, hasCrmPreferences } from './crm-preferences'
 import type { Effect, Plan } from './plan'
+import type { Difference } from './reconcile'
 import { snapshot, type Kind } from './tables'
-import type { Located, ParsedCommunicationTag, ParsedImport } from './types'
+import type { Located, ParsedCommunicationTag, ParsedImport, ParsedWithdrawal } from './types'
+
+type PreferenceStatus = NonNullable<ParsedWithdrawal['status']>
+const preferenceStatuses = {granted:'grants',withdrawn:'withdrawals',unknown:'unknown'}
+
+export function channelPreferenceCounts(rows:ParsedWithdrawal[], kept:ReadonlyMap<string,PreferenceStatus> = new Map()) {
+ const counts:Record<string,number>={}
+ for(const row of rows) {
+  const key=`${row.channel}:${kept.get(row.externalId)??row.status??'withdrawn'}`
+  counts[key]=(counts[key]??0)+1
+ }
+ return counts
+}
+
+export function channelPreferenceReconciliation(source:Record<string,number>, current:Record<string,number>):Difference[] {
+ return consentChannels.flatMap(channel=>Object.entries(preferenceStatuses).map(([status,label])=>{
+  const id=`${channel}:${status}`, sourceCount=source[id]??0, cofferCount=current[id]??0
+  return {scope:'restriction',key:`${channel} ${label}`,sourceCount,cofferCount,sourceCents:null,cofferCents:0,matches:sourceCount===cofferCount}
+ }))
+}
 
 type Add=(kind:Kind,entity:Located&{externalId:string},row:Row,match?:string,donorId?:string|null,relatedId?:string|null)=>Promise<string>
 type Read=(c:Context,plan:Plan,query:string,params?:unknown[])=>Promise<Row[]>
@@ -28,6 +48,7 @@ export async function planSolicitationImports(c:Context,parsed:ParsedImport,plan
   if(held) {
    const fromSource=JSON.stringify(held)===previous.get(`solicitation:${donorId}`)
    if(preserve) {
+    if(held.type==='none')plan.clearedRestrictions.add(r.donorExternalId)
     if(!fromSource)kept(r,`Constituent ${r.donorExternalId}: keeping the current solicitation decision recorded in Coffer.`)
     else if(held.type!==r.type||held.channels!==JSON.stringify(r.channels)||held.max_asks!==r.maxAsks)conflict(r,`Constituent ${r.donorExternalId}: the source solicitation restriction changed. Review and record the current restriction on the constituent in Coffer.`)
     continue
@@ -43,6 +64,7 @@ export async function planSolicitationImports(c:Context,parsed:ParsedImport,plan
   if(held) {
    const fromSource=JSON.stringify(held)===previous.get(`consent:${held.id}`)
    if(preserve) {
+    if(held.status!==status)plan.keptPreferences.set(r.externalId,held.status)
     if(!fromSource)kept(r,`Constituent ${r.donorExternalId}: keeping the current ${r.channel} decision recorded in Coffer.`)
     else if(held.status!==status&&status!=='unknown')conflict(r,`Constituent ${r.donorExternalId}: the source ${r.channel} preference changed. Review and record the current preference on the constituent in Coffer.`)
     continue
@@ -106,8 +128,8 @@ export async function restrictionReconciliation(c:Context,source:string,report:R
  const expected=report.restrictionSource
  if(!expected)return []
  const mappings=await all(c,"SELECT source_key,native_id FROM cf_move_in_records WHERE source=? AND kind='donor'",source)
- const {sha256}=await import('../db')
- const resolved=new Map(await Promise.all((expected.donorIds as string[]).map(async key=>{const hash=await sha256(key);return [key,mappings.find(m=>m.source_key===hash)?.native_id] as const})))
+ const bySourceKey=new Map(mappings.map(row=>[row.source_key,row.native_id]))
+ const resolved=new Map(await Promise.all((expected.donorIds as string[]).map(async key=>[key,bySourceKey.get(await sha256(key))] as const)))
  const ids=JSON.stringify([...new Set(resolved.values())].filter(Boolean))
  const [actual,withdrawn]=await Promise.all([
   all(c,"SELECT donor_id FROM cf_solicitation WHERE type<>'none' AND donor_id IN (SELECT value FROM json_each(?))",ids),
@@ -116,7 +138,14 @@ export async function restrictionReconciliation(c:Context,source:string,report:R
  const restricted=new Set(actual.map(r=>r.donor_id)), channelKeys=new Set(withdrawn.map(r=>`${r.donor_id}:${r.channel}`)), anyWithdrawal=new Set(withdrawn.map(r=>r.donor_id))
  const count=(keys:string[],matches:(id:string)=>boolean)=>new Set(keys.map(key=>resolved.get(key)).filter((id):id is string=>!!id&&matches(id))).size
  const row=(key:string,count:number,actual:number)=>({scope:'restriction',key,sourceCount:count,cofferCount:actual,sourceCents:null,cofferCents:0,matches:count===actual})
- return [row('Restricted constituents',expected.donorIds.length,count(expected.donorIds,id=>restricted.has(id)||anyWithdrawal.has(id))),
-  row('Solicitation restrictions',expected.solicitationIds.length,count(expected.solicitationIds,id=>restricted.has(id))),
-  ...['email','mail','phone','sms'].map(channel=>{const sourceRows=expected.withdrawals.filter((r:Row)=>r.channel===channel);return row(`${channel} withdrawals`,sourceRows.length,count(sourceRows.map((r:Row)=>r.donorExternalId),id=>channelKeys.has(`${id}:${channel}`)))})]
+ const rows=[row('Restricted constituents',expected.donorIds.length,count(expected.donorIds,id=>restricted.has(id)||anyWithdrawal.has(id))),
+  row('Solicitation restrictions',expected.solicitationIds.length,count(expected.solicitationIds,id=>restricted.has(id)))]
+ if(report.preferenceCounts&&Array.isArray(report.previewNativeDonors)) {
+  const current=await all(c,`SELECT channel,status,count(*) AS n FROM cf_consents n
+   WHERE donor_id IN (SELECT value FROM json_each(?))
+   AND id=(SELECT MAX(id) FROM cf_consents WHERE donor_id=n.donor_id AND channel=n.channel)
+   GROUP BY channel,status`,JSON.stringify(report.previewNativeDonors))
+  return [...rows,...channelPreferenceReconciliation(report.preferenceCounts,Object.fromEntries(current.map(r=>[`${r.channel}:${r.status}`,r.n])))]
+ }
+ return [...rows,...consentChannels.map(channel=>{const sourceRows=expected.withdrawals.filter((r:Row)=>r.channel===channel);return row(`${channel} withdrawals`,sourceRows.length,count(sourceRows.map((r:Row)=>r.donorExternalId),id=>channelKeys.has(`${id}:${channel}`)))})]
 }

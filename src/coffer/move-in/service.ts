@@ -14,7 +14,7 @@ import { resolveSpreadsheetMatches } from './spreadsheet-matches'
 import { spreadsheetDefinitionUndoGuards, spreadsheetDefinitionUndoWrites } from './spreadsheet-definitions'
 import { customFields } from '../custom-fields'
 import { importedCustomWrites, customImportUndoGuards, customImportUndoWrites } from './custom-fields'
-import { communicationTagWrites, solicitationImportHistory, restrictionReconciliation } from './solicitation-import'
+import { channelPreferenceCounts, channelPreferenceReconciliation, communicationTagWrites, solicitationImportHistory, restrictionReconciliation } from './solicitation-import'
 import { manager } from '../auth'
 import { all, commit, CofferError, date, event, fail, guard, one, optional, sha256, sql, today, type Context, type Row, type Stmt } from '../db'
 import { settings } from '../settings'
@@ -68,17 +68,23 @@ export async function preview(c: Context,input: ParseInput) {
  const fileFingerprint=await contentHash({sourceSnapshot:parsed.sourceCoverage?.provider==='Blackbaud SKY'?parsed:undefined,source:input.source,files:input.files.map(f=>f.base64).sort(),noGoodsOrServices:input.noGoodsOrServices===true,solicitCodes:input.solicitCodes??null,...(hasCrmPreferences(input.source)?{crmPreferences:1}:{}),customFields:parsed.customFields,definitionMappings:parsed.definitionMappings,recurringReferences:parsed.recurringReferences,opportunities:parsed.opportunities,designations:parsed.gifts.filter(g=>g.designations).map(g=>[g.externalId,g.designations]),...(input.neonExportCurrency!==undefined?{neonExportCurrency:input.neonExportCurrency}:{}),...(input.source==='spreadsheet'?{spreadsheet:parsed.spreadsheet,...(input.deferCustomValues===true?{deferCustomValues:true}:{})}: {})})
  const id=fileFingerprint.slice(0,40)
  const prior=await one(c,'SELECT id,state,fingerprint,parts,applied_parts,redacted FROM cf_move_in_jobs WHERE file_fingerprint=?',fileFingerprint)
+ let completedReport:Row|undefined
  if(prior?.redacted)parsed.diagnostics.push({severity:'error',code:'MOVE_IN_ERASED',message:'An imported constituent was erased. This move-in cannot restore their contact or history.'})
  if(prior?.state==='completed'&&!prior.redacted){
   const held=await one(c,'SELECT report FROM cf_move_in_jobs WHERE id=?',prior.id)
-  if(JSON.parse(held!.report).sourceIndexComplete!==true)await stageSourceIndex(c,prior.id,input.source,sourceRecords(parsed))
+  const report=JSON.parse(held!.report)
+  if(report.sourceIndexComplete!==true)await stageSourceIndex(c,prior.id,input.source,sourceRecords(parsed))
+  completedReport=report
  }
  const parts=stageParts(parsed),nativeDonors=new Set<string>()
+ const keptPreferences:Plan['keptPreferences']=new Map(), clearedRestrictions:Plan['clearedRestrictions']=new Set()
  // A bad source row must not hide independent conflicts elsewhere in the files.
  if(!prior || ['reviewed','undone'].includes(prior.state)) {
   const seen=new Set(parsed.diagnostics.map(d=>`${d.code}|${d.file}|${d.sheet}|${d.row}|${d.column}|${d.message}`))
   for(const part of parts) {
    const plan=await planImport(c,part,{preview:true})
+   for(const [key,status] of plan.keptPreferences)keptPreferences.set(key,status)
+   for(const key of plan.clearedRestrictions)clearedRestrictions.add(key)
    for(const [externalId,id] of plan.donorIds){nativeDonors.add(id);const donor=part.donors.find(d=>d.externalId===externalId);if(donor)donor.expectedNativeId=id}
    for(const d of plan.diagnostics) {
     const key=`${d.code}|${d.file}|${d.sheet}|${d.row}|${d.column}|${d.message}`
@@ -87,13 +93,29 @@ export async function preview(c: Context,input: ParseInput) {
   }
  }
  const rows=compare(parsed)
- const restrictionIds=[...new Set([...(parsed.solicitations??[]),...(parsed.channelWithdrawals??[]).filter(r=>!r.status||r.status==='withdrawn')].map(r=>r.donorExternalId))]
- for(const [key,count] of [['Restricted constituents',restrictionIds.length],['Solicitation restrictions',(parsed.solicitations??[]).length],...['email','mail','phone','sms'].map(channel=>[`${channel} withdrawals`,(parsed.channelWithdrawals??[]).filter(r=>r.channel===channel&&(!r.status||r.status==='withdrawn')).length])] as [string,number][])rows.push({scope:'restriction',key,sourceCount:count,cofferCount:count,sourceCents:null,cofferCents:0,matches:true})
+ const needsAcceptance=rows.some(r=>!r.matches)||parsed.unmapped.length>0
+ const restrictions=parsed.solicitations??[], preferences=parsed.channelWithdrawals??[]
+ const isWithdrawal=(status?:string)=>!status||status==='withdrawn'
+ const restrictionIds=new Set([...restrictions,...preferences.filter(r=>isWithdrawal(r.status))].map(r=>r.donorExternalId))
+ const projectedRestrictions=restrictions.filter(r=>!clearedRestrictions.has(r.donorExternalId))
+ const projectedIds=new Set([...projectedRestrictions,...preferences.filter(r=>isWithdrawal(keptPreferences.get(r.externalId)??r.status))].map(r=>r.donorExternalId))
+ const addRestrictionCount=(key:string,sourceCount:number,cofferCount:number)=>rows.push({scope:'restriction',key,sourceCount,cofferCount,sourceCents:null,cofferCents:0,matches:sourceCount===cofferCount})
+ const preferenceCounts=hasCrmPreferences(parsed.source)?channelPreferenceCounts(preferences):undefined
+ if(completedReport?.preferenceCounts)rows.push(...await restrictionReconciliation(c,input.source,completedReport))
+ else {
+  addRestrictionCount('Restricted constituents',restrictionIds.size,[...restrictionIds].filter(id=>projectedIds.has(id)).length)
+  addRestrictionCount('Solicitation restrictions',restrictions.length,projectedRestrictions.length)
+  if(preferenceCounts)rows.push(...channelPreferenceReconciliation(preferenceCounts,channelPreferenceCounts(preferences,keptPreferences)))
+  else for(const channel of ['email','mail','phone','sms']) {
+   const count=preferences.filter(r=>r.channel===channel&&isWithdrawal(r.status)).length
+   addRestrictionCount(`${channel} withdrawals`,count,count)
+  }
+ }
  const diagnostics=ordered(parsed.diagnostics)
  const fingerprint=await contentHash({fileFingerprint,rows,diagnostics})
- const canApply=!diagnostics.some(d=>d.severity==='error'), needsAcceptance=rows.some(r=>!r.matches)||parsed.unmapped.length>0, counts=summary(parsed)
+ const canApply=!diagnostics.some(d=>d.severity==='error'), counts=summary(parsed)
  if(!prior || ['reviewed','undone'].includes(prior.state)){
-  await store(c,{id,fileFingerprint,fingerprint,source:input.source,prior,report:{...reportOf(parsed,{rows,canApply,needsAcceptance,counts,parts:canApply?parts.length:0}),...(input.source==='spreadsheet'?{spreadsheetNativeDonors:[...nativeDonors]}:{}),previewNativeDonors:[...nativeDonors],spreadsheet:parsed.spreadsheet,customFields:parsed.customFields,definitionMappings:parsed.definitionMappings,recurringReferences:parsed.recurringReferences,opportunities:parsed.opportunities,designations:parsed.gifts.filter(g=>g.designations).map(g=>[g.externalId,g.designations]),sourceColumns:parsed.sourceColumns,skyDefinitionSnapshot:parsed.definitionMappings?await skyDefinitionSnapshot(c,parsed.definitionMappings.map(m=>m.key)):undefined,customDefinitions:await customFields(c),...(parsed.columnDefinitions?.length?{customReview:await buildCustomReview(parsed.columnDefinitions,parsed.columnMappings??[],[],1)}:{})},parts:canApply?parts:[],issues:diagnostics.filter(d=>d.code!=='UNMAPPED')})
+  await store(c,{id,fileFingerprint,fingerprint,source:input.source,prior,report:{...reportOf(parsed,{rows,canApply,needsAcceptance,counts,parts:canApply?parts.length:0}),...(input.source==='spreadsheet'?{spreadsheetNativeDonors:[...nativeDonors]}:{}),previewNativeDonors:[...nativeDonors],preferenceCounts,spreadsheet:parsed.spreadsheet,customFields:parsed.customFields,definitionMappings:parsed.definitionMappings,recurringReferences:parsed.recurringReferences,opportunities:parsed.opportunities,designations:parsed.gifts.filter(g=>g.designations).map(g=>[g.externalId,g.designations]),sourceColumns:parsed.sourceColumns,skyDefinitionSnapshot:parsed.definitionMappings?await skyDefinitionSnapshot(c,parsed.definitionMappings.map(m=>m.key)):undefined,customDefinitions:await customFields(c),...(parsed.columnDefinitions?.length?{customReview:await buildCustomReview(parsed.columnDefinitions,parsed.columnMappings??[],[],1)}:{})},parts:canApply?parts:[],issues:diagnostics.filter(d=>d.code!=='UNMAPPED')})
   await stageSourceIndex(c,id,input.source,sourceRecords(parsed))
  }
  return { ...parsed, id, fingerprint, fileFingerprint, reconciliation:rows, diagnostics, counts, parts:canApply?parts.length:0,

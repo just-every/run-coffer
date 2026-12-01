@@ -27,13 +27,19 @@ export async function moveInPreferencesJourney(h,source) {
  const invalid=await post('preview',{...input,solicitCodes:{...rules,'No text outreach':{type:'withdraw',channels:['fax']}}})
  assert.equal(invalid.canApply,false)
  assert.ok(invalid.diagnostics.some(d=>d.code==='SOLICITATION_MAPPING'))
+ const overridden=await post('preview',{...input,solicitCodes:{...rules,'Do Not Mail':{type:'ignore'}}})
+ assert.equal(overridden.canApply,false)
+ assert.ok(overridden.diagnostics.some(d=>d.code==='SOLICITATION_MAPPING'&&d.message.includes('fixed meaning')))
 
  const ready=await post('preview',{...input,solicitCodes:rules})
  assert.equal(ready.canApply,true,JSON.stringify(ready.diagnostics))
  assert.equal(ready.needsAcceptance,false,JSON.stringify(ready.unmapped))
+ const reconciliation=(result,key)=>result.reconciliation.find(row=>row.key===key)
+ const counts=row=>[row.sourceCount,row.cofferCount,row.matches]
+ assert.deepEqual(counts(reconciliation(ready,'sms withdrawals')),[1,1,true])
  const page=await (await h.request('/app/move-in/crm/review?id='+ready.id)).text()
  assert.match(page,/<th>Email<\/th><th>Postal mail<\/th><th>SMS<\/th><th>Phone<\/th>/)
- assert.match(page,/Imported Preference Unknown Preferences · unknown<\/td>(?:<td data-label="[^"]+">Unknown<\/td>){4}/)
+ assert.match(page,/Imported Preference Unknown Preferences · unknown<\/td><td data-label="Email">Unknown<\/td><td data-label="Postal mail">Unknown<\/td><td data-label="SMS">Unknown<br>2025-02-03<\/td><td data-label="Phone">Unknown<\/td>/)
  assert.match(page,/No text outreach = withdraw sms/)
  assert.equal((await h.get('/api/coffer/donors')).total,0)
  if(process.env.COFFER_CRM_PREFERENCES_BROWSER)await nativeReview(h,source,csv)
@@ -56,9 +62,10 @@ export async function moveInPreferencesJourney(h,source) {
  for(const [donor,channel,status,on] of [
   ['email-out','email','withdrawn',source==='bloomerang'?'2025-02-06':appliedOn],
   ['mail-out','mail','withdrawn',appliedOn],
-  ['unknown','sms','unknown',appliedOn],
+  ['unknown','sms','unknown','2025-02-03'],
+  ['unknown','phone','unknown',appliedOn],
   ['yes','email','granted','2025-02-06'],
-  ['local','sms','withdrawn',appliedOn],
+  ['local','sms','withdrawn','2025-02-08'],
   ['flag','mail','withdrawn',appliedOn],
   ['phone-out','phone','withdrawn','2025-02-04'],
  ]) {
@@ -66,6 +73,8 @@ export async function moveInPreferencesJourney(h,source) {
   assert.deepEqual([row.status,row.method,row.captured_on],[status,source+' export',on])
   assert.ok(row.recorded_at)
  }
+ assert.match((await consent('local','sms')).evidence,/No text outreach; yes/)
+ assert.match((await consent('flag','mail')).evidence,/yes; mail opt-out: yes/)
  const stop=(await detail('stop')).solicitation
  assert.deepEqual([stop.type,stop.source_ref,stop.source_on],['stop',source+':stop',appliedOn])
  const limit=(await detail('limit')).solicitation
@@ -74,6 +83,10 @@ export async function moveInPreferencesJourney(h,source) {
  assert.deepEqual(answers((await detail('yes')).consents),{email:'granted',mail:'granted',sms:'granted',phone:'granted'})
  assert.equal((await apply(ready)).unchanged,true)
  assert.equal((await detail('yes')).consents.length,4)
+ const otherSource=source==='lgl'?'bloomerang':'lgl'
+ const other=await readFile(`tests/fixtures/move-in/preferences/${otherSource}.csv`)
+ const separate=await post('preview',{source:otherSource,files:[{name:'constituents.csv',base64:other.toString('base64')}]})
+ assert.deepEqual(separate.unmappedSolicitCodes.sort(),Object.keys(rules).sort(),'Each CRM has its own reviewed code meanings')
 
  const list=await h.command('list.save',{name:'Imported preference donors',filters:{q:'Imported Preference'}})
  async function firstAppeal(channel,eligible,withdrawn) {
@@ -96,9 +109,14 @@ export async function moveInPreferencesJourney(h,source) {
  assert.deepEqual(rerun.solicitCodes,rules,'The next upload reuses this CRM’s completed review')
  assert.ok(rerun.diagnostics.some(d=>d.code==='PREFERENCE_KEPT'&&d.message.includes('email-out')))
  assert.ok(rerun.diagnostics.some(d=>d.code==='PREFERENCE_KEPT'&&d.message.includes('solicitation')))
+ assert.deepEqual(counts(reconciliation(rerun,'email withdrawals')),[1,0,false])
+ assert.deepEqual(counts(reconciliation(rerun,'Solicitation restrictions')),[2,1,false])
  await staff('yes','mail','withdrawn')
  const edited={email:(await detail('email-out')).consents,mail:(await detail('yes')).consents,stop:(await detail('stop')).solicitation}
  await apply(rerun)
+ const checked=(await h.get(route+'/journal?id='+rerun.id)).job.check_report
+ assert.deepEqual(counts(checked.rows.find(row=>row.key==='mail withdrawals')),[2,3,false])
+ assert.deepEqual(counts(checked.rows.find(row=>row.key==='email grants')),[8,9,false])
  assert.deepEqual((await detail('email-out')).consents,edited.email)
  assert.deepEqual((await detail('yes')).consents,edited.mail)
  assert.deepEqual((await detail('stop')).solicitation,edited.stop)

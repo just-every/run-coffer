@@ -15,7 +15,6 @@ export function readCrmPreferences(r:SourceRow,out:ParsedImport) {
   const field=channel+'Preference', raw=r.get(field), optOut=r.get(channel+'OptOut')
   const status=normalizeLabel(raw), flag=normalizeLabel(optOut)
   const withdrawn=yes.includes(flag)
-  const dateField=field+'Date', sourceOn=r.peek(dateField)?r.date(dateField):withdrawn&&restrictionDate?restrictionDate:sharedDate
   let answer:ParsedWithdrawal['status']
   if(yes.includes(status)||['granted','optedin'].includes(status))answer='granted'
   else if(no.includes(status)||['withdrawn','optedout'].includes(status))answer='withdrawn'
@@ -23,9 +22,12 @@ export function readCrmPreferences(r:SourceRow,out:ParsedImport) {
   else if(raw)r.error('CHANNEL_PREFERENCE','Export yes, no or unknown for this channel.',field)
   if(withdrawn)answer='withdrawn'
   else if(optOut&&!no.includes(flag))r.error('CHANNEL_PREFERENCE','Export yes or no for this opt-out flag.',channel+'OptOut')
-  if(!answer||!donorExternalId)continue
+  const dateField=field+'Date', hasChannelDate=!!r.peek(dateField)
+  if((!answer&&!hasChannelDate)||!donorExternalId)continue
+  const sourceOn=hasChannelDate?r.date(dateField):withdrawn&&restrictionDate?restrictionDate:sharedDate
+  const codes=withdrawn?[...(raw?[raw]:[]),`${channel} opt-out: ${optOut}`]:[raw||'unknown']
   out.channelWithdrawals!.push({location:r.location,externalId:`preference:${channel}:${donorExternalId}`,donorExternalId,channel,sourceOn,
-   codes:withdrawn?[`${channel} opt-out: ${optOut}`]:[raw],status:answer})
+   codes,status:answer??'unknown'})
  }
 }
 
@@ -45,6 +47,7 @@ export function completeCrmPreferences(out:ParsedImport) {
   if(withdrawal){
    withdrawals.delete(key)
    if(!withdrawal.sourceOn&&answer?.status==='withdrawn')withdrawal.sourceOn=answer.sourceOn
+   if(answer)withdrawal.codes=[...new Set([...withdrawal.codes,...answer.codes])]
    return withdrawal
   }
   return answer??{location:donor.location,externalId:`preference:${key}`,donorExternalId:donor.externalId,channel,sourceOn:'',codes:['unknown'],status:'unknown'}

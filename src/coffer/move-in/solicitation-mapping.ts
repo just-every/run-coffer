@@ -21,8 +21,17 @@ export function reviewedSolicitCodes(configured:unknown,out:ParsedImport) {
    ['stop','ignore'].includes(rule.type)||rule.type==='tag'&&code.length<=100||
    (rule.type==='channels'||rule.type==='withdraw')&&Array.isArray(rule.channels)&&rule.channels.length>0&&rule.channels.every((channel:ConsentChannel)=>consentChannels.includes(channel))||
    rule.type==='limit'&&Number.isSafeInteger(rule.maxAsks)&&rule.maxAsks>=1&&rule.maxAsks<=10000)
-  if(valid)mappings.push([code,rule])
-  else out.diagnostics.push({severity:'error',code:'SOLICITATION_MAPPING',message:`Invalid mapping for “${code}”. Tags can be up to 100 characters and rolling limits must be from 1 to 10,000.`})
+  if(!valid) {
+   out.diagnostics.push({severity:'error',code:'SOLICITATION_MAPPING',message:`Invalid mapping for “${code}”. Tags can be up to 100 characters and rolling limits must be from 1 to 10,000.`})
+   continue
+  }
+  const key=normalizeLabel(code)
+  const standard=hasCrmPreferences(out.source)&&Object.hasOwn(known,key)?known[key]:undefined
+  if(standard&&(standard.type!==rule.type||!same(standard.channels,rule.channels))) {
+   out.diagnostics.push({severity:'error',code:'SOLICITATION_MAPPING',message:`Remove the mapping for “${code}”. This standard source code already has a fixed meaning.`})
+   continue
+  }
+  mappings.push([code,rule])
  }
  out.solicitCodes=Object.fromEntries(mappings)
 }
@@ -36,7 +45,8 @@ export function sourceRestrictions(r:SourceRow,out:ParsedImport) {
  if(stopFlag&&!directStop&&!['no','n','false','0'].includes(stopFlag))r.error('SOLICITATION_CODE','Export yes or no for the Do Not Solicit flag.','stopSolicitation')
  if(!raw&&!directStop)return
  if(!donorExternalId){r.error('SOLICITATION_DONOR','Restriction needs a constituent ID.','donorId');return}
- const sourceOn=r.peek('restrictionDate')?r.date('restrictionDate'):''
+ const sourceOn=r.peek('restrictionDate')?r.date('restrictionDate'):
+  hasCrmPreferences(out.source)&&r.peek('preferenceDate')?r.date('preferenceDate'):''
  const configured=out.solicitCodes??{}
  const codes=[...new Set([...(Object.hasOwn(configured,raw)?[raw]:raw.split(/[;,|\r\n]+/)),...(directStop?['Do Not Solicit']:[])].map(s=>s.trim()).filter(Boolean))].sort()
  let stop=directStop,limit:number|null=null
