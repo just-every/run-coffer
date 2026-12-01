@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {run, donor, reviewed} from './harness.mjs'
-import {recognitionEdges, giveRecognition} from './recognition-edge.mjs'
+import {form, recognitionEdges, giveRecognition} from './recognition-edge.mjs'
 
 const csv=(name,rows)=>({name,base64:Buffer.from(rows.map(r=>r.join(',')).join('\r\n')).toString('base64')})
 
@@ -104,4 +104,93 @@ export async function giftRulesJourney() {
   if(new URL(request.url).hostname==='hooks.slack.com'){assert.equal(request.method,'POST');assert.equal(request.headers.get('content-type'),'application/json');notices.push(await request.json());return new Response('ok',{status:200})}
   return edge.outbound(request)
  }})
+}
+
+export async function firstGiftWelcomeJourney() {
+ const edge=recognitionEdges()
+ await run(async h=>{
+  const settings=await reviewed(h)
+  const manager=await h.person('synthetic-welcome-manager@example.test')
+  const owner=(await h.get('/auth/session')).operator.id
+  const portfolio=await h.command('portfolio.save',{name:'Welcome calls',managerId:manager.id,untouchedDays:30})
+  const day=new Intl.DateTimeFormat('en-CA',{timeZone:settings.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
+  const state=()=>h.get('/api/coffer/gift-rules')
+  const tasks=async()=> (await h.get('/api/coffer/tasks')).tasks
+  const record=(donorId,receivedOn=day)=>h.command('gift.record',{donorId,amount:'25',receivedOn,method:'check',fund:'Unrestricted',goods:'none'})
+  const consent=(d,status)=>h.command('consent.record',{donorIds:[d.id],channel:'phone',status,method:'verbal',evidence:'Synthetic phone preference',capturedOn:day})
+  const prepare=async name=>{
+   const email=name.toLowerCase().replaceAll(' ','.')+'@example.test'
+   const d=await donor(h,name,{email,phone:'2025550142'})
+   await h.command('portfolio.assign',{donorId:d.id,portfolioId:portfolio.id})
+   await consent(d,'granted')
+   return {...d,name,email}
+  }
+
+  const rulesPage=await h.request('/app/gift-rules')
+  assert.equal(rulesPage.status,200)
+  assert.match(await rulesPage.text(),/value="first_call">First gift → welcome call/)
+  const saved=await h.request('/app/actions',form({command:'giftRule.save',kind:'first_call',name:'Welcome new donors'}))
+  assert.equal(saved.status,303,await saved.text())
+  const rule=(await state()).rules.find(r=>r.kind==='first_call')
+  assert.equal(rule.published_at,null)
+  const before=await prepare('Synthetic Before Publication')
+  await record(before.id)
+  assert.equal((await tasks()).length,0,'An unpublished rule creates no calls')
+
+  const publishInput={ruleId:rule.id,version:rule.version}
+  await h.command('giftRule.publish',publishInput,{status:400})
+  const publication=await h.request('/app/actions',form({command:'giftRule.publish',...publishInput,reviewed:'yes'}))
+  assert.equal(publication.status,303,await publication.text())
+  const duplicate=await h.command('giftRule.save',{kind:'first_call',name:'Second welcome rule'})
+  const conflict=await h.command('giftRule.publish',{ruleId:duplicate.id,version:duplicate.version,reviewed:'yes'},{status:409})
+  assert.equal(conflict.error,'WELCOME_RULE_PUBLISHED')
+  await record(before.id,'2000-01-01')
+  assert.equal((await tasks()).length,0,'Publishing does not turn a backdated repeat gift into a first gift')
+
+  await h.api('/api/coffer/giving/campaigns',{name:'Welcome campaign',slug:'autumn-reading',description:'Synthetic campaign',fund:'Unrestricted',goal:'10000'})
+  const first=await prepare('Synthetic First Welcome')
+  await h.command('solicitation.set',{donorId:first.id,version:0,type:'stop',startsOn:'2000-01-01'})
+  const values={name:first.name,email:first.email,amount:'250'}
+  const given=await giveRecognition(h,values)
+  const [task,...extra]=await tasks()
+  assert.equal(extra.length,0)
+  assert.equal(task.donor_id,first.id)
+  assert.equal(task.owner_id,manager.id)
+  assert.equal(task.task_kind,'call')
+  assert.equal(task.is_ask,0,'Do-not-solicit donors can receive stewardship calls')
+  const [firing]=(await state()).firings
+  assert.equal(firing.action,'first_call')
+  assert.equal(firing.task_id,task.id)
+  assert.equal(firing.gift_id,task.gift_id)
+  const callList=await h.request('/app/calls',{as:manager.cookie})
+  assert.equal(callList.status,200)
+  const html=await callList.text()
+  assert.match(html,/Synthetic First Welcome/)
+  assert.match(html,/First-gift welcome call \(stewardship\)/)
+  assert.match(html,/Not an ask/)
+  const others=await h.get('/api/coffer/tasks?owner='+owner)
+  assert.equal(others.tasks.length,0)
+
+  assert.equal((await h.request('/giving/thanks?session_id='+given.sessionId)).status,200)
+  assert.deepEqual((await tasks()).map(t=>t.id),[task.id],'Payment replay creates no duplicate call')
+  await giveRecognition(h,{...values,amount:'10'})
+  assert.deepEqual((await tasks()).map(t=>t.id),[task.id],'A later gift creates no welcome call')
+
+  const withdrawn=await prepare('Synthetic Withdrawn Welcome')
+  await consent(withdrawn,'withdrawn')
+  await giveRecognition(h,{name:withdrawn.name,email:withdrawn.email,amount:'25'})
+  assert.deepEqual((await tasks()).map(t=>t.id),[task.id],'A donor who withdrew phone consent gets no call on their first gift')
+  await consent(withdrawn,'granted')
+  await record(withdrawn.id)
+  assert.deepEqual((await tasks()).map(t=>t.id),[task.id],'Restoring consent does not make the next gift first')
+  assert.equal((await state()).firings.length,1)
+
+  const stockDonor=await donor(h,'Synthetic First Stock Welcome')
+  const stock=await h.command('contribution.record',{donorId:stockDonor.id,kind:'stock',symbol:'SYN',shares:'10',highPrice:'12',lowPrice:'8',receivedOn:day,goods:'none'})
+  await record(stockDonor.id)
+  const stockTasks=(await tasks()).filter(t=>t.donor_id===stockDonor.id)
+  assert.equal(stockTasks.length,1,'A cash gift after a stock gift creates no new welcome call')
+  assert.equal(stockTasks[0].owner_id,owner,'An unassigned donor falls back to the owner')
+  assert.equal((await state()).firings.find(f=>f.task_id===stockTasks[0].id).gift_id,stock.id)
+ },{bindings:{STRIPE_SECRET_KEY:'synthetic-welcome-stripe'},outbound:edge.outbound})
 }

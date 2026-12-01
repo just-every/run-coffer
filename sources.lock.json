@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "7b90f043a48de0963624a4a4e571e05a6180e0f7e02e3f052c5088bb60fc3e85",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "9e15ac8206e861c9aceb72b81c5df44d442b017573c32b26400393cf149f2d81",
       "executable": false
     },
     "deploy-demo.json": {
@@ -1636,6 +1636,10 @@
     },
     "migrations/core/0194_coffer_shop_refund_holds.sql": {
       "sha256": "f09669fed2b25106c4fe431166b7e5bd34703e599be5e872488224c116e9bdef",
+      "executable": false
+    },
+    "migrations/core/0195_coffer_first_gift_welcome.sql": {
+      "sha256": "3c30d28016ec090592949177d535e66765ce63aa4117a2bc02fba30ba7cdb7fa",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3687,7 +3691,7 @@
       "executable": false
     },
     "src/coffer/gift-rules.ts": {
-      "sha256": "edf486389880703f9b097d68b26bc6fe4aac7d45f67aa6b1be0c857f3f400f3e",
+      "sha256": "b8f4d855e18e7ff287e8562d30e4624f7630eab38fcd6d451d4de1252c5fc0ea",
       "executable": false
     },
     "src/coffer/gift-splits.ts": {
@@ -4703,7 +4707,7 @@
       "executable": false
     },
     "src/coffer/relationship-owner.ts": {
-      "sha256": "86cf33d4a54fb991161cb81ea11fa2a044c8e65d78abf74cbe19e8b65756b1c8",
+      "sha256": "39829b310b044bfaf72cb4034ed2655a7d0aad6f7a40ecd829381ef407ed9d81",
       "executable": false
     },
     "src/coffer/report-authority.ts": {
@@ -4831,7 +4835,7 @@
       "executable": false
     },
     "src/coffer/solicitation-tasks.ts": {
-      "sha256": "829677a838d1decd708ebc56cb8aafc039d6f64e8ade94e0f5153f1916858946",
+      "sha256": "e7926262fe828e831b1369c8697c0a1fd17a3d900e2c91ebdd02d668651bc68a",
       "executable": false
     },
     "src/coffer/solicitation.ts": {
@@ -5035,7 +5039,7 @@
       "executable": false
     },
     "src/coffer/ui/gift-rules.ts": {
-      "sha256": "22be9a7d38692ef255503f0dbaec0dd6e30e531850ff981817422da5c7a63599",
+      "sha256": "f7e05c834a93f8aa90af359ac2310023110bea4aa2685814486e53f06f8ce83c",
       "executable": false
     },
     "src/coffer/ui/gift-selection.ts": {
@@ -5103,7 +5107,7 @@
       "executable": false
     },
     "src/coffer/ui/more.ts": {
-      "sha256": "be4a8b70d509fa1a7d4e87d33a08133793f5cdda549ece8eb73e73ad5001ed1b",
+      "sha256": "da170a19db09b64f6c4e677407e97a4bfab3b280e419f99ca77e60c5bfb69535",
       "executable": false
     },
     "src/coffer/ui/move-in-checklist.ts": {
@@ -7451,7 +7455,7 @@
       "executable": false
     },
     "tests/coffer.test.mjs": {
-      "sha256": "55779af34ab39718dfb0307fd050e29593dbcbae78f58f176c3156b0466dc606",
+      "sha256": "b9d3b3e24cf20a417aeb503591777fa414ac37a4857e328f376d5b8ff41f33e9",
       "executable": false
     },
     "tests/communication-authority-journey.mjs": {
@@ -7799,7 +7803,7 @@
       "executable": false
     },
     "tests/gift-rules-journey.mjs": {
-      "sha256": "e7db781239e656b193dd910ded6f42e7565695cb8994a4ca89adee1ec14324eb",
+      "sha256": "306785bfc56409e22629b2c126e3a377ae95c49f3b26e298f9b2b967df1e8384",
       "executable": false
     },
     "tests/giving-form-browser.mjs": {

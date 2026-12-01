@@ -2,11 +2,14 @@ import type { Bindings } from '../auth.server'
 import { requireRole } from './auth'
 import { all, choice, commit, event, fail, guard, id, integer, newId, one, sql, text, today, type Context, type Row, type Stmt } from './db'
 import { amount } from './money'
+import { routingOwnerQuery } from './relationship-owner'
 import { settings } from './settings'
+import { phoneNotWithdrawn } from './solicitation-tasks'
 
 export interface GiftRulesEnv extends Bindings { GIFT_RULE_SLACK_URL?: string }
-const kinds = ['amount_call', 'first_tag', 'fund_notify'] as const
+const kinds = ['amount_call', 'first_tag', 'fund_notify', 'first_call'] as const
 const providers = ['slack'] as const
+const publishedVersion = 'EXISTS(SELECT 1 FROM cf_gift_rules WHERE id=? AND version=? AND published_at IS NOT NULL)'
 
 /** Slack incoming webhook protocol: https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/
  * Destinations are private installation settings, never accepted in a rule or
@@ -52,6 +55,9 @@ export async function giftRulesCommand(c: Context, command: string, p: Row): Pro
   if (command === 'giftRule.publish' && p.reviewed !== true && p.reviewed !== 'yes') fail('REVIEW_REQUIRED', 'Review the action and authorize it before publishing.', 400)
   rule = { ...existing, version: version + 1, published_at: command === 'giftRule.publish' ? c.now : null, published_by: command === 'giftRule.publish' ? c.actor.id : null }
   if (command === 'giftRule.publish' && rule.kind === 'fund_notify') destination(c.env, rule.provider)
+  if (command === 'giftRule.publish' && rule.kind === 'first_call') checks.push(guard(
+   "NOT EXISTS(SELECT 1 FROM cf_gift_rules WHERE kind='first_call' AND published_at IS NOT NULL AND id<>?)",
+   'WELCOME_RULE_PUBLISHED', 'Pause the published welcome call rule before publishing another.', rule.id))
  }
  if (rule.owner_id) checks.push(guard("EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin','member'))", 'OWNER_CHANGED', 'Choose an active staff member for the call.', rule.owner_id))
  const columns = ['id','version','name','kind','minimum_cents','owner_id','tag','fund','provider','published_at','published_by','created_at']
@@ -61,6 +67,22 @@ export async function giftRulesCommand(c: Context, command: string, p: Row): Pro
   event(c, command, 'gift_rule', rule.id, null, { version: rule.version, kind: rule.kind, reviewed: command === 'giftRule.publish' }),
  ])
  return rule
+}
+
+/** Row order within each ledger preserves recording order even for batched
+ * gifts. Across ledgers use the recorded instant, with monetary gifts first on a tie. */
+function welcomeCall(c: Context, gift: Row, rule: Row, taskId: string, dueOn: string, owns: string, token: string): Stmt {
+ return sql(`INSERT INTO cf_call_tasks(id,donor_id,source_key,source_kind,reason,amount_cents,owner_id,due_on,created_at,is_ask,gift_id)
+  SELECT ?,?,?,'gift','First-gift welcome call (stewardship).',0,owner.id,?,?,0,?
+  FROM (${routingOwnerQuery}) owner
+  WHERE ${owns} AND ${publishedVersion} AND ${phoneNotWithdrawn}
+  AND NOT EXISTS(SELECT 1 FROM cf_gifts prior WHERE prior.donor_id=? AND prior.kind='gift'
+   AND CASE WHEN ?='gift' THEN prior.rowid<(SELECT rowid FROM cf_gifts WHERE id=?) ELSE prior.created_at<=? END)
+  AND NOT EXISTS(SELECT 1 FROM cf_in_kind_gifts prior WHERE prior.donor_id=?
+   AND CASE WHEN ?='in_kind' THEN prior.rowid<(SELECT rowid FROM cf_in_kind_gifts WHERE id=?) ELSE prior.created_at<? END)
+  ON CONFLICT(source_key) DO NOTHING`, taskId, gift.donor_id, `gift-rule:welcome:${gift.donor_id}`, dueOn, c.now,
+  gift.kind === 'gift' ? gift.id : null, gift.donor_id, gift.donor_id, gift.id, token, rule.id, rule.version, gift.donor_id,
+  gift.donor_id, gift.kind, gift.id, gift.created_at, gift.donor_id, gift.kind, gift.id, gift.created_at)
 }
 
 /** Explicitly called only after a committed live gift. Imported targets never
@@ -80,22 +102,37 @@ export async function runGiftRules(env: GiftRulesEnv, giftId: string): Promise<v
   all(c, 'SELECT fund FROM cf_gift_allocations WHERE gift_id=?', gift.id),
  ])
  const token = newId(), owns = 'EXISTS(SELECT 1 FROM cf_gift_rule_arrivals WHERE gift_id=? AND token=?)'
- const writes: Stmt[] = [guard("EXISTS(SELECT 1 FROM cf_contribution_ledger g JOIN cf_donors d ON d.id=g.donor_id WHERE g.id=? AND d.erased_at IS NULL AND d.constituent_status='active') AND NOT EXISTS(SELECT 1 FROM cf_gifts WHERE reverses=?)", 'GIFT_CHANGED', 'The gift or donor changed during rule processing.', gift.id, gift.id), sql('INSERT OR IGNORE INTO cf_gift_rule_arrivals VALUES(?,?,?)', gift.id, token, c.now)]
+ const writes: Stmt[] = [guard(`EXISTS(SELECT 1 FROM cf_contribution_ledger g JOIN cf_donors d ON d.id=g.donor_id
+  WHERE g.id=? AND d.id=? AND d.erased_at IS NULL AND d.constituent_status='active'
+  AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=d.id)) AND NOT EXISTS(SELECT 1 FROM cf_gifts WHERE reverses=?)`,
+  'GIFT_CHANGED', 'The gift or donor changed during rule processing.', gift.id, gift.donor_id, gift.id), sql('INSERT OR IGNORE INTO cf_gift_rule_arrivals VALUES(?,?,?)', gift.id, token, c.now)]
  const notices: Row[] = []
  for (const rule of rules) {
-  if (!(rule.kind === 'amount_call' ? gift.rule_amount_cents >= rule.minimum_cents : rule.kind === 'first_tag' ? !otherGift : allocations.length ? allocations.some(a => a.fund === rule.fund) : gift.fund === rule.fund)) continue
-  // Recheck first-recorded-gift eligibility in the action transaction too.
-  const ruleOwns = rule.kind === 'first_tag' ? `${owns} AND NOT EXISTS(SELECT 1 FROM cf_gifts WHERE donor_id=? AND kind='gift' AND rowid<COALESCE((SELECT rowid FROM cf_gifts WHERE id=?),9223372036854775807)) AND NOT EXISTS(SELECT 1 FROM cf_in_kind_gifts WHERE donor_id=? AND id<>?)` : owns
-  const ruleParams = rule.kind === 'first_tag' ? [gift.id, token, gift.donor_id, gift.id, gift.donor_id, gift.id] : [gift.id, token]
-  // Configuration must still be exactly the published human-reviewed version.
-  writes.push(guard('EXISTS(SELECT 1 FROM cf_gift_rules WHERE id=? AND version=? AND published_at IS NOT NULL)', 'RULE_CHANGED', 'A published gift rule changed during gift processing.', rule.id, rule.version))
-  const taskId = rule.kind === 'amount_call' ? newId() : null
+  if (rule.kind === 'amount_call' && gift.rule_amount_cents < rule.minimum_cents) continue
+  if (rule.kind === 'first_tag' && otherGift) continue
+  if (rule.kind === 'fund_notify' && !(allocations.length ? allocations.some(a => a.fund === rule.fund) : gift.fund === rule.fund)) continue
+  let ruleOwns = owns
+  const ruleParams = [gift.id, token]
+  const taskId = rule.kind === 'amount_call' || rule.kind === 'first_call' ? newId() : null
   const dueAt = new Date(Date.parse(gift.created_at) + 48 * 3600000).toISOString()
+  if (rule.kind === 'first_call') {
+   writes.push(welcomeCall(c, gift, rule, taskId!, today(s.timezone, new Date(dueAt)), owns, token))
+   ruleOwns += ' AND EXISTS(SELECT 1 FROM cf_call_tasks WHERE id=?)'
+   ruleParams.push(taskId!)
+  } else {
+   // Configuration must still be exactly the published human-reviewed version.
+   writes.push(guard(publishedVersion, 'RULE_CHANGED', 'A published gift rule changed during gift processing.', rule.id, rule.version))
+  }
+  if (rule.kind === 'first_tag') {
+   // Recheck first-recorded-gift eligibility in the action transaction too.
+   ruleOwns += ' AND NOT EXISTS(SELECT 1 FROM cf_gifts WHERE donor_id=? AND kind=\'gift\' AND rowid<COALESCE((SELECT rowid FROM cf_gifts WHERE id=?),9223372036854775807)) AND NOT EXISTS(SELECT 1 FROM cf_in_kind_gifts WHERE donor_id=? AND id<>?)'
+   ruleParams.push(gift.donor_id, gift.id, gift.donor_id, gift.id)
+  }
   const activeOwner = rule.kind !== 'amount_call' || !!await one(c, "SELECT id FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin','member')", rule.owner_id)
-  if (taskId && activeOwner) writes.push(guard("EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin','member'))", 'OWNER_CHANGED', 'The gift rule call owner changed.', rule.owner_id))
+  if (rule.kind === 'amount_call' && activeOwner) writes.push(guard("EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin','member'))", 'OWNER_CHANGED', 'The gift rule call owner changed.', rule.owner_id))
   writes.push(sql(`INSERT INTO cf_gift_rule_firings(rule_id,gift_id,rule_version,action,status,task_id,due_at,created_at)
    SELECT ?,?,?,?,?,?,?,? WHERE ${ruleOwns}`, rule.id, gift.id, rule.version, rule.kind, !activeOwner ? 'owner_unavailable' : rule.kind === 'fund_notify' ? 'sending' : 'complete', activeOwner ? taskId : null, taskId ? dueAt : null, c.now, ...ruleParams))
-  if (taskId && activeOwner) writes.push(sql(`INSERT INTO cf_call_tasks(id,donor_id,source_key,source_kind,reason,amount_cents,owner_id,due_on,created_at,is_ask)
+  if (rule.kind === 'amount_call' && activeOwner) writes.push(sql(`INSERT INTO cf_call_tasks(id,donor_id,source_key,source_kind,reason,amount_cents,owner_id,due_on,created_at,is_ask)
    SELECT ?,?,?,'gift',?,?,?,?,?,0 WHERE ${ruleOwns} AND EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin','member'))`, taskId, gift.donor_id, `gift-rule:${rule.id}:${gift.id}`, `Thank-you call: ${rule.name}. Call deadline: ${dueAt}`, gift.rule_amount_cents, rule.owner_id, today(s.timezone, new Date(dueAt)), c.now, ...ruleParams, rule.owner_id))
   if (rule.kind === 'first_tag') writes.push(sql(`INSERT OR IGNORE INTO cf_donor_rule_tags SELECT ?,?,?,?,? WHERE ${ruleOwns}`, gift.donor_id, rule.tag, rule.id, gift.id, c.now, ...ruleParams))
   writes.push(sql(`INSERT INTO cf_events(at,actor_id,actor_name,actor_role,action,subject_kind,subject_id,donor_id,detail)
