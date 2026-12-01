@@ -1192,6 +1192,12 @@
       "name": "core-0195_coffer_routed_appeals.sql",
       "sha256": "eeeb0df3dbb1dde26c5273fb26cd6dabb270fb789269ed70a201f2063b35c147",
       "sql": "-- Retain the review and decision. Contact details are rebuilt only while they\n-- still match the reviewed audience.\nCREATE TABLE cf_routed_appeals (\n id TEXT PRIMARY KEY,\n name TEXT NOT NULL,\n call_before TEXT NOT NULL,\n content_hash TEXT NOT NULL,\n prepared_at TEXT NOT NULL,\n prepared_by_name TEXT NOT NULL,\n approved_at TEXT,\n approved_by_name TEXT,\n postal_pass_id TEXT\n);\nALTER TABLE cf_ncoa_runs ADD COLUMN consumed_routed_appeal_id TEXT REFERENCES cf_routed_appeals(id);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0196_coffer_routed_appeal_indexes.sql",
+      "sha256": "207ed12ad29e1aa51a5d0bc929046b7746e0592c229e083e0eeee340c6cbb907",
+      "sql": "-- Routed reviews check every active contact and the remaining balance of the\n-- latest gift. Index those lookups for a full constituent roster.\nCREATE INDEX cf_contact_active_donor ON cf_contact_points(donor_id,id) WHERE active=1;\nCREATE INDEX cf_payment_gift ON cf_payment_entries(gift_id) WHERE gift_id IS NOT NULL;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

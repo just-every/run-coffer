@@ -35,7 +35,7 @@ const channelLabels = {email:'Email', mail:'Mail', phone:'Phone'}
 async function routedAppealsPanel(c: Context, day: string) {
  const saved = await routedAppeals(c)
  return box('Route one appeal', form('appeal.prepareRouted',
-  `${field('Appeal name','name','text','','required maxlength="200"')}
+  `${field('Routed appeal name','name','text','','required maxlength="200"')}
   ${field('Prioritize calls for last gifts on or before','callBefore','date',callPriorityDate(day),`max="${day}"`)}
   <p>Donors with an older gift qualify for a call first. For other donors, Coffer tries email, then mail, then phone. Every route requires current permission and a usable contact.</p>
   <p>For the print batch, <a href="/app/addresses">complete an address pass</a> before preparing the preview.</p>`,

@@ -9,6 +9,8 @@ async function checkRoutedAppealBrowser(h,clock,path,files) {
   await context.setExtraHTTPHeaders(clock.headers)
   const page = await context.newPage()
   await page.goto(origin+'/app/appeals')
+  assert.equal(await page.getByLabel('Routed appeal name',{exact:true}).count(),1)
+  assert.equal(await page.getByLabel('Appeal name',{exact:true}).count(),1)
   await page.getByRole('link',{name:'Autumn appeal, reviewed'}).click()
   assert.equal(new URL(page.url()).pathname,path)
   for (const width of [1440,390]) {

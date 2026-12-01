@@ -851,7 +851,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "bbac6914e493444e94434fa4d5be805eb8b601c55999a2615eb7068b8a043c5e",
+      "sha256": "9aa59d4f70a4f22a76ddcff0eb3dda4d68cfa9e5b0cac7b63e2d863c09f45272",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1640,6 +1640,10 @@
     },
     "migrations/core/0195_coffer_routed_appeals.sql": {
       "sha256": "eeeb0df3dbb1dde26c5273fb26cd6dabb270fb789269ed70a201f2063b35c147",
+      "executable": false
+    },
+    "migrations/core/0196_coffer_routed_appeal_indexes.sql": {
+      "sha256": "207ed12ad29e1aa51a5d0bc929046b7746e0592c229e083e0eeee340c6cbb907",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -4907,7 +4911,7 @@
       "executable": false
     },
     "src/coffer/ui/appeals.ts": {
-      "sha256": "466d508539b969c9659b265d0d5995189c59edca2164a0c140e6582ede5b6c6d",
+      "sha256": "c689c4c5725801f1ee2acf84b9cce94edb83063a075a495ac5e2a30485637b81",
       "executable": false
     },
     "src/coffer/ui/attribution.ts": {
@@ -8287,7 +8291,7 @@
       "executable": false
     },
     "tests/routed-appeal-journey.mjs": {
-      "sha256": "ed365bf44245b310d626edbad02b673e17b1fcaf05271a669aef255fd70a45a1",
+      "sha256": "4f5bec174ff01c76613051811c9d854d228e80ee488f255880429f7d0551d959",
       "executable": false
     },
     "tests/runtime.mjs": {
