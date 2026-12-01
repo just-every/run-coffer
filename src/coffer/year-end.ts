@@ -73,6 +73,13 @@ export async function prepareStatements(c: Context, p: Row, internal: { original
   return (await import('./household-statements')).prepareHouseholdStatement(c, year, householdId,undefined,{emailType:p.emailType||undefined,addressType:p.addressType||undefined,interactionId:p.interactionId||undefined})
  }
  if (!s.reviewed_at || !s.organisation || !s.ein) fail('SETTINGS_UNREVIEWED', 'A person must review and save the organization name and letter wording in Settings before letters are prepared.')
+ const basis=choice(p.onePiecePer??(donorId?'constituent':'household'),['household','constituent','gift'] as const,'one piece per')
+ // A household can have giving history solely under a deceased member. The
+ // household naming review and delivery checks still apply before freezing it.
+ const survivorRecipient = basis==='household' ? `d.constituent_status='deceased' AND EXISTS(
+  SELECT 1 FROM cf_donors survivor WHERE survivor.household_id=d.household_id
+  AND survivor.erased_at IS NULL AND survivor.constituent_status='active'
+  AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=survivor.id))` : '0'
  // January can prepare the reviewed subjects while another donor or
  // household waits for benefit facts. A held subject's statement is never
  // truncated: every eligible gift is included when a person resolves the hold.
@@ -82,21 +89,25 @@ export async function prepareStatements(c: Context, p: Row, internal: { original
   AND (held.goods='unknown' OR held.goods_cents>held.net_cents)
   AND NOT EXISTS(SELECT 1 FROM cf_contribution_types typed WHERE typed.gift_id=held.id AND typed.kind='daf')
   AND NOT EXISTS(SELECT 1 FROM cf_gifts reversed WHERE reversed.reverses=held.id))`
- const basis=choice(p.onePiecePer??(donorId?'constituent':'household'),['household','constituent','gift'] as const,'one piece per')
  const postage=p.postagePerPiece?amount(p,'postagePerPiece','Postage per piece',{allowZero:true}):null
  const delivery = {emailType:p.emailType||undefined,addressType:p.addressType||undefined,interactionId:p.interactionId||undefined}
  const scope = [`${year}-01-01`, `${year}-12-31`, donorId, donorId]
  const group = basis==='household' ? 'd.household_id' : 'NULL'
  const recipient = basis==='household' ? 'COALESCE(d.household_id,d.id)' : 'd.id'
- const eligible = `EXISTS(SELECT 1 FROM cf_gift_balances g WHERE g.donor_id=d.id AND ${ELIGIBLE})`
+ const eligible = `(d.constituent_status='active' OR (${survivorRecipient}))
+  AND EXISTS(SELECT 1 FROM cf_gift_balances g WHERE g.donor_id=d.id AND ${GIFTS})`
  const namesReviewed = 'NOT EXISTS(SELECT 1 FROM cf_households h WHERE h.id=d.household_id AND h.survivor_review=1)'
  const reviewed = scheduled ? `AND ${benefitsReviewed} AND ${namesReviewed}` : ''
  // A discarded scheduled copy stays handled for automation. Staff may deliberately
  // prepare a replacement. The existing document history makes the queue resumable.
+ // Match the hard-credit donors frozen in each household piece even after they move.
+ const coversDonor = (donor: string) => `(a.donor_id=${donor} OR (a.household_id IS NOT NULL
+  AND EXISTS(SELECT 1 FROM json_each(a.statement_gifts) gift WHERE json_extract(gift.value,'$.donor_id')=${donor})))`
  const pending = `NOT EXISTS(SELECT 1 FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id
   WHERE b.kind='statement' AND b.statement_year=${year} AND (b.status<>'discarded'${scheduled?" OR b.prepared_by_id='coffer-automation:statements'":''})
-  AND (a.donor_id=d.id OR a.household_id=d.household_id
-   ${basis==='household'?'OR a.donor_id IN (SELECT id FROM cf_donors WHERE household_id=d.household_id)':''}))`
+  AND (${coversDonor('d.id')}
+   ${basis==='household'?`OR a.household_id=d.household_id
+    OR EXISTS(SELECT 1 FROM cf_donors member WHERE member.household_id=d.household_id AND ${coversDonor('member.id')})`:''}))`
  const queue = `FROM cf_donors d WHERE ${eligible} ${reviewed} ${donorId?'':`AND ${pending}`}`
  const noMoreRecipients = (ids: string[]) => guard(`NOT EXISTS(SELECT 1 ${queue}
   AND ${recipient} NOT IN (SELECT value FROM json_each(?)))`,
@@ -109,7 +120,8 @@ export async function prepareStatements(c: Context, p: Row, internal: { original
  const page = recipients.slice(0, nextHousehold < 0 ? BATCH_RECIPIENTS : nextHousehold)
  const hasMore = page.length < recipients.length
  // Inactive and deceased constituents get no statement; they are counted under that reason.
- const held = await all(c, `SELECT d.constituent_status AS status,count(DISTINCT d.id) AS n FROM cf_gift_balances g JOIN cf_donors d ON d.id=g.donor_id WHERE ${GIFTS} AND d.constituent_status<>'active' GROUP BY d.constituent_status`, ...scope)
+ const held = await all(c, `SELECT d.constituent_status AS status,count(DISTINCT d.id) AS n FROM cf_gift_balances g JOIN cf_donors d ON d.id=g.donor_id
+  WHERE ${GIFTS} AND d.constituent_status<>'active' AND NOT (${survivorRecipient}) GROUP BY d.constituent_status`, ...scope)
  const excluded = Object.fromEntries(held.map(r => [r.status, r.n]))
  if(scheduled){
   const holds=await one(c,`SELECT
@@ -204,7 +216,7 @@ export async function prepareStatements(c: Context, p: Row, internal: { original
    'GIFTS_CHANGED','Gifts or donor details changed while preparing the statements. Prepare again.',snapshots,...scope),
   guard(`NOT EXISTS(SELECT 1 FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id
    WHERE b.kind='statement' AND b.statement_year=? AND b.status<>'discarded'
-    AND a.donor_id IN (SELECT value FROM json_each(?)) AND (? IS NULL OR a.void_reason IS NULL))`,
+    AND EXISTS(SELECT 1 FROM json_each(?) d WHERE ${coversDonor('d.value')}) AND (? IS NULL OR a.void_reason IS NULL))`,
   'STATEMENT_EXISTS', STATEMENT_EXISTS, year, donorIds, original?.id??null),
   sql(`INSERT INTO cf_ack_batches(id,version,status,content_hash,letters,total_cents,settings_version,prepared_by_id,prepared_by_name,prepared_by_role,prepared_at,kind,statement_year,one_piece_per,postage_per_piece_cents)
    VALUES(?,1,'prepared',?,?,?,?,?,?,?,?,'statement',?,?,?)`, batchId, hash, letters.length, total, s.version, c.actor.id, c.actor.name, c.actor.role, c.now, year,basis,postage),

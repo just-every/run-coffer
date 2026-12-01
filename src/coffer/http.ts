@@ -824,7 +824,7 @@ async function screen(c: Context, url: URL, request: Request): Promise<Response>
  if(invoicePath)return printPledgeInvoice(await pledgeInvoice(c,decodeURIComponent(invoicePath[1])))
  let m = path.match(/^\/app\/donors\/([^/]+)$/)
  if (m) { const view = await donorPage(c, m[1], url); return show(view.title, view.body) }
- if (path === '/app/letters') return show('Acknowledgement letters', await lettersPage(c))
+ if (path === '/app/letters') return show('Acknowledgement letters', await lettersPage(c, Number(url.searchParams.get('page'))))
  if ((m = path.match(/^\/app\/letters\/([^/]+)$/))) return show('Letter batch', await batchPage(c, m[1]))
  if ((m=path.match(/^\/app\/single-letters\/([^/]+)(?:\/(print|letters\.pdf|merge\.zip|merge\.docx))?$/))) {
   if(!manager(actor))fail('FORBIDDEN','Only the owner or an admin produces letters.',403)

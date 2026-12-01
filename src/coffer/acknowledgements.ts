@@ -127,8 +127,8 @@ export function lettersCsv(letters:Row[],pieces?:Row[]) {
   letters.map(l => { const a = l.address ? JSON.parse(l.address) : {}; return [receiptNumber(l), l.recipient_name, l.recipient_email, a.line1, a.line2, a.city, a.region, a.postalCode, a.country, l.received_on, (l.amount_cents / 100).toFixed(2), l.subject, receiptText(l)] }))
 }
 
-export async function batches(c: { db: D1Database }) {
- return all(c, "SELECT b.*,(SELECT count(*) FROM cf_acks a WHERE a.batch_id=b.id AND a.delivery_status='delivered') AS delivered,(SELECT count(*) FROM cf_acks a WHERE a.batch_id=b.id AND a.route='print' AND a.printed_at IS NULL) AS to_print FROM cf_ack_batches b ORDER BY CASE status WHEN 'prepared' THEN 0 WHEN 'approved' THEN 1 WHEN 'exported' THEN 2 ELSE 3 END, prepared_at DESC LIMIT 100")
+export async function batches(c: { db: D1Database }, limit = 100, offset = 0) {
+ return all(c, "SELECT b.*,(SELECT count(*) FROM cf_acks a WHERE a.batch_id=b.id AND a.delivery_status='delivered') AS delivered,(SELECT count(*) FROM cf_acks a WHERE a.batch_id=b.id AND a.route='print' AND a.printed_at IS NULL) AS to_print FROM cf_ack_batches b ORDER BY CASE status WHEN 'prepared' THEN 0 WHEN 'approved' THEN 1 WHEN 'exported' THEN 2 ELSE 3 END, prepared_at DESC, b.id DESC LIMIT ? OFFSET ?", limit, offset)
 }
 export async function batchDetail(c: { db: D1Database }, batchId: string) {
  const batch = await one(c, 'SELECT * FROM cf_ack_batches WHERE id=?', batchId)

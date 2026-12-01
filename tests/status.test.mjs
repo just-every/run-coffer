@@ -110,7 +110,7 @@ test('DONOR-012: deceased and inactive constituents leave every send, task and s
   assert.match(piece.body,/\$200\.00/)
 
   // Individual year-end statements leave both out, counted by reason.
-  const year=await h.command('ack.prepareStatements',{year:2024});assert.equal(year.letters,1);assert.deepEqual(year.excluded,{deceased:1,inactive:1})
+  const year=await h.command('ack.prepareStatements',{year:2024,onePiecePer:'constituent'});assert.equal(year.letters,1);assert.deepEqual(year.excluded,{deceased:1,inactive:1})
 
   // A gift still being receipted is addressed to the surviving household or the estate, never the deceased; inactive gifts are held.
   await gift(john,'300',today);await gift(dan,'300',today);await gift(ruth,'300',today)

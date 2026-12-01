@@ -13,10 +13,10 @@ export function annualStatementBatchesJourney() {
  return run(async h => {
   await reviewed(h)
   const expected = new Map()
-  // Five hundred individual pieces and one household piece for two gift-makers.
+  // The 501 pieces include a two-gift-maker household and a surviving household.
   const people = []
-  for (let offset = 0; offset < 500; offset += 10) {
-   people.push(...await Promise.all(Array.from({length: 10}, async (_, index) => {
+  for (let offset = 0; offset < 499; offset += 10) {
+   people.push(...await Promise.all(Array.from({length: Math.min(10, 499 - offset)}, async (_, index) => {
     const person = await donor(h, `Annual donor ${offset + index + 1}`, {email: null})
     const early = await record(h, person.id, '2025-02-01', '10')
     const late = await record(h, person.id, '2025-12-31', '15')
@@ -31,6 +31,15 @@ export function annualStatementBatchesJourney() {
   const secondGift = await record(h, blake.id, '2025-12-31', '40')
   await h.command('softCredit.record', {giftId: firstGift.id, donorId: blake.id, amount: '30'})
   expected.set(household, {gifts: [firstGift.id, secondGift.id], cents: 7000})
+  const deceased = await donor(h, 'Annual deceased gift-maker', {email: null, household: 'Surviving household'})
+  const survivor = await donor(h, 'Annual survivor', {email: null, household: 'Surviving household'})
+  const priorGift = await record(h, deceased.id, '2025-06-01', '50')
+  const current = (await h.get('/api/coffer/donors/' + deceased.id)).donor
+  await h.command('donor.profile', {donorId: deceased.id, version: current.version, constituentStatus: 'deceased', deceasedOn: '2025-12-01'})
+  const survivorHousehold = current.household_id
+  const names = await h.get('/api/coffer/households/' + survivorHousehold)
+  await h.command('household.confirmNames', {householdId: survivorHousehold, version: names.household.version})
+  expected.set(survivorHousehold, {gifts: [priorGift.id], cents: 5000})
   assert.equal(expected.size, 501)
 
   const tick = async (minute, day = '08') => {
@@ -81,10 +90,14 @@ export function annualStatementBatchesJourney() {
 
   const lettersPage = await page('/app/letters')
   assert.match(lettersPage, /2025 January statements: 501 in \d+ batches\. Scheduled preparation complete\./)
+  assert.match(lettersPage, /href="\/app\/letters\?page=2">Next batches/)
+  const olderLettersPage = await page('/app/letters?page=2')
+  assert.match(olderLettersPage, /href="\/app\/letters\?page=1">Previous batches/)
   const receiptNumbers = new Set()
-  let householdBatch
+  let householdBatch, householdLetter
   for (const batch of completed) {
-   assert.ok(lettersPage.includes(`href="/app/letters/${batch.id}"`))
+   const link = `href="/app/letters/${batch.id}"`
+   assert.notEqual(lettersPage.includes(link), olderLettersPage.includes(link), 'Every prepared batch appears on exactly one Letters page')
    const {letters, approval} = await detail(h, batch)
    assert.equal(approval, null)
    for (const letter of letters) {
@@ -94,9 +107,16 @@ export function annualStatementBatchesJourney() {
     expected.delete(recipient)
     assert.deepEqual(JSON.parse(letter.statement_gifts).map(g => g.id), statement.gifts)
     assert.equal(letter.amount_cents, statement.cents)
-    assert.match(letter.body, /Total deductible portion: \$(25\.00|70\.00)/)
+    assert.ok(letter.body.includes('Total deductible portion: $' + (statement.cents / 100).toFixed(2)))
     receiptNumbers.add(`${letter.receipt_year}:${letter.receipt_sequence}`)
-    if (letter.household_id) householdBatch = batch
+    if (letter.household_id === survivorHousehold) {
+     assert.equal(letter.donor_id, survivor.id)
+     assert.equal(letter.recipient_name, 'Annual survivor')
+    }
+    if (letter.household_id === household) {
+     householdBatch = batch
+     householdLetter = letter
+    }
    }
   }
   assert.equal(expected.size, 0)
@@ -105,6 +125,19 @@ export function annualStatementBatchesJourney() {
   assert.match(await page('/app/letters/' + householdBatch.id), /Approve these letters/)
   await h.command('ack.approve', {batchId: householdBatch.id, version: 1})
   assert.equal((await detail(h, householdBatch)).batch.status, 'approved')
+
+  // A former household member's gifts remain in the frozen piece after a move.
+  const moved = [alex, blake].find(person => person.id !== householdLetter.donor_id)
+  const movedRecord = (await h.get('/api/coffer/donors/' + moved.id)).donor
+  const beforeMove = await h.get('/api/coffer/households/' + household)
+  await h.command('donor.update', {donorId: moved.id, version: movedRecord.version, name: movedRecord.name, email: null,
+   household: 'Annual new household', householdVersion: beforeMove.household.version})
+  assert.notEqual((await h.get('/api/coffer/donors/' + moved.id)).donor.household_id, household)
+  const duplicate = await h.command('ack.prepareStatements', {year}, {status: 409})
+  assert.equal(duplicate.error, 'STATEMENT_EXISTS')
+  const individualDuplicate = await h.command('ack.prepareStatements', {year, donorId: moved.id}, {status: 409})
+  assert.equal(individualDuplicate.error, 'STATEMENT_EXISTS')
+  assert.deepEqual(JSON.parse((await detail(h, householdBatch)).letters.find(l => l.id === householdLetter.id).statement_gifts).map(g => g.id), [firstGift.id, secondGift.id])
 
   // The same batch preparation is available for older years via the staff form.
   for (const person of people.slice(0, 33)) await record(h, person.id, '2024-12-31', '5')
