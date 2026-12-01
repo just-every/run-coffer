@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { withBrowserWorker } from './browser-worker.mjs'
-import { donor, reviewed, run } from './harness.mjs'
+import { archive, donor, installation, restore, reviewed, run } from './harness.mjs'
 
 const api = '/api/coffer/memberships'
 const path = '/app/giving/memberships'
 const count = (state, levelId) => state.counts.find(l => l.levelId === levelId)
+const options = {
+ entry: 'tests/advancing-clock-worker.ts',
+ bindings: {COFFER_TEST_NOW: '2026-02-26T15:00:00Z'},
+ outbound: request => assert.fail('Offline dues made an unexpected provider request: '+new URL(request.url).hostname),
+}
 
 export async function offlineMembershipsJourney() {
  await run(async h => {
@@ -26,6 +31,7 @@ export async function offlineMembershipsJourney() {
   assert.equal((await h.api(api, join, {as: operator.cookie, status: 403})).error, 'FORBIDDEN')
   assert.equal((await h.request(path, {as: operator.cookie})).status, 403)
   assert.equal((await h.api(api, join, {as: '', status: 401})).error, 'sign_in_required')
+  assert.equal((await h.request(api, {method: 'POST', body: join, headers: {origin: 'https://elsewhere.example'}})).status, 403)
 
   const prepare = async (page, giftId) => {
    await page.getByRole('button', {name: 'Prepare receipt'}).click()
@@ -46,7 +52,7 @@ export async function offlineMembershipsJourney() {
    return batchId
   }
 
-  const paymentIds = await withBrowserWorker(h, async (context, origin) => {
+  const [joined, renewed, renewal] = await withBrowserWorker(h, async (context, origin) => {
    const page = await context.newPage()
    await page.setViewportSize({width: 390, height: 900})
    await page.goto(origin+'/app/giving')
@@ -72,6 +78,9 @@ export async function offlineMembershipsJourney() {
    })
    assert.equal(count(await h.get(api), level.id).active, 1)
    assert.equal((await h.api(api, {...join, requestId: randomUUID()}, {status: 409})).error, 'ALREADY_JOINED')
+   await page.getByRole('link', {name: 'Offline Reader', exact: true}).click()
+   assert.equal(await page.locator('#gift-'+firstGift).getByText('Letter due', {exact: true}).count(), 1)
+   await page.goto(origin+path+'?payment='+firstGift)
    const firstReceipt = await prepare(page, firstGift)
    await page.goto(origin+path)
    await page.getByRole('link', {name: 'Record cash or check renewal'}).click()
@@ -79,8 +88,10 @@ export async function offlineMembershipsJourney() {
    const renewal = {
     action: 'renew', requestId: await page.locator('input[name="requestId"]').inputValue(),
     membershipId: joined.membershipId, previousGiftId: firstGift, levelVersion: 1,
+    paidThrough: await page.locator('input[name="paidThrough"]').inputValue(),
     receivedOn: '2026-02-20', amountCents: 6075, method: 'check', reference: 'R-4567',
    }
+   assert.equal(renewal.paidThrough, '2026-02-28')
    assert.equal((await h.api(api, {...renewal, amountCents: 6000}, {status: 400})).error, 'INPUT')
    await page.getByLabel('Dues received (USD)').fill('60.75')
    await page.getByLabel('Received on').fill(renewal.receivedOn)
@@ -105,9 +116,10 @@ export async function offlineMembershipsJourney() {
    await page.goto(origin+path+'?payment='+renewed.giftId)
    assert.equal(await page.getByRole('link', {name: 'Open receipt'}).getAttribute('href'), '/app/letters/'+secondReceipt)
    assert.notEqual(secondReceipt, firstReceipt)
-   return [firstGift, renewed.giftId]
+   return [joined, renewed, renewal]
   })
 
+  const paymentIds = [joined.giftId, renewed.giftId]
   const at = now => h.get(api, {headers:{'x-test-now': now+'T15:00:00Z'}})
   const current = await at('2026-02-27'), next = await at('2026-02-28')
   assert.equal(current.memberships.length, 1)
@@ -128,8 +140,47 @@ export async function offlineMembershipsJourney() {
   assert.deepEqual(progress.entries.map(e => [e.gift_id,e.fund,e.amount_cents,e.method]), [
    [paymentIds[0],'Literacy',6075,'cash'], [paymentIds[1],'Literacy',6075,'check'],
   ])
+  const {records} = await h.api('/api/coffer/donors/'+constituent.id+'/data-request', {
+   requestedOn: '2026-02-26', method: 'email',
+  })
+  assert.deepEqual(records.offline_memberships.map(m => [m.id,m.level_id]), [[joined.membershipId,level.id]])
+  assert.deepEqual(records.offline_membership_payments.sort((a,b) => a.sequence-b.sequence).map(p => [
+   p.gift_id,p.starts_on,p.expires_on,
+  ]), [joined,renewed].map(p => [p.giftId,p.startsOn,p.expiresOn]))
   assert.equal(h.messages.length, 1, 'Only the staff invitation sent mail')
+
+  const duplicate = await donor(h, 'Reader Survivor')
+  const compare = await h.get('/api/coffer/duplicates/compare?source='+constituent.id+'&target='+duplicate.id)
+  const merged = await h.command('donor.merge', {
+   sourceDonorId: constituent.id, donorId: duplicate.id, sourceVersion: compare.source.version,
+   version: compare.target.version, reason: 'duplicate_record',
+  })
+  assert.equal((await h.get(api)).memberships[0].donor_id, duplicate.id)
+  assert.deepEqual((await h.get('/api/coffer/donors/'+duplicate.id)).gifts.map(g => g.id), [...paymentIds].reverse())
+  await h.command('donor.unmerge', {mergeId: merged.mergeId, reason: 'incorrect_match'})
+  assert.equal((await h.get(api)).memberships[0].donor_id, constituent.id)
+
+  const saved = await archive(h), fresh = await installation(options)
+  try {
+   assert.deepEqual((await fresh.get(api)).memberships, [])
+   assert.equal((await fresh.request(path+'?payment='+renewed.giftId)).status, 404)
+   await restore(fresh, saved)
+   assert.deepEqual(await fresh.get(api), await h.get(api))
+   const restored = await fresh.get('/api/coffer/donors/'+constituent.id)
+   const original = await h.get('/api/coffer/donors/'+constituent.id)
+   assert.deepEqual(restored.gifts, original.gifts)
+   assert.deepEqual(restored.letters, original.letters)
+   assert.deepEqual(await fresh.api(api, renewal), renewed)
+  } finally {
+   await fresh.close()
+  }
+
   await h.command('gift.reverse', {giftId: paymentIds[1], reason: 'Check returned', reversedOn: '2026-02-26'})
+  const stale = {
+   ...renewal, requestId: randomUUID(), previousGiftId: renewed.giftId, paidThrough: renewed.expiresOn,
+   receivedOn: '2026-02-26', reference: 'R-4568',
+  }
+  assert.equal((await h.api(api, stale, {status: 409})).error, 'TERM_CHANGED')
   const reversed = await at('2026-02-28')
   assert.equal(reversed.memberships[0].expires_on, '2026-02-28')
   assert.equal(count(reversed, level.id).grace, 1)
@@ -138,9 +189,5 @@ export async function offlineMembershipsJourney() {
   assert.equal((await h.request(path+'?payment='+paymentIds[1])).status, 404)
   assert.equal((await h.api(api, join, {status: 409})).error, 'NOT_FOUND')
   assert.equal((await h.get('/api/coffer/giving/campaigns/'+campaign.id)).raisedCents, 6075)
- }, {
-  entry: 'tests/advancing-clock-worker.ts',
-  bindings: {COFFER_TEST_NOW: '2026-02-26T15:00:00Z'},
-  outbound: request => assert.fail('Offline dues made an unexpected provider request: '+new URL(request.url).hostname),
- })
+ }, options)
 }

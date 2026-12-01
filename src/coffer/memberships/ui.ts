@@ -44,7 +44,9 @@ export function offlineJoinPanel(levels:Row[],query:string,matches:Row[],donor:R
 
 export function offlinePaymentForm(level:Row,donor:Row,day:string,renewal?:{membershipId:string;previous:Row}) {
  const paidThrough=renewal?.previous.paid_through
- const target=renewal ? hidden('membershipId',renewal.membershipId)+hidden('previousGiftId',renewal.previous.gift_id) : hidden('donorId',donor.id)+hidden('levelId',level.id)
+ const target=renewal
+  ? hidden('membershipId',renewal.membershipId)+hidden('previousGiftId',renewal.previous.gift_id)+hidden('paidThrough',paidThrough??'')
+  : hidden('donorId',donor.id)+hidden('levelId',level.id)
  const start=paidThrough ? `This renewal starts on the later of the payment date and the paid term end on ${longDay(paidThrough)}.` : 'The term starts on the date you received the payment.'
  return `<p><a href="${path}">Memberships</a></p>`+box(level.name,`
   <p><strong>${e(donor.name)}</strong> · ${e(level.campaign_name)}</p>

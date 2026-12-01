@@ -23,6 +23,9 @@ export async function recordOfflineMembership(c: Context, p: Row, action: 'join'
  const requestId = id(p.requestId, 'Payment request')
  const membershipId = action === 'renew' ? id(p.membershipId, 'Membership') : newId()
  const previousGiftId = action === 'renew' ? id(p.previousGiftId, 'Previous membership payment') : null
+ const quotedEnd = action === 'renew' && p.paidThrough !== undefined
+  ? (p.paidThrough === '' || p.paidThrough === null ? null : date(p.paidThrough, 'Reviewed paid term end'))
+  : undefined
  const joinDonorId = action === 'join' ? id(p.donorId, 'Constituent') : null
  const joinLevelId = action === 'join' ? id(p.levelId, 'Level') : null
  const version = integer(Number(p.levelVersion), 'Level version', 1)
@@ -46,10 +49,10 @@ export async function recordOfflineMembership(c: Context, p: Row, action: 'join'
 
  const previous = action === 'renew' ? await offlineRenewal(c, membershipId) : null
  if (action === 'renew' && !previous) fail('NOT_FOUND', 'Choose an offline membership to renew.', 404)
- if (previous && previous.gift_id !== previousGiftId) {
+ if (previous && (previous.gift_id !== previousGiftId || (quotedEnd !== undefined && previous.paid_through !== quotedEnd))) {
   const recorded = await replay()
   if (recorded) return recorded
-  fail('TERM_CHANGED', 'This membership has a newer payment. Review it before recording another.')
+  fail('TERM_CHANGED', 'The membership or its paid terms changed. Review it before recording another payment.')
  }
  if (previous && receivedOn < previous.received_on) fail('INPUT', 'A renewal cannot be received before the previous membership payment.', 400)
  const donorId = previous?.donor_id ?? joinDonorId, levelId = previous?.level_id ?? joinLevelId

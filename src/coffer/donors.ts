@@ -13,6 +13,7 @@ import { receiptTasks } from './receipt-tasks'
 import { withGiftAcknowledgments } from './gift-acknowledgments'
 import { donorRecognition } from './recognition'
 import { addressMove, stageAddressMove } from './address-history'
+import { OFFLINE_MEMBERSHIP_GIFT } from './acknowledgements'
 import { timelineSources } from './timeline'
 import { manager } from './auth'
 import { withReceiptBenefits } from './receipt-rules'
@@ -128,7 +129,8 @@ export async function donorHistory(c: Context, donorId: string) {
  if (!donor) fail('NOT_FOUND', 'That donor does not exist.', 404)
  const [household, gifts, pledges, consents, letters, appeals, events] = await Promise.all([
   donor.household_id ? all(c, 'SELECT id,name,erased_at FROM cf_donors WHERE household_id=? AND id<>? ORDER BY lower(name)', donor.household_id, donorId) : Promise.resolve([]),
-  all(c, `SELECT g.*,(SELECT fee_cents FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_fee_cents,(SELECT campaign_name FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_campaign,COALESCE((SELECT a.name FROM cf_gift_appeals ga JOIN cf_appeal_codes a ON a.code=ga.appeal WHERE ga.gift_id=g.id),(SELECT c.name FROM cf_campaign_gifts cg JOIN cf_campaigns c ON c.id=cg.campaign_id WHERE cg.gift_id=g.id)) AS appeal,(SELECT r.id FROM cf_gifts r WHERE r.reverses=g.id) AS reversed_by,
+  all(c, `SELECT g.*,${OFFLINE_MEMBERSHIP_GIFT} AS offline_membership,
+    (SELECT fee_cents FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_fee_cents,(SELECT campaign_name FROM cf_platform_gifts p WHERE p.gift_id=g.id) AS source_campaign,COALESCE((SELECT a.name FROM cf_gift_appeals ga JOIN cf_appeal_codes a ON a.code=ga.appeal WHERE ga.gift_id=g.id),(SELECT c.name FROM cf_campaign_gifts cg JOIN cf_campaigns c ON c.id=cg.campaign_id WHERE cg.gift_id=g.id)) AS appeal,(SELECT r.id FROM cf_gifts r WHERE r.reverses=g.id) AS reversed_by,
     (SELECT CASE WHEN a.printed_at IS NOT NULL THEN 'printed' ELSE COALESCE(NULLIF(a.delivery_status,'pending'),b.status) END FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id WHERE a.gift_id=g.id AND a.live=1) AS ack_status,
     (SELECT b.sent_on FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id WHERE a.gift_id=g.id AND a.live=1) AS ack_sent_on,
     (SELECT a.batch_id FROM cf_acks a WHERE a.gift_id=g.id AND a.live=1) AS ack_batch

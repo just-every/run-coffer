@@ -555,11 +555,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f708c6c5d88f12972dc5fdb088b03e1af408ae74521ae95fe12440078bd46453",
+      "sha256": "ccfc37e79d00e0e6ed0cb88684e218f29511293628f64edde17bfd8d72ed6012",
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "efb69f186d1bda8cf5ee2b73eb6d99d6ef0858019a7f31b645b60963eecfc934",
+      "sha256": "4e05715d99bb5262db197fc326d9b14d800807f03febf9664eaa375fc94086f2",
       "executable": false
     },
     "base-copies.json": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "96b5c0e0cfcda909835be46b32297de469f39c6e642419e5f3eeb6054928e583",
+      "sha256": "56c0b9dbbe48e7960e7a89c868a69d95ee67c94cd8a8ce6722b31fcd47868329",
       "executable": false
     },
     "deploy-demo.json": {
@@ -3587,7 +3587,7 @@
       "executable": false
     },
     "src/coffer/donors.ts": {
-      "sha256": "ad34a9a403988813c6668269c667090bce85b802bc93fb64c917ad7f0cb80f6f",
+      "sha256": "d56f55f94dd26ef068e5896c427437bf8f4c2eb8ef1334f8093a4a1820360ba8",
       "executable": false
     },
     "src/coffer/duplicates.ts": {
@@ -4087,7 +4087,7 @@
       "executable": false
     },
     "src/coffer/memberships/offline.ts": {
-      "sha256": "9acbc34cc79edfd740fce1d0d39fc15741f0a02872c4f4117d87d940833d80ce",
+      "sha256": "acad85aeb7cbb2d48497728aa02a4daa13d091134dfb858ebab2b61f113f775a",
       "executable": false
     },
     "src/coffer/memberships/service.ts": {
@@ -4095,7 +4095,7 @@
       "executable": false
     },
     "src/coffer/memberships/ui.ts": {
-      "sha256": "7399e3e2e68c5a838172e31a5b7243aa35bbe115fda640cd352ef3d4f0ae515d",
+      "sha256": "c0fb4a20cc6f92f0bdfd7c8ab624b6c293c6aa789ff93b0dbb2ef97940c0fc2f",
       "executable": false
     },
     "src/coffer/merge-facts.ts": {
@@ -7995,7 +7995,7 @@
       "executable": false
     },
     "tests/offline-memberships-journey.mjs": {
-      "sha256": "5b524db09914b334d6fcfb1fd9af16736af3a28ec98f10a2174a16415c192a79",
+      "sha256": "d9d7dbbbef0f5d2175d9698bd049e2b6b55791b025c5910a6ca4d1f50f521a5c",
       "executable": false
     },
     "tests/opportunity-journey.mjs": {
