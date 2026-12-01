@@ -1,4 +1,4 @@
-# Appeals, welcome series and replies
+# Appeals, welcome series, replies and personal email
 
 Open **Appeals** to prepare an audience by fund, giving date and amount. Email
 messages accept `{{donor_name}}`, `{{total_given}}`, `{{gift_count}}` and
@@ -258,6 +258,26 @@ deploy token. The historical hosted check below did not prove live reply routing
 COMM-005 public-door tests cover explicit email stop withdrawals and staff
 confirmation of ambiguous requests; neither email behavior supplies SMS HELP
 or ordinary text reply tasks.
+
+## Log a personal email by BCC
+
+On a self-hosted installation, set the optional Worker binding
+`COFFER_BCC_ADDRESS` to a dedicated mailbox and route that exact address to
+the Coffer Worker in Cloudflare Email Routing. Use a different address from
+the inbound reply address and its per-message reply aliases. Staff can find
+the logging address under **Settings → Log personal emails**.
+
+Send from your active Coffer sign-in address, put one donor in **To**, leave
+**Cc** empty and add the logging address in **Bcc**. The sending domain must
+pass DMARC at Cloudflare. Coffer matches the recipient against primary and
+active additional email addresses on current donor records. It files only
+when exactly one record matches.
+
+Coffer saves the subject and up to 500 characters of plain text as a personal
+email on the donor timeline. Attachments and HTML stay in the mail client.
+Copies of the same Message-ID file once per staff sender. This is a record
+of a staff message. Donor replies continue to use their own routing and
+consent workflow.
 
 ## Checks
 

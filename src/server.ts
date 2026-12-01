@@ -10,7 +10,7 @@ import { advanceNcoa } from './coffer/addresses/scheduler'
 import { advanceMeetingBriefs } from './coffer/meeting-briefs'
 import { advanceRecurringTasks } from './coffer/recurring-tasks'
 import { runWelcome } from './coffer/communications/welcome'
-import { receiveReply } from './coffer/communications/replies'
+import { receiveEmail } from './coffer/communications/replies'
 import { runMarketingSync } from './coffer/communications/scheduler'
 import { withDemo } from './modules/demo/index.mjs'
 import { rejectedResponse } from './base/rejected-response'
@@ -41,7 +41,7 @@ function noTransform(response: Response): Response {
 }
 
 export default withDemo<Bindings, ExportedHandler<Bindings>>({
-  async email(message,env) { await receiveReply(message,runtimeBindings(env)) },
+  async email(message,env) { await receiveEmail(message,runtimeBindings(env)) },
   async scheduled(controller, env, execution) {
     execution.waitUntil(runMarketingSync(runtimeBindings(env),new Date(controller.scheduledTime)))
     execution.waitUntil(runScheduledJourneys(runtimeBindings(env),new Date(controller.scheduledTime)))

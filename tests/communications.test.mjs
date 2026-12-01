@@ -20,6 +20,11 @@ test('COMM-005: routed replies reach managers, withdraw explicit stops once and 
  await transactionalRepliesJourney()
 })
 
+test('COMM-004: authenticated staff BCC logs one private excerpt for one donor and refuses ambiguous mail',async()=>{
+ const {personalEmailJourney}=await import('./personal-email-journey.mjs')
+ await personalEmailJourney()
+})
+
 async function consenting(h,names){
  const rows=[]
  for(const [i,name] of names.entries()){

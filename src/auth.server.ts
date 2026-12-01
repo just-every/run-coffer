@@ -24,6 +24,7 @@ export interface Bindings {
  TWILIO_FROM?: string
  COFFER_REPLY_ADDRESS?: string
  COFFER_REPLY_DOMAIN?: string
+ COFFER_BCC_ADDRESS?: string
  STRIPE_SECRET_KEY?: string
  STRIPE_WEBHOOK_SECRET?: string
  PANTRY_ORIGIN?: string

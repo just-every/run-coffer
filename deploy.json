@@ -133,6 +133,11 @@
       "binding": "COFFER_REPLY_ADDRESS",
       "environment": "COFFER_REPLY_ADDRESS",
       "optional": true
+    },
+    {
+      "binding": "COFFER_BCC_ADDRESS",
+      "environment": "COFFER_BCC_ADDRESS",
+      "optional": true
     }
   ],
   "crons": [

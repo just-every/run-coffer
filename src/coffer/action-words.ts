@@ -25,7 +25,7 @@ const ACTIONS: Record<string, string> = {
  'export.download': 'File downloaded', 'request.change': 'Change saved',
  'gift.record': 'Gift recorded', 'gift.reverse': 'Gift reversed', 'gift.classify': 'Goods or services answered',
  'giving.paid': 'Paid online', 'payments.gift': 'Stripe gift recorded', 'payments.entry': 'Stripe transaction recorded',
- 'interaction.record': 'Conversation recorded', 'tribute.record': 'Tribute recorded',
+ 'interaction.record': 'Conversation recorded', 'interaction.emailLogged': 'Personal email logged', 'tribute.record': 'Tribute recorded',
  'match.record': 'Employer match expected', 'match.receive': 'Employer match received',
  'pledge.create': 'Pledge recorded', 'pledge.match': 'Gift applied to a pledge', 'pledge.remind': 'Pledge reminder sent', 'pledge.reminder': 'Pledge reminder sent',
  'planned.save': 'Planned intention saved', 'planned.realize': 'Estate gift linked', 'planned.unlink': 'Estate gift unlinked', 'legacy.set': 'Legacy society membership changed',

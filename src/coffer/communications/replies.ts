@@ -1,9 +1,10 @@
 import { routingOwner } from '../relationship-owner'
 import type { Bindings } from '../../auth.server'
 import { manager, requireRole } from '../auth'
-import { all, commit, event, fail, guard, id, longText, one, sha256, sql, type Context, type Row } from '../db'
+import { all, commit, event, fail, guard, id, longText, one, sha256, sql, today, type Context, type Row } from '../db'
 import { automaticStopIsCurrent, automaticStopStatements, currentConsent, replyStopCommand, stopEvidence, stopIsCurrent, syncAutomaticStop } from './reply-stop'
 import { erasureHash } from '../imports/snapshots'
+import { settings } from '../settings'
 
 const sourceNames: Record<string, string> = { welcome: 'Welcome', appeal: 'Appeal', receipt: 'Receipt', acknowledgment: 'Acknowledgment', acknowledgement: 'Acknowledgment', statement: 'Statement' }
 export const replySource = (kind: string) => sourceNames[kind] ?? 'Email'
@@ -28,6 +29,24 @@ export const stewardshipRepliesSql = `SELECT json_group_array(json(j)) FROM (
 const MAX_RAW = 1024 * 1024
 const clean = (value: string, limit: number) => value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, limit)
 const address = (value: string) => value.trim().toLowerCase()
+const replyAlias = /^coffer\+((?:receipt-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})@([^@\s]+)$/
+
+// Deliberately accept one mailbox, with an optional display name. A list,
+// group, or malformed header must never be reduced to its first address.
+function mailbox(value: string): string {
+ const bare = value.trim()
+ const named = /^(?:"(?:[^"\\]|\\.)*"|[^<>,:;"@()\\]*)\s*<([^<>]+)>$/.exec(bare)
+ const email = address(named?.[1] ?? bare)
+ return /^[^\s@<>(),:;"\\]+@(?:[a-z0-9-]+\.)+[a-z0-9-]+$/i.test(email) ? email : ''
+}
+
+export function personalEmailAddress(env?: Bindings): string {
+ if (!env || env.RER_INSTALLATION_ID || env.RER_MANAGEMENT_ORIGIN) return ''
+ const destination = address(env.COFFER_BCC_ADDRESS ?? '')
+ if (destination !== mailbox(destination) || destination === address(env.COFFER_REPLY_ADDRESS ?? '') ||
+     replyAlias.exec(destination)?.[2] === address(env.COFFER_REPLY_DOMAIN ?? '')) return ''
+ return destination
+}
 
 async function readRaw(message: ForwardableEmailMessage): Promise<Uint8Array<ArrayBuffer> | null> {
  if (message.rawSize > MAX_RAW) return null
@@ -107,16 +126,19 @@ function plainExcerpt(raw: Uint8Array): string {
  return visit(binary, 0)
 }
 
+function messageHeaderLines(raw: Uint8Array): string[] {
+ const head = new TextDecoder().decode(raw.subarray(0, 65536))
+ const separator = /\r?\n\r?\n/.exec(head)
+ return separator ? head.slice(0, separator.index).replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/) : []
+}
+
 /** The From address, only when Cloudflare's own receiver header (always the topmost
  * Authentication-Results) says it passed DMARC. Mail services send with their own
  * envelope sender, so a donor replying through one is recognized by this instead. */
-function authenticatedFrom(raw: Uint8Array): string | null {
- let head = ''
- for (let i = 0; i < Math.min(raw.length, 65536); i++) head += String.fromCharCode(raw[i])
- const lines = head.split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)
+function authenticatedFrom(lines: string[]): string | null {
  const results = lines.find(line => /^authentication-results:/i.test(line))
  if (!results || !/^authentication-results:\s*mx\.cloudflare\.net;/i.test(results)) return null
- const domain = /\bdmarc=pass\b[^;]*?\bheader\.from=([^\s;]+)/i.exec(results)?.[1]?.toLowerCase()
+ const domain = /;\s*dmarc=pass\b[^;]*?\bheader\.from=([^\s;]+)/i.exec(results)?.[1]?.toLowerCase()
  const from = lines.find(line => /^from:/i.test(line))?.slice(5) ?? ''
  const sender = address(/<([^<>\s]+@[^<>\s]+)>/.exec(from)?.[1] ?? from)
  return domain && /^[^@\s]+@[^@\s]+$/.test(sender) && sender.split('@')[1] === domain ? sender : null
@@ -125,10 +147,10 @@ function authenticatedFrom(raw: Uint8Array): string | null {
 
 const threadSubject = (value: string) => subject(value).replace(/^(?:(?:re|fw|fwd|automatic reply|out of (?:the )?office|auto(?:matic)?[- ]response)\s*:\s*)+/i, '').trim().toLowerCase()
 
-async function findCommunication(message: ForwardableEmailMessage, env: Bindings, raw: Uint8Array): Promise<Row | null> {
+async function findCommunication(message: ForwardableEmailMessage, env: Bindings, verifiedFrom: string | null): Promise<Row | null> {
  const config = env as Bindings & { COFFER_REPLY_DOMAIN?: string; COFFER_REPLY_ADDRESS?: string }
  const destination = address(message.to), fixed = address(config.COFFER_REPLY_ADDRESS ?? '')
- const senders = [...new Set([address(message.from), authenticatedFrom(raw)].filter(Boolean))]
+ const senders = [...new Set([address(message.from), verifiedFrom].filter(Boolean))]
  const identities = await all({db:env.DB}, `SELECT d.id FROM cf_donors d WHERE d.erased_at IS NULL
   AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id)
   AND (lower(trim(d.email)) IN(SELECT value FROM json_each(?)) OR EXISTS(
@@ -150,10 +172,73 @@ async function findCommunication(message: ForwardableEmailMessage, env: Bindings
   const candidates = await all({ db: env.DB }, `${live} AND (lower(trim(d.email)) IN (SELECT value FROM json_each(?)) OR lower(trim((${point}))) IN(SELECT value FROM json_each(?))) AND lower(trim(c.reply_to))=? ORDER BY c.created_at DESC,c.id DESC`, JSON.stringify(senders),JSON.stringify(senders), destination)
   return candidates.find(c => c.donor_id===identities[0].id && threadSubject(c.subject) === threadSubject(message.headers.get('subject') ?? '')) ?? null
  }
- const match = /^coffer\+((?:receipt-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})@([^@\s]+)$/.exec(destination)
+ const match = replyAlias.exec(destination)
  if (!config.COFFER_REPLY_DOMAIN || !match || match[2] !== address(config.COFFER_REPLY_DOMAIN)) return null
  const communication = await one({ db: env.DB }, `${live} AND lower(trim(c.reply_to))=?`, destination)
  return communication && communication.donor_id===identities[0].id && address(communication.reply_to ?? '') === destination && senders.some(sender=>sender&&[address(communication.donor_email??''),address(communication.contact_email??'')].includes(sender)) ? communication : null
+}
+
+function headerValues(lines: string[], name: string): string[] {
+ const prefix = name + ':'
+ return lines.filter(line => line.toLowerCase().startsWith(prefix)).map(line => line.slice(prefix.length).trim())
+}
+
+async function receivePersonalEmail(message: ForwardableEmailMessage, env: Bindings): Promise<void> {
+ const raw = await readRaw(message)
+ if (!raw) { message.setReject('Email exceeds the 1 MB limit.'); return }
+ const lines = messageHeaderLines(raw)
+ const from = headerValues(lines, 'from'), to = headerValues(lines, 'to')
+ const sender = from.length === 1 ? mailbox(from[0]) : ''
+ const recipient = to.length === 1 ? mailbox(to[0]) : ''
+ if (!sender || sender !== authenticatedFrom(lines)) {
+  message.setReject('Send from your authenticated Coffer staff address.'); return
+ }
+ if (!recipient || recipient === sender || recipient === address(message.to) ||
+     headerValues(lines, 'cc').some(Boolean) || lines.some(line => /^resent-/i.test(line))) {
+  message.setReject('Address the email to one donor and put the logging address in Bcc.'); return
+ }
+ const messageId = headerValues(lines, 'message-id')
+ if (messageId.length !== 1 || !/^<[^<>\s@]+@[^<>\s@]+>$/.test(messageId[0]) || messageId[0].length > 998) {
+  message.setReject('Email logging requires a single Message-ID.'); return
+ }
+ const interactionId = 'bcc:' + await sha256(`coffer:bcc:v1\0${sender}\0${messageId[0]}`)
+ const db = env.DB, timezone = (await settings({db})).timezone, now = new Date()
+ const title = subject(headerValues(lines, 'subject')[0] ?? '').replace(/\s+/g, ' ')
+ const excerpt = plainExcerpt(raw).slice(0, 500).trimEnd()
+ const notes = `Personal email · ${title}\n${excerpt || 'No plain-text excerpt is available.'}`
+ // Resolve exactly one current constituent and check staff write authority
+ // inside the batch. Replays keep their original record, even after erasure.
+ const [saved,,,receipt] = await db.batch([
+  db.prepare(`WITH recipients AS (
+    SELECT d.id FROM cf_donors d WHERE d.erased_at IS NULL
+     AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id)
+     AND (lower(trim(d.email))=? OR EXISTS(SELECT 1 FROM cf_contact_points cp
+      WHERE cp.donor_id=d.id AND cp.kind='email' AND cp.active=1 AND lower(trim(cp.value))=?))
+    LIMIT 2
+   )
+   INSERT INTO cf_interactions(id,donor_id,kind,occurred_on,who,notes,recorded_at,recorded_by,recorded_by_id)
+   SELECT ?,r.id,'email',?,o.display_name,?,?,o.display_name,o.id
+   FROM recipients r JOIN oa_operators o ON o.email=? AND o.status='active'
+   WHERE (SELECT count(*) FROM recipients)=1
+    AND NOT EXISTS(SELECT 1 FROM cf_team_access t WHERE t.operator_id=o.id AND t.read_only=1)
+    AND NOT EXISTS(SELECT 1 FROM cf_erasures WHERE hash=?)
+    AND NOT EXISTS(SELECT 1 FROM cf_personal_email_ingress WHERE id=?)
+   ON CONFLICT(id) DO NOTHING`).bind(recipient, recipient, interactionId, today(timezone, now), notes, now.toISOString(), sender, erasureHash(recipient), interactionId),
+  db.prepare(`INSERT INTO cf_events(at,actor_id,actor_name,actor_role,action,subject_kind,subject_id,donor_id,detail)
+   SELECT i.recorded_at,o.id,o.display_name,o.role,'interaction.emailLogged','interaction',i.id,i.donor_id,'{}'
+   FROM cf_interactions i JOIN oa_operators o ON o.id=i.recorded_by_id WHERE i.id=? AND changes()=1`).bind(interactionId),
+  db.prepare(`INSERT INTO cf_personal_email_ingress(id)
+   SELECT id FROM cf_interactions WHERE id=? ON CONFLICT(id) DO NOTHING`).bind(interactionId),
+  db.prepare('SELECT id FROM cf_personal_email_ingress WHERE id=?').bind(interactionId),
+ ])
+ if (!saved.meta.changes && !receipt.results.length) message.setReject('Email logging requires an active staff sender and one matching donor.')
+}
+
+/** Dispatch the installation's dedicated staff BCC address before the donor reply door. */
+export async function receiveEmail(message: ForwardableEmailMessage, env: Bindings): Promise<void> {
+ const logging = personalEmailAddress(env)
+ if (logging && address(message.to) === logging) return receivePersonalEmail(message, env)
+ return receiveReply(message, env)
 }
 
 async function recordState(db: D1Database, taskId: string, attempt: string, state: string, note: string, at: string) {
@@ -170,7 +255,8 @@ export async function receiveReply(message: ForwardableEmailMessage, env: Bindin
  if (env.RER_INSTALLATION_ID || env.RER_MANAGEMENT_ORIGIN) { message.setReject('Reply routing is not available yet on RER Managed.'); return }
  const raw = await readRaw(message)
  if (!raw) { message.setReject('Reply exceeds the 1 MB limit.'); return }
- const erasedSenders = [...new Set([address(message.from),authenticatedFrom(raw)].filter((sender):sender is string=>!!sender))].map(erasureHash)
+ const verifiedFrom = authenticatedFrom(messageHeaderLines(raw))
+ const erasedSenders = [...new Set([address(message.from),verifiedFrom].filter((sender):sender is string=>!!sender))].map(erasureHash)
  if(await one({db:env.DB},'SELECT 1 FROM cf_erasures WHERE hash IN(SELECT value FROM json_each(?))',JSON.stringify(erasedSenders))){
   message.setReject('This reply belongs to an erased identity and cannot be restored.')
   return
@@ -183,7 +269,7 @@ export async function receiveReply(message: ForwardableEmailMessage, env: Bindin
   if(!receipt.task_id)message.setReject('This previously processed reply cannot be restored after erasure.')
   return
  }
- const communication = await findCommunication(message, env, raw)
+ const communication = await findCommunication(message, env, verifiedFrom)
  if (!communication) {
   message.setReject('Unknown reply sender or address.'); return
  }
