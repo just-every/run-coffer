@@ -1703,7 +1703,7 @@
       "executable": false
     },
     "public/coffer.css": {
-      "sha256": "79cd505598b1a9463e602807f6c1b4c944314f02bd99037a2d6a7d981cb44560",
+      "sha256": "3878c00ef9b77c5487823ee487b5ecd3d160a583cf7e01bc167d6af4a7077f7e",
       "executable": false
     },
     "public/favicon.ico": {
@@ -4927,7 +4927,7 @@
       "executable": false
     },
     "src/coffer/ui/common.ts": {
-      "sha256": "d672301ea5f460dcaa18123f4dee430970d10a9069fca11f2bd74335b781cd3d",
+      "sha256": "81a2fbe4eb5b56e5afaa8096466e61952ad995b415bfdf82cda1312a08ae9566",
       "executable": false
     },
     "src/coffer/ui/contact-points.ts": {

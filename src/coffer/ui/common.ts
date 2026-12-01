@@ -56,7 +56,7 @@ export const status = (s: string) => chip(STATUS[s]?.[0] ?? s, STATUS[s]?.[1] ??
 
 const NAV: [string, string, IconName][] = [['/app', 'Today', 'home'], ['/app/donors', 'Donors', 'people'], ['/app/gifts', 'Gifts', 'gift'], ['/app/letters', 'Letters', 'mail'], ['/app/appeals', 'Appeals', 'send'], ['/app/giving', 'Giving', 'megaphone'], ['/app/payouts', 'Payouts', 'book'], ['/app/calls', 'Calls', 'phone'], ['/app/lapses', 'Lapses', 'clock'], ['/app/pipeline', 'Pipeline', 'chart'], ['/app/retention', 'Retention', 'trend'], ['/app/agent', 'Agent', 'spark'], ['/app/more', 'More', 'gear']]
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase()
-const brand = `<a class="cf-brand" href="/app"><img src="/brand/mark.svg" alt="" width="40" height="40"><span data-rer-name>${e(branding.name)}</span></a>`
+const brand = `<a class="cf-brand${branding.name.length > 20 ? ' cf-brand-long' : ''}" href="/app"><img src="/brand/mark.svg" alt="" width="40" height="40"><span data-rer-name>${e(branding.name)}</span></a>`
 /** The working shell from the owner-picked app look: an indigo rail with the purse
  * mark and a thin strip of lit windows, a top bar with search, the organization and
  * Record gift, then the page on the cool-white work surface. Signed-out pages
