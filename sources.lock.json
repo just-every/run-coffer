@@ -7507,7 +7507,7 @@
       "executable": false
     },
     "tests/custom-fields-browser.mjs": {
-      "sha256": "f59bacfaf6cde41c1b2a3cd8eba113050db64b706335e31d363d3d7b7c4f67c6",
+      "sha256": "64e00383f94fa1b8601b6ed7d7bb3df9d20842615e4b74ca5884af17074f216d",
       "executable": false
     },
     "tests/custom-fields-journey.mjs": {
