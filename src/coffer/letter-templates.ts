@@ -7,7 +7,7 @@ import { NAME_MERGE_FIELDS } from './person-names'
 import { HOUSEHOLD_MERGE_FIELDS, CONTACT_MERGE_FIELDS } from './template-fields'
 import { all, choice, commit, event, fail, guard, id, integer, longText, newId, one, sql, text, type Context, type Row, type Stmt } from './db'
 import { amount } from './money'
-import { checkTemplate, LETTER, LETTER_REQUIRED, renderLetter, type Settings } from './settings'
+import { APPEAL_FIELDS, checkTemplate, LETTER, LETTER_REQUIRED, renderLetter, type Settings } from './settings'
 
 /** Gift-letter kinds in selection precedence: the first that applies wins. */
 export const GIFT_TEMPLATE_KINDS = ['daf', 'qcd', 'campaign', 'tribute', 'major_gift', 'first_gift', 'recurring_start'] as const
@@ -26,7 +26,7 @@ const FIELDS: Record<'gift' | 'in_kind' | 'year_end', [string[], string[]]> = {
  year_end: [YEAR_END_FIELDS, ['donor_name','year','gift_list','total','goods_total','deductible_total','goods_statement','organization','ein']],
 }
 export const templateFields = (kind: TemplateKind): [string[], string[]] => kind === 'stock' || kind === 'daf' || kind === 'qcd' ? CONTRIBUTION_TEMPLATE_FIELDS[kind] : FIELDS[kind === 'in_kind' || kind === 'year_end' ? kind : 'gift']
-export const publishedTemplateFields = async (c:{db:D1Database}) => ({ syntax:'{{field}}',defaultSyntax:'{{field|literal default}}',templates:await Promise.all(TEMPLATE_KINDS.map(async kind=>{const [fields,required]=templateFields(kind);return {kind,fields:await customAllowed(c,fields,{currency:kind!=='stock'&&kind!=='in_kind'}),required}})),settings:{fields:await customAllowed(c,LETTER),required:LETTER_REQUIRED},messages:[{kind:'appeal',fields:await customAllowed(c,[...LETTER,'last_gift']),required:[]},{kind:'welcome',fields:await customAllowed(c,[...LETTER,'last_gift']),required:[]},{kind:'pledge',fields:await customAllowed(c,[...LETTER,...PLEDGE_CONTEXT_FIELDS]),required:PLEDGE_REQUIRED}] })
+export const publishedTemplateFields = async (c:{db:D1Database}) => ({ syntax:'{{field}}',defaultSyntax:'{{field|literal default}}',templates:await Promise.all(TEMPLATE_KINDS.map(async kind=>{const [fields,required]=templateFields(kind);return {kind,fields:await customAllowed(c,fields,{currency:kind!=='stock'&&kind!=='in_kind'}),required}})),settings:{fields:await customAllowed(c,LETTER),required:LETTER_REQUIRED},messages:[{kind:'appeal',fields:await customAllowed(c,APPEAL_FIELDS),required:[]},{kind:'welcome',fields:await customAllowed(c,[...LETTER,'last_gift']),required:[]},{kind:'pledge',fields:await customAllowed(c,[...LETTER,...PLEDGE_CONTEXT_FIELDS]),required:PLEDGE_REQUIRED}] })
 
 export type TemplateUse = { template_kind: string; template_id: string | null; template_version: number }
 /** No reviewed template applies: the settings letter (or built-in statement) at the settings version. */

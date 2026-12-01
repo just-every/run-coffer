@@ -2,7 +2,8 @@ import { prepareEmailSource, emailSourceGuards, emailSourceStatements } from './
 import { communicationReasons } from './communications/preference-rules'
 import { customAllowed } from './custom-fields'
 import { recipientMergeFields, renderTemplate, templateTokens } from './template-fields'
-import { LETTER, checkTemplate, longDate } from './settings'
+import { IMPACT_MERGE_FIELD } from './merge-field-catalog'
+import { APPEAL_FIELDS, checkTemplate, longDate, settings } from './settings'
 import { mailContactRows } from './mail-contacts'
 import { appealPieces, householdPieceGuard, prepareAppealPieces } from './mail-pieces'
 import { listMembers } from './list-members'
@@ -12,7 +13,6 @@ import { frozenNameFields } from './person-names'
 import { letterRecipient } from './organizations'
 import { all, choice, commit, date, event, fail, guard, id, integer, newId, one, sha256, sql, text, today, longText, type Context, type Row } from './db'
 import { amount } from './money'
-import { settings } from './settings'
 import { csv } from './csv'
 import { appealResults } from './appeal-results'
 import { annualLapses } from './annual-lapses'
@@ -82,16 +82,32 @@ export async function appealCommand(c: Context, command: string, p: Row, selecti
  if (written && !String(p.subject ?? '').trim()) fail('INPUT', 'Add an email subject. Donors see it in their inbox before they open the appeal.', 400)
  if (written && !String(p.body ?? '').trim()) fail('INPUT', 'Write the email message donors will receive, or clear the subject to export the list instead.', 400)
  const message = written ? {subject:text(p.subject,'Email subject',250),body:longText(p.body,'Email message',12000)} : null
+  const hasImpactCost = [p.impactCost, p.impactCostCents].some(value => value !== undefined && value !== '')
+  if (hasImpactCost && !message) fail('INPUT', 'Add an email subject and message to use a cost per impact unit.', 400)
+  const impactCostCents = hasImpactCost ? amount(p, 'impactCost', 'Cost per impact unit') : undefined
   const appealId = newId(), code = 'RUN-' + appealId
   const emailLink = await prepareEmailSource(c,p,appealId,code,message)
   if(emailLink) message!.body += '\n\nGive: ' + emailLink.url
-  if(message){const fields=await customAllowed(c,[...LETTER,'last_gift']);checkTemplate(message.subject,'Appeal subject',fields,[]);checkTemplate(message.body,'Appeal message',fields,[])}
-  if(message&&templateTokens(message.subject+'\n'+message.body).some(t=>t.field.startsWith('custom.'))&&!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only an owner or admin chooses custom-data fields for a new appeal. Use an owner-reviewed template door for approved custom wording.',403)
+  if(message){const fields=await customAllowed(c,APPEAL_FIELDS);checkTemplate(message.subject,'Appeal subject',fields,[]);checkTemplate(message.body,'Appeal message',fields,[])}
+  const used = message ? [...new Set(templateTokens(message.subject+'\n'+message.body).map(t=>t.field))] : []
+  if(used.some(field=>field.startsWith('custom.'))&&!['owner','admin'].includes(c.actor.role))fail('FORBIDDEN','Only an owner or admin chooses custom-data fields for a new appeal. Use an owner-reviewed template door for approved custom wording.',403)
   const addressPass=channel==='mail'?await mailPreflight(c,p.addressType||''):null
   const { recipients, excluded, lastAskDates } = await audience(c, channel, { givenSince, minTotalCents, fund, donorIds: c.actor.role==='member'?includes.map(x=>x.donorId):selection?.donorIds ?? donorIds, isAsk,addressType:p.addressType||'',emailType:channel==='email'?p.emailType||'':undefined, includeIds:includes.map(x=>x.donorId) })
   if (!recipients.length) fail('NO_RECIPIENTS', 'No donor in this segment has current consent for this channel.', 409, excluded)
   if (recipients.length > MAX_RECIPIENTS) fail('TOO_MANY', `An appeal holds at most ${MAX_RECIPIENTS} recipients. Narrow the segment.`, 400)
-  if(message){const s=await settings(c),used=[...new Set(templateTokens(message.subject+'\n'+message.body).map(t=>t.field))];for(const r of recipients){const d=await one(c,'SELECT * FROM cf_donors WHERE id=? AND erased_at IS NULL',r.donor_id);if(!d)fail('DONOR_CHANGED','A recipient changed. Prepare again.',409);const recipient=await letterRecipient(c,d,{emailType:p.emailType||undefined}),fields:Record<string,string>={...recipientMergeFields(recipient),date:longDate(today(s.timezone,new Date(c.now))),donor_name:recipient.letter_salutation??d.name,organization:s.organisation,ein:s.ein,last_gift:r.last_gift||'No gift recorded'},selected=Object.fromEntries(used.map(key=>[key,fields[key]??''])),rendered=renderTemplate(message,selected);Object.assign(r,{merge_fields:JSON.stringify(selected),merge_blanks:rendered.merge_blanks,rendered_subject:rendered.subject,rendered_body:rendered.body})}}
+  if(message){
+   const s=await settings(c), preparedDate=longDate(today(s.timezone,new Date(c.now)))
+   const rate = used.includes(IMPACT_MERGE_FIELD) ? impactCostCents : undefined
+   for(const r of recipients){
+    const d=await one(c,'SELECT * FROM cf_donors WHERE id=? AND erased_at IS NULL',r.donor_id)
+    if(!d)fail('DONOR_CHANGED','A recipient changed. Prepare again.',409)
+    const recipient=await letterRecipient(c,d,{emailType:p.emailType||undefined,impactCostCents:rate})
+    const fields:Record<string,string>={...recipientMergeFields(recipient),date:preparedDate,donor_name:recipient.letter_salutation??d.name,organization:s.organisation,ein:s.ein,last_gift:r.last_gift||'No gift recorded'}
+    const selected=Object.fromEntries(used.map(key=>[key,fields[key]??'']))
+    const rendered=renderTemplate(message,selected)
+    Object.assign(r,{merge_fields:JSON.stringify(selected),merge_blanks:rendered.merge_blanks,rendered_subject:rendered.subject,rendered_body:rendered.body})
+   }
+  }
   const costCents = p.cost || p.costCents ? amount(p, 'cost', 'Appeal cost', {allowZero:true}) : 0, grouping=channel==='mail'?await prepareAppealPieces(c,appealId,recipients,p.onePiecePer,{addressType:p.addressType||'',isAsk}):null, hash = await hashOf(name, channel, recipients,message,grouping?.pieces), list = JSON.stringify(recipients)
   if(grouping&&!grouping.pieces.length)fail('NO_GIFTS','No positive-balance gifts were found for gift-based mail pieces. Choose constituent or household pieces.',409)
   const addressSnapshot=await mailSnapshot(c,appealId,addressPass,recipients)
@@ -103,7 +119,7 @@ export async function appealCommand(c: Context, command: string, p: Row, selecti
    guard(`NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE json_extract(j.value,'$.email_contact_id') IS NOT NULL AND NOT EXISTS(SELECT 1 FROM cf_contact_points p WHERE p.id=json_extract(j.value,'$.email_contact_id') AND p.donor_id=json_extract(j.value,'$.donor_id') AND p.active=1 AND p.kind='email' AND p.version=json_extract(j.value,'$.email_contact_version') AND p.value=json_extract(j.value,'$.email')))`,'CONTACT_CHANGED','An email contact changed. Prepare the audience again.',list),
    sql("INSERT INTO cf_appeal_codes(code,name,origin,created_at) VALUES(?,?,'staff',?)",code,name,c.now),
    sql("INSERT INTO cf_appeals(id,version,name,channel,segment,excluded,status,content_hash,recipients,prepared_by_id,prepared_by_name,prepared_by_role,prepared_at) VALUES(?,1,?,?,?,?,'prepared',?,?,?,?,?,?)",
-    appealId, name, channel, JSON.stringify({ ...(p.emailType&&channel==='email'?{emailType:p.emailType}:{}),...(p.addressType?{addressType:p.addressType}:{}),...(grouping?{onePiecePer:grouping.basis,pieceCount:grouping.pieces.length,postagePerPieceCents:p.postagePerPiece?amount(p,'postagePerPiece','Postage per piece',{allowZero:true}):null}:{}),...(saved?{listId:p.listId}:{}),givenSince, minTotalCents, fund, purpose, isAsk, lastAskDates, ...(selection ? {resendOf:selection.resendOf} : {}), ...(annual ? {annualList,listYear:annual.year,listThrough:annual.through} : {}) }), JSON.stringify(excluded), hash, recipients.length, c.actor.id, c.actor.name, c.actor.role, c.now),
+    appealId, name, channel, JSON.stringify({ ...(p.emailType&&channel==='email'?{emailType:p.emailType}:{}),...(p.addressType?{addressType:p.addressType}:{}),...(grouping?{onePiecePer:grouping.basis,pieceCount:grouping.pieces.length,postagePerPieceCents:p.postagePerPiece?amount(p,'postagePerPiece','Postage per piece',{allowZero:true}):null}:{}),...(saved?{listId:p.listId}:{}),givenSince, minTotalCents, fund, purpose, isAsk, lastAskDates, impactCostCents, ...(selection ? {resendOf:selection.resendOf} : {}), ...(annual ? {annualList,listYear:annual.year,listThrough:annual.through} : {}) }), JSON.stringify(excluded), hash, recipients.length, c.actor.id, c.actor.name, c.actor.role, c.now),
    sql('INSERT INTO cf_appeal_runs(appeal_id,code,cost_cents) VALUES(?,?,?)',appealId,code,costCents),
    sql(`INSERT INTO cf_appeal_recipients(appeal_id,donor_id,consent_id,name,email,address,total_cents,gift_count,last_gift,name_fields,email_contact_id,email_contact_version,merge_fields,merge_blanks,rendered_subject,rendered_body) SELECT ?,json_extract(value,'$.donor_id'),json_extract(value,'$.consent_id'),json_extract(value,'$.name'),json_extract(value,'$.email'),json_extract(value,'$.address'),json_extract(value,'$.total_cents'),json_extract(value,'$.gift_count'),json_extract(value,'$.last_gift'),json_extract(value,'$.name_fields'),json_extract(value,'$.email_contact_id'),json_extract(value,'$.email_contact_version'),json_extract(value,'$.merge_fields'),json_extract(value,'$.merge_blanks'),json_extract(value,'$.rendered_subject'),json_extract(value,'$.rendered_body') FROM json_each(?)`, appealId, list),
    ...emailSourceStatements(emailLink,hash),

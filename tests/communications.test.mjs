@@ -3,7 +3,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
-import {run,donor,reviewed,archive,restore,installation} from './harness.mjs'
+import {run,donor,reviewed,settings,archive,restore,installation} from './harness.mjs'
 const recorded=JSON.parse(await readFile(new URL('./fixtures/mango/audience.json',import.meta.url),'utf8'))
 const chimp=JSON.parse(await readFile(new URL('./fixtures/mailchimp/responses.json',import.meta.url),'utf8'))
 const form=(h,fields)=>h.request('/app/actions',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},raw:new URLSearchParams(fields).toString()})
@@ -36,6 +36,61 @@ const appeal=async h=>{
  await h.command('appeal.approve',{appealId:frozen.id,version:1})
  return frozen
 }
+
+test('COMM-002: email impact previews use each donor’s prior fiscal-year net gifts and freeze at preparation',()=>run(async h=>{
+ const current=await h.get('/api/coffer/settings')
+ await h.command('settings.update',{...settings,version:current.version,fiscalYearStart:'07-01'})
+ const maria=await donor(h,'Maria Delgado'), eli=await donor(h,'Eli Fox')
+ for(const d of [maria,eli])await h.command('consent.record',{donorId:d.id,channel:'email',status:'granted',method:'paper form',evidence:'Synthetic written permission',capturedOn:'2026-01-01'})
+ const give=(d,amount,receivedOn)=>h.command('gift.record',{donorId:d.id,amount,receivedOn,method:'check',goods:'none',fund:'Meals'})
+ await give(maria,'900','2025-06-30')
+ const first=await give(maria,'300.99','2025-07-01')
+ const returned=await give(maria,'50','2026-06-30')
+ await give(maria,'600','2026-07-01')
+ await give(eli,'20','2026-06-30')
+ const catalog=await h.get('/api/coffer/template-fields')
+ assert.ok(catalog.messages.find(entry=>entry.kind==='appeal').fields.includes('impact_units'))
+ assert.ok(!catalog.messages.find(entry=>entry.kind==='welcome').fields.includes('impact_units'))
+ assert.ok(!catalog.settings.fields.includes('impact_units'),'No appeal rate is available to provider profile fields')
+
+ const input={name:'Meals last year',channel:'email',subject:'Last year’s impact',body:'Your gifts helped fund {{impact_units}} meals last year.'}
+ const editor=await (await h.request('/app/appeals')).text()
+ assert.match(editor,/name="impactCost"/)
+ const draft=await form(h,{command:'appeal.prepare',...input,body:'Your gifts helped fund ',impactCost:'1.67',fieldKey:'impact_units',fieldTarget:'body',insertField:'yes'})
+ assert.equal(draft.status,200)
+ assert.match(await draft.text(),/Your gifts helped fund \{\{impact_units\}\}<\/textarea>/)
+ for(const impactCost of ['0','-1','0.001'])await h.command('appeal.prepare',{...input,impactCost},{status:400})
+ const detail=async id=>h.get('/api/coffer/appeals/'+id)
+ const before=await h.command('appeal.prepare',{...input,impactCostCents:167})
+ const forMaria=detail=>detail.recipients.find(r=>r.donor_id===maria.id)
+ assert.equal(JSON.parse(forMaria(await detail(before.id)).merge_fields).impact_units,'210')
+ await h.command('gift.reverse',{giftId:returned.id,reason:'Refunded by check',reversedOn:'2026-06-30'})
+
+ const prepared=await form(h,{command:'appeal.prepare',...input,impactCost:'1.67'})
+ assert.equal(prepared.status,303,await prepared.text())
+ const path=prepared.headers.get('location'), id=path.split('/').at(-1)
+ const snapshot=await detail(id)
+ const wording='Your gifts helped fund 180 meals last year.'
+ assert.equal(JSON.parse(snapshot.appeal.segment).impactCostCents,167)
+ assert.equal(forMaria(snapshot).rendered_body,wording)
+ const preview=donorId=>h.request(path+'?preview='+donorId).then(response=>response.text())
+ assert.ok((await preview(maria.id)).includes(wording))
+ assert.match(await preview(eli.id),/To Eli Fox[\s\S]*Your gifts helped fund 11 meals last year\./)
+ await h.command('appeal.approve',{appealId:id,version:1})
+ await h.command('gift.reverse',{giftId:first.id,reason:'Refunded by check',reversedOn:'2026-06-30'})
+ const approved=await detail(id)
+ assert.equal(approved.approval.content_hash,snapshot.appeal.content_hash)
+ assert.equal(forMaria(approved).rendered_body,wording)
+ assert.ok((await preview(maria.id)).includes(wording))
+ const fresh=await h.command('appeal.prepare',{...input,impactCost:'1.67'})
+ assert.equal(JSON.parse(forMaria(await detail(fresh.id)).merge_fields).impact_units,'0')
+
+ const missing=await h.command('appeal.prepare',{...input,body:'{{impact_units}}'})
+ const missingDetail=await detail(missing.id)
+ assert.equal(forMaria(missingDetail).rendered_body,'')
+ assert.deepEqual(missingDetail.mergeReview.find(r=>r.donorId===maria.id).fields,['impact_units'])
+ assert.match(await (await h.request('/app/appeals/'+missing.id)).text(),/No cost per impact unit entered/)
+},{entry:'tests/engagement-worker.ts',bindings:{COFFER_TEST_NOW:'2026-10-15T16:00:00Z'}}))
 
 test('DONOR-014: Mailchimp audience names follow parts and typed overrides for subscribed and new pending members without overriding opt-outs',()=>{
  const definitions=new Map(),members=new Map(),writes=[]

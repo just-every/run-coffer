@@ -36,12 +36,12 @@ export async function organizationState(c:{db:D1Database},donorId:string) {
  return {contacts,organizations,relatedGifts}
 }
 /** Address and greeting are separate from the constituent credited by the ledger. */
-export async function letterRecipient(c:{db:D1Database},d:Row,options:{day?:string;emailType?:string;addressType?:string;interactionId?:string}={}):Promise<Row> {
+export async function letterRecipient(c:{db:D1Database;now?:string},d:Row,options:{day?:string;emailType?:string;addressType?:string;interactionId?:string;impactCostCents?:number}={}):Promise<Row> {
  d=await selectedContacts(c,d,options)
  d.postal_verification=await postalReview(c,d)
  const interaction=options.interactionId?await one(c,'SELECT id FROM cf_interactions WHERE id=? AND donor_id=?',id(options.interactionId,'Interaction'),d.id):null
  if(options.interactionId&&!interaction)fail('INTERACTION_CONTEXT','Choose an interaction belonging to this recipient. Limit the batch to that donor.',400)
- d={...d,selected_interaction_id:interaction?.id,merge_fields:{...await recipientFacts(c,d.id),...await customMerge(c,'constituent',d.id),...(interaction?await customMerge(c,'interaction',interaction.id):{})},greeting:(await one(c,'SELECT greeting FROM cf_settings WHERE id=1'))?.greeting}
+ d={...d,selected_interaction_id:interaction?.id,merge_fields:{...await recipientFacts(c,d.id,options.impactCostCents),...await customMerge(c,'constituent',d.id),...(interaction?await customMerge(c,'interaction',interaction.id):{})},greeting:(await one(c,'SELECT greeting FROM cf_settings WHERE id=1'))?.greeting}
  if(d.constituent_status==='deceased'&&d.constituent_kind!=='organization')return {...d,...await survivorAddressing(c,d)}
  const contact=d.constituent_kind==='organization'?await one(c,`SELECT d.* FROM cf_organization_contacts r JOIN cf_donors d ON d.id=r.contact_donor_id WHERE r.organization_donor_id=? AND r.is_primary=1 AND d.erased_at IS NULL AND d.constituent_kind='person'`,d.id):null
  d=await withNameDefaults(c,d)

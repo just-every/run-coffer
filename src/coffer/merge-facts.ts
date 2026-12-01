@@ -1,4 +1,4 @@
-import { GIFT_DETAIL_MERGE_FIELDS } from './merge-field-catalog'
+import { GIFT_DETAIL_MERGE_FIELDS, IMPACT_MERGE_FIELD } from './merge-field-catalog'
 import { all, one, type Row } from './db'
 import { givingSummary } from './giving-summary'
 import { donorGiftDepth } from './gift-depth'
@@ -6,7 +6,7 @@ import { pledgeHistory } from './pledges'
 import { subscriptions } from './giving/campaigns'
 import { usd } from './money'
 
-export async function recipientFacts(c:{db:D1Database;now?:string},donorId:string):Promise<Record<string,string>> {
+export async function recipientFacts(c:{db:D1Database;now?:string},donorId:string,impactCostCents?:number):Promise<Record<string,string>> {
  const [gifts,pledges,plans,depth,recognition] = await Promise.all([
   all(c,"SELECT * FROM cf_contribution_ledger WHERE donor_id=? AND kind IN ('gift','reversal')",donorId),
   pledgeHistory(c,donorId),subscriptions(c,donorId),donorGiftDepth(c,donorId),
@@ -21,6 +21,7 @@ export async function recipientFacts(c:{db:D1Database;now?:string},donorId:strin
   last_gift_amount:amount(s.lastGift),last_gift_date:date(s.lastGift),
   largest_gift_amount:amount(s.largestGift),largest_gift_date:date(s.largestGift),
   consecutive_giving_years:String(s.consecutiveGivingYears),current_fiscal_year_given:usd(s.fiscalYear.currentCents),previous_fiscal_year_given:usd(s.fiscalYear.previousCents),
+  ...(impactCostCents===undefined?{}:{[IMPACT_MERGE_FIELD]:Math.floor(Math.max(0,s.fiscalYear.previousCents)/impactCostCents).toLocaleString('en-US')}),
   open_pledge_balance:usd(s.openPledgeCents),soft_credit_total:usd(s.softCreditCents),recurring_plan_count:String(s.recurring.filter(p=>p.status==='active').length)}
 }
 

@@ -54,7 +54,7 @@ export async function prepareResend(c:Context,p:Row) {
  const message=await one(c,'SELECT * FROM cf_appeal_messages WHERE appeal_id=?',appealId)
  if(!message)fail('NO_MESSAGE','This appeal has no saved message to prepare.',409)
  const prepared=await appealCommand({...c,actor:{...AGENT}},'appeal.prepare',{
-  name:`Resend · ${state.appeal.name}`.slice(0,200),channel:'email',subject:message.subject,body:message.body,
+  name:`Resend · ${state.appeal.name}`.slice(0,200),channel:'email',subject:message.subject,body:message.body,impactCostCents:JSON.parse(state.appeal.segment).impactCostCents,
  },{donorIds,resendOf:appealId})
  await commit(c,[event(c,'agent.appeals.resend','appeal',prepared!.id,null,{originalAppealId:appealId,eligible:donorIds.length})])
  return {...prepared,status:'prepared'}

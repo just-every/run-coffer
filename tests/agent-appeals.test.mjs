@@ -18,7 +18,8 @@ test('DONOR-014 / DEV-009: reconcile five dropped appeal recipients against the 
   }
   await h.command('marketing.connectMailchimp',{apiKey:['syntheticedge','us21'].join('-')})
   await h.command('marketing.chooseAudience',{listId:'fixture-list',fromName:'Riverbend Food Bank',fromEmail:'replies@example.test'})
-  const frozen=await h.command('appeal.prepare',{name:'Autumn pantry appeal',channel:'email',subject:'Thank you {{donor_name}}',body:'Your {{gift_count}} gifts total {{total_given}}.'})
+  const body='Your {{gift_count}} gifts total {{total_given}}. Last year’s impact: {{impact_units}} meals.'
+  const frozen=await h.command('appeal.prepare',{name:'Autumn pantry appeal',channel:'email',subject:'Thank you {{donor_name}}',body,impactCostCents:250})
   await h.command('appeal.approve',{appealId:frozen.id,version:1})
   await h.command('appeal.send',{appealId:frozen.id,version:2})
   assert.equal(sends,7,JSON.stringify((await h.get('/api/coffer/appeals/'+frozen.id)).messages.map(m=>({status:m.status,note:m.note}))))
@@ -40,7 +41,9 @@ test('DONOR-014 / DEV-009: reconcile five dropped appeal recipients against the 
   assert.equal(detail.appeal.status,'prepared');assert.equal(detail.approval,null)
   assert.equal(detail.appeal.prepared_by_role,'agent')
   assert.deepEqual(detail.recipients.map(r=>r.donor_id).sort(),donors.slice(0,5).map(d=>d.id).sort())
-  assert.deepEqual([detail.message.subject,detail.message.body],['Thank you {{donor_name}}','Your {{gift_count}} gifts total {{total_given}}.'])
+  assert.deepEqual([detail.message.subject,detail.message.body],['Thank you {{donor_name}}',body])
+  assert.equal(JSON.parse(detail.appeal.segment).impactCostCents,250)
+  assert.ok(detail.recipients.every(r=>r.rendered_body.endsWith('Last year’s impact: 0 meals.')))
   assert.equal((await h.api('/api/coffer/agent/appeals/prepare',{appealId:frozen.id})).id,prepared.id)
   await h.command('appeal.send',{appealId:prepared.id,version:1},{status:409})
   assert.equal(sends,7,'Preparing and an unapproved send never contact donors')
