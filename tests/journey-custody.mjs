@@ -70,6 +70,7 @@ export async function annualAnniversaryJourney(){
    return d
   }
   const eligible=await create('Emery Annual','2023-12-31')
+  await gift(eligible,'2024-06-01')
   const inactive=await create('Inactive Anniversary','2023-12-31')
   const deceased=await create('Deceased Anniversary','2023-12-31')
   const noConsent=await create('No Consent Anniversary','2023-12-31',false)
@@ -93,7 +94,7 @@ export async function annualAnniversaryJourney(){
   const editor=await h.request('/app/appeals',{...options(),as:admin.cookie})
   assert.equal(editor.status,200)
   assert.match(await editor.text(),/<option value="anniversary">Giving anniversary \(every year\)<\/option>/)
-  const input={...journeyInput,command:'journey.publish',name:'Annual donor thank-you',trigger:'anniversary',ownerId:admin.id,thankKind:'task',impactKind:'wait',askKind:'wait',askIsAsk:'no'}
+  const input={...journeyInput,command:'journey.publish',name:'Annual donor thank-you',trigger:'anniversary',ownerId:admin.id,thankKind:'task',thankBody:'Celebrate the first gift on {{gift_date}}.',impactKind:'wait',askKind:'wait',askIsAsk:'no'}
   const published=await h.request('/app/actions',{method:'POST',as:admin.cookie,headers:{...options().headers,'content-type':'application/x-www-form-urlencoded'},raw:new URLSearchParams(input).toString()})
   assert.equal(published.status,303,await published.text())
   const [series]=(await h.get('/api/coffer/journeys')).journeys
@@ -108,6 +109,7 @@ export async function annualAnniversaryJourney(){
    await Promise.all([tick(day+'T05:00:00Z'),tick(day+'T05:00:00Z')])
    const currentTasks=await tasks()
    assert.deepEqual(currentTasks.map(t=>[t.donor_id,t.owner_id,t.due_on,t.is_ask]).sort((a,b)=>a[2].localeCompare(b[2])),expectedDays.map(on=>[eligible.id,admin.id,on,0]))
+   assert.ok(currentTasks.every(t=>t.reason.includes('Celebrate the first gift on December 31, 2023.')))
    await tick(day+'T05:01:00Z')
    await tick((year+1)+'-01-01T04:59:00Z')
    assert.deepEqual((await tasks()).map(t=>t.id).sort(),currentTasks.map(t=>t.id).sort())

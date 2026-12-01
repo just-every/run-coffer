@@ -1638,6 +1638,10 @@
       "sha256": "f09669fed2b25106c4fe431166b7e5bd34703e599be5e872488224c116e9bdef",
       "executable": false
     },
+    "migrations/core/0195_coffer_annual_journeys.sql": {
+      "sha256": "df672b6446b56c4776e07b40e0bec38d76cf00440b7fca2c6840879c23077dbc",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -3395,7 +3399,7 @@
       "executable": false
     },
     "src/coffer/communications/journey-triggers.ts": {
-      "sha256": "29ec20071466fe8b59a4068e90758e368504e9054615829d71f1efc92870876c",
+      "sha256": "851e770dbdde9a0fc25de89808ddae627e74affba9f98d83bd0c599344c68250",
       "executable": false
     },
     "src/coffer/communications/journeys-ui.ts": {
@@ -7899,7 +7903,7 @@
       "executable": false
     },
     "tests/journey-custody.mjs": {
-      "sha256": "a50dbef82a7fa786a76ee2fd79cbd1f017cfe39ffbb60d9d9557b917ae7cdfae",
+      "sha256": "ed86c58cfabb8f6675bcae35d3f1c93eda60da14e07745588c3fd39e00a95023",
       "executable": false
     },
     "tests/journey-mail-edge.mjs": {

@@ -30,12 +30,13 @@ export async function enrollJourneys(c:Context){
  for(const j of journeys){
   const ids=await triggerMembers(c,j,timezone,day)
   const anniversaryOn=j.repeat_annually?day:null,period=anniversaryOn?.slice(0,4)??''
+  const giftOrder=j.repeat_annually?'received_on,created_at,id':'received_on DESC,created_at DESC,id DESC'
   for(const donorId of ids){
    const enrollmentKey=[j.id,donorId,donorId,period]
    const donor=await one(c,`SELECT d.id,d.version FROM cf_donors d WHERE d.id=? AND ${journeyLive} AND ${journeyConsent} AND NOT ${alreadyEnrolled}`,donorId,...enrollmentKey)
    if(!donor)continue
    const gifts=await all(c,"SELECT id FROM cf_gifts WHERE donor_id=? AND kind='gift' ORDER BY id",donorId),giftIds=JSON.stringify(gifts.map(g=>g.id))
-   const gift=await one(c,`SELECT id FROM cf_gift_balances WHERE donor_id=? AND net_cents>0 ${j.trigger==='gift_amount'?'AND net_cents>? AND created_at>?':''} ORDER BY received_on DESC,created_at DESC,id DESC LIMIT 1`,donorId,...(j.trigger==='gift_amount'?[j.amount_cents,j.published_at]:[]))
+   const gift=await one(c,`SELECT id FROM cf_gift_balances WHERE donor_id=? AND net_cents>0 ${j.trigger==='gift_amount'?'AND net_cents>? AND created_at>?':''} ORDER BY ${giftOrder} LIMIT 1`,donorId,...(j.trigger==='gift_amount'?[j.amount_cents,j.published_at]:[]))
    const enrollmentId=newId(),templates=await all(c,'SELECT * FROM cf_journey_templates WHERE journey_id=?',j.id)
    await commit(c,[guard(`EXISTS(SELECT 1 FROM cf_donors d WHERE id=? AND version=? AND ${journeyLive} AND ${journeyConsent}) AND EXISTS(SELECT 1 FROM cf_journeys WHERE id=? AND stopped_at IS NULL)`,'JOURNEY_CHANGED','The journey recipient changed.',donorId,donor.version,j.id),
     sql(`INSERT INTO cf_journey_enrollments(id,journey_id,donor_id,gift_id,gift_ids,enrolled_at,status,anniversary_on)
