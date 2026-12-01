@@ -2075,7 +2075,7 @@
       "executable": false
     },
     "scripts/ci/durations.json": {
-      "sha256": "b64ff085bd6f812b3f72b944640411708ff53cdbe066e06d4c9f9e2d2d6660c6",
+      "sha256": "24762d2776eabcba7dc0e2b2a73bac3ae5efaf1bdd758cff3335d111ec401129",
       "executable": false
     },
     "scripts/ci/shards.mjs": {
@@ -7287,7 +7287,7 @@
       "executable": false
     },
     "test-budget.json": {
-      "sha256": "4832fc510def28b7b1c5cdbdbf3fffd8fffe7c4905540ed05e0ce022302a8195",
+      "sha256": "4a60eaecaa8d0b2a837c5126a07a54557ac183ac333be15bc0c6539a7ae4ae9d",
       "executable": false
     },
     "tests/ach-checkout-browser.mjs": {
@@ -7455,7 +7455,7 @@
       "executable": false
     },
     "tests/coffer.test.mjs": {
-      "sha256": "453964d301e05a7feef9c89fa6021a14a730b3a5b7fa9ad095ce091ca0fd17aa",
+      "sha256": "81208d6e33220f2bb8d642727e3d31bda3f623c14f72002b6d53f64aa02c124b",
       "executable": false
     },
     "tests/communication-authority-journey.mjs": {
@@ -7975,7 +7975,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "a6acf3f002ea3e858679862ac8bf00ad3d91dad9e1b171e20d448a2cf51ee3f6",
+      "sha256": "c067722220389a5e45e497a719c5315aacd236213ee6de3b6626391ee644bdd3",
       "executable": false
     },
     "tests/names-browser.mjs": {

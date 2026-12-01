@@ -106,12 +106,9 @@ async function sourceAcknowledgments(h,source) {
  assert.ok((await h.get(`${endpoint}/journal?id=${preview.id}`)).records.every(r=>r.n===0),'Undo removes every owned source acknowledgment record')
 }
 
-test('ACK-001 / MOVE-001..003 / MOVE-007: CRM exports reconcile, preserve acknowledgment facts, export exactly and undo',async t=>{
- for(const source of ['lgl','bloomerang','re-nxt']) {
-  t.diagnostic(`Import source: ${source}`)
-  await run(h=>verifyCrmExport(h,source))
- }
-})
+test('ACK-001 / MOVE-001 / MOVE-007: Little Green Light exports reconcile, preserve acknowledgment facts, export exactly and undo',()=>run(h=>verifyCrmExport(h,'lgl')))
+test('ACK-001 / MOVE-002 / MOVE-007: Bloomerang exports reconcile, preserve acknowledgment facts, export exactly and undo',()=>run(h=>verifyCrmExport(h,'bloomerang')))
+test('ACK-001 / MOVE-003 / MOVE-007: NXT exports reconcile, preserve acknowledgment facts, export exactly and undo',()=>run(h=>verifyCrmExport(h,'re-nxt')))
 
 async function verifyCrmExport(h,source) {
  for(const format of ['csv','xlsx']) {
