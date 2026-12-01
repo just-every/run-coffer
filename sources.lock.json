@@ -7607,7 +7607,7 @@
       "executable": false
     },
     "tests/exports-journey.mjs": {
-      "sha256": "d96515d83bff2615eed675745fa47e997333bd6a0511f3b0320e3450fd568b12",
+      "sha256": "34eae6190f4e8f723a893cb545ef28b95e417f79a1ccd087950932351c2e618c",
       "executable": false
     },
     "tests/fee-cover-browser.mjs": {

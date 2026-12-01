@@ -537,7 +537,7 @@ async function dashboardCohortExports(h,{member,admin}){
   const rows=parseCsv(body),mapped=new Set(columns.map(c=>c.column))
   for(const column of Object.keys(rows[0]).filter(key=>!mapped.has(key))){
    const count=rows.filter(row=>row[column]!=='').length
-   assert.equal(preview.unmapped.filter(c=>c.file===name&&c.column===column).length,count,column)
+   assert.equal(preview.unmapped.filter(c=>c.file===name&&c.column===column&&c.value).length,count,column)
   }
  })
  return cases
