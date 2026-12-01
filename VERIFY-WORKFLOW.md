@@ -17,7 +17,7 @@ The two workflows use the same declared shards:
 Branch pushes are the only automatic verification trigger for commits. Use
 Nightly journeys' manual dispatch for full coverage on a release ref. Verify
 plans its matrix from `verification.json`, then runs the shards in parallel on Ubuntu 24.04.
-Push shards have a 12-minute timeout; the nightly workflow allows longer for the
+Push shards have a 20-minute timeout; the nightly workflow allows longer for the
 full installation journeys. The final `verify` aggregate remains the stable
 required check as shard names change. It succeeds only when planning and every
 selected shard succeed, or when a successful plan explicitly authorizes reusing
@@ -67,9 +67,10 @@ node scripts/verify-ci.mjs --matrix all
 
 `test-budget.json` records the full-tier command count reported by
 `node scripts/ci/shards.mjs --check`. The count includes scheduled fallback
-commands and standalone runtime checks. Verify runs
+commands, standalone runtime checks and the commands in the declared nightly
+shards. Verify runs
 `node scripts/ci/shards.mjs --check-budget` during planning to enforce the count
-and cap.
+and the fleet cap of 200.
 
 CI runs `node scripts/verify-ci.mjs NAME`, where `NAME` is an entry's exact
 declared name. The helper sets `SEED_VERIFY_SHARD` and runs `pnpm verify` for

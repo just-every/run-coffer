@@ -62,3 +62,26 @@ test('failed preparation fails the job before validation or test execution', () 
   assert.doesNotMatch(result.stdout, /START lane=0/);
  } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('planning rejects a stale budget and commands beyond the budget across both tiers', () => {
+ const root = fixture(false);
+ try {
+  const planPath = join(root, 'verification.json');
+  const plan = JSON.parse(readFileSync(planPath, 'utf8'));
+  plan.nightly.push({ name: 'nightly-install', browser: false, hosted: false, commands: ['node --test tests/nightly.mjs'] });
+  writeFileSync(join(root, 'tests/nightly.mjs'), "import {test} from 'node:test';\ntest('nightly fixture', () => {});\n");
+  writeFileSync(planPath, JSON.stringify(plan));
+  const check = (count, cap) => {
+   writeFileSync(join(root, 'test-budget.json'), JSON.stringify({ count, cap }));
+   return spawnSync(process.execPath, ['scripts/ci/shards.mjs', '--check-budget'], { cwd: root, encoding: 'utf8', env: childEnv });
+  };
+  const stale = check(3, 4);
+  assert.equal(stale.status, 1);
+  assert.match(stale.stderr, /records 3 commands but verification schedules 4/);
+  const over = check(4, 3);
+  assert.equal(over.status, 1);
+  assert.match(over.stderr, /4 commands, exceeding the test budget of 3/);
+  const valid = check(4, 4);
+  assert.equal(valid.status, 0, valid.stderr);
+ } finally { rmSync(root, { recursive: true, force: true }); }
+});

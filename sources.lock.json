@@ -2079,11 +2079,11 @@
       "executable": false
     },
     "scripts/ci/shards.mjs": {
-      "sha256": "041c468ec33e98917bb126ba948a56794a2dd61944d69bf287f3fb768f99208f",
+      "sha256": "ec8d9374f942a869b82f44d33af9699b80c4c15b9c5ab824fbc5d5ddcce96f00",
       "executable": false
     },
     "scripts/ci/shards.test.mjs": {
-      "sha256": "0ccddca31a73ca19c640561579724efb0ac84fb5920aeb8ef6cc512afc536376",
+      "sha256": "7bf8135ea061b3d0500984085beae82681abcda8007965a18d34116b323eacd9",
       "executable": false
     },
     "scripts/contract-docs.mjs": {
@@ -7447,7 +7447,7 @@
       "executable": false
     },
     "tests/ci-shards.test.mjs": {
-      "sha256": "22844316f3c9a3a3879beebe3b8e8280851486b0727bfde63e0a5bfac42d0cef",
+      "sha256": "3ef31d6d918012b6416e75192075ea23d2fcdeea489045bc7acc285d08cb9622",
       "executable": false
     },
     "tests/clone-journey.mjs": {
@@ -8519,7 +8519,7 @@
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "045c0e00b63031b66fa5b7ccab9c39637246c638ca11ac01d6ac7dc6406653b5",
+      "sha256": "af27464eaa7e8e6bc30e87a55f75f546bcd01711a008d7ba221d23d55ab3d4e2",
       "executable": false
     },
     "vite.config.ts": {

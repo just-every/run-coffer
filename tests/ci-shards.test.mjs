@@ -56,4 +56,10 @@ test('reuse requires every balanced job alongside the current full-push proof', 
   assert.equal(decision.coverage, missing ? 'full' : 'reuse');
   assert.equal(decision.skip, !missing);
  }
+ for (const [tier, jobs] of [['push', pushMatrix], ['nightly', plan.nightly], ['all', [...pushMatrix, ...plan.nightly]]]) {
+  const decision = await planVerification({ plan, pushMatrix, env: { ...env, TIER: tier }, fetch: () => ({ status: 503 }) });
+  assert.equal(decision.coverage, 'full');
+  assert.equal(decision.skip, false);
+  assert.deepEqual(decision.matrix.include, jobs.map(({ name, browser }) => ({ name, browser })));
+ }
 });

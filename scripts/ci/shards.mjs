@@ -11,6 +11,7 @@ const WORKERS = 3;
 const JOB_TARGET = 15 * 60;
 const SETUP_SECONDS = 120;
 const LANE_TARGET = JOB_TARGET - SETUP_SECONDS;
+const FLEET_TEST_CAP = 200;
 // Successful END lines from Verify 40911159077 (fb0d74b6), including its
 // browser opt-ins. The run was cancelled, so incomplete units retain the prior
 // samples. The computed move-in group uses its larger, fixed-complement local
@@ -157,17 +158,23 @@ async function main() {
 const [mode, value = 'push'] = process.argv.slice(2);
 if (mode === '--matrix') {
  console.log(JSON.stringify({ include: (await schedule(value)).map(({ name, browser }) => ({ name, browser })) }));
-} else if (mode === '--check-budget') {
- const { count, cap } = JSON.parse(readFileSync(new URL('../../test-budget.json', import.meta.url), 'utf8'));
- if (!Number.isSafeInteger(cap) || cap < 1 || !Number.isSafeInteger(count) || count < 0) throw Error('Invalid test budget');
- const actual = scheduledCount(await schedule('all'));
- if (actual > cap) throw Error(`Verification schedules ${actual} commands, exceeding the test budget of ${cap}`);
- if (actual !== count) throw Error(`Test budget records ${count} commands but verification schedules ${actual}`);
- console.log(`Verification test budget: ${actual}/${cap} commands across both tiers`);
-} else if (mode === '--check') {
- for (const tier of ['push', 'all']) {
-  const jobs = await schedule(tier);
-  console.log(tier + ': ' + scheduledCount(jobs) + ' commands; ' + jobs.map(job => job.name + '=' + (SETUP_SECONDS + prerequisiteSeconds(job.prerequisites) + Math.max(...job.lanes.map(lane => lane.seconds))) + 's including setup').join(', '));
+} else if (mode === '--check-budget' || mode === '--check') {
+ const jobs = await schedule('push');
+ const { nightly } = await verificationPlan();
+ // Verify balances push jobs and executes each nightly shard's declared commands as written.
+ const pushCount = scheduledCount(jobs);
+ const nightlyCount = nightly.reduce((total, shard) => total + shard.commands.length, 0);
+ const actual = pushCount + nightlyCount;
+ if (mode === '--check-budget') {
+  const { count, cap } = JSON.parse(readFileSync(new URL('../../test-budget.json', import.meta.url), 'utf8'));
+  if (!Number.isSafeInteger(cap) || cap < 1 || cap > FLEET_TEST_CAP) throw Error(`Test budget cap must be between 1 and ${FLEET_TEST_CAP}`);
+  if (!Number.isSafeInteger(count) || count < 0) throw Error('Invalid recorded test budget count');
+  if (actual > cap) throw Error(`Verification schedules ${actual} commands, exceeding the test budget of ${cap}`);
+  if (actual !== count) throw Error(`Test budget records ${count} commands but verification schedules ${actual}`);
+  console.log(`Verification test budget: ${actual}/${cap} commands across both tiers`);
+ } else {
+  console.log('push: ' + pushCount + ' commands; ' + jobs.map(job => job.name + '=' + (SETUP_SECONDS + prerequisiteSeconds(job.prerequisites) + Math.max(...job.lanes.map(lane => lane.seconds))) + 's including setup').join(', '));
+  console.log(`all: ${actual} commands, including ${nightlyCount} in nightly shards`);
  }
 } else if (mode === '--plan') {
  console.log(JSON.stringify(await schedule(value)));
