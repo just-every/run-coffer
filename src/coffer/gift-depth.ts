@@ -43,17 +43,32 @@ export async function giftDepthCommand(c: Context, command: string, p: Row): Pro
    guard('EXISTS(SELECT 1 FROM cf_gifts WHERE id=? AND donor_id<>? AND received_on<=?)', 'MATCH_EMPLOYER', 'Choose another donor as the employer and a due date on or after the original gift.', giftId, employerId, due),
    guard('NOT EXISTS(SELECT 1 FROM cf_employer_matches WHERE gift_id=? AND employer_donor_id=?)', 'MATCH_EXISTS', 'That employer already has a match recorded for this gift.', giftId, employerId),
    sql('INSERT INTO cf_employer_matches VALUES(?,?,?,?,?,NULL,?,?)', matchId, giftId, employerId, cents, due, c.now, c.actor.name),
-   event(c, command, 'match', matchId, employerId, { giftId, amountCents: cents, dueBy: due })])
+   event(c, command, 'match', matchId, employerId, { giftId, amountCents: cents, dueBy: due, status: 'expected' })])
   return { id: matchId }
+ }
+ if (command === 'match.submit') {
+  const matchId = id(p.matchId, 'Expected match'), match = await one(c, 'SELECT * FROM cf_employer_matches WHERE id=?', matchId)
+  if (!match) fail('NOT_FOUND', 'That expected employer match does not exist.', 404)
+  // Submission is a one-time fact retained in the match's audit history.
+  await commit(c, [giftGuard(match.gift_id), donorGuard(match.employer_donor_id),
+   guard(`EXISTS(SELECT 1 FROM cf_employer_matches m LEFT JOIN cf_gift_balances actual ON actual.id=m.received_gift_id
+    WHERE m.id=? AND COALESCE(actual.net_cents,0)<m.amount_cents)
+    AND NOT EXISTS(SELECT 1 FROM cf_events WHERE subject_kind='match' AND subject_id=? AND action='match.submit')`,
+   'MATCH_SUBMISSION', 'Only an unpaid match can be marked submitted, and its submission can only be recorded once.', matchId, matchId),
+   event(c, command, 'match', matchId, match.employer_donor_id, { giftId: match.gift_id, status: 'submitted' })])
+  return { id: matchId, submittedAt: c.now }
  }
  if (command === 'match.receive') {
   const matchId = id(p.matchId, 'Expected match'), giftId = id(p.giftId, 'Employer gift'), match = await one(c, 'SELECT * FROM cf_employer_matches WHERE id=?', matchId)
   if (!match) fail('NOT_FOUND', 'That expected employer match does not exist.', 404)
-  await commit(c, [giftGuard(match.gift_id), giftGuard(giftId),
+  await commit(c, [giftGuard(match.gift_id), giftGuard(giftId), donorGuard(match.employer_donor_id),
    guard(`EXISTS(SELECT 1 FROM cf_employer_matches m JOIN cf_gift_balances g ON g.id=? JOIN cf_gifts original ON original.id=m.gift_id WHERE m.id=? AND g.id<>m.gift_id AND g.donor_id=m.employer_donor_id AND g.net_cents>=m.amount_cents AND g.received_on>=original.received_on AND (m.received_gift_id IS NULL OR COALESCE((SELECT net_cents FROM cf_gift_balances WHERE id=m.received_gift_id),0)<m.amount_cents))`, 'MATCH_GIFT', 'Choose an unreversed gift from the expected employer, received on or after the original gift, covering the expected match. An already received match can only be replaced after reversal.', giftId, matchId),
    guard('NOT EXISTS(SELECT 1 FROM cf_employer_matches WHERE received_gift_id=?)', 'MATCH_ALLOCATED', 'That employer gift already fulfills another expected match.', giftId),
    sql('UPDATE cf_employer_matches SET received_gift_id=? WHERE id=?', giftId, matchId),
-   event(c, command, 'match', matchId, match.employer_donor_id, { giftId, originalGiftId: match.gift_id })])
+   sql(`INSERT INTO cf_soft_credits(id,gift_id,donor_id,amount_cents,created_at,created_by)
+    SELECT ?,?,original.donor_id,m.amount_cents,?,? FROM cf_employer_matches m JOIN cf_gifts original ON original.id=m.gift_id
+    WHERE m.id=? ON CONFLICT(gift_id,donor_id) DO NOTHING`, newId(), giftId, c.now, c.actor.name, matchId),
+   event(c, command, 'match', matchId, match.employer_donor_id, { giftId, originalGiftId: match.gift_id, status: 'received' })])
   return { id: matchId, giftId, status: 'received' }
  }
  return undefined
@@ -79,12 +94,14 @@ export async function donorGiftDepth(c: { db: D1Database; actor?:Actor }, donorI
   all(c, `SELECT t.*,g.donor_id AS gift_donor_id,g.received_on,g.amount_cents AS gift_amount_cents,CASE WHEN ${ACTIVE} THEN 1 ELSE 0 END AS active
    FROM cf_gift_tributes t JOIN cf_gift_balances g ON g.id=t.gift_id JOIN cf_donors d ON d.id=g.donor_id WHERE g.donor_id=? OR t.donor_id=? ORDER BY g.received_on DESC`, donorId, donorId),
   all(c, `SELECT m.*,g.donor_id AS gift_donor_id,d.name AS gift_donor_name,employer.name AS employer_name,g.received_on,
-    actual.net_cents AS received_amount_cents,actual.received_on AS matched_on,
+    actual.net_cents AS received_amount_cents,actual.received_on AS matched_on,submitted.at AS submitted_at,
     CASE WHEN NOT (${ACTIVE}) THEN 'reversed'
      WHEN actual.id IS NOT NULL AND employer.erased_at IS NULL AND actual.net_cents>=m.amount_cents THEN 'received'
-     WHEN m.due_by<? THEN 'overdue' ELSE 'expected' END AS status,
+     WHEN m.due_by<? THEN 'overdue'
+     WHEN submitted.id IS NOT NULL THEN 'submitted' ELSE 'expected' END AS status,
     CASE WHEN actual.id IS NOT NULL AND actual.net_cents>=m.amount_cents THEN 0 ELSE 1 END AS can_receive
    FROM cf_employer_matches m JOIN cf_gift_balances g ON g.id=m.gift_id JOIN cf_donors d ON d.id=g.donor_id JOIN cf_donors employer ON employer.id=m.employer_donor_id LEFT JOIN cf_gift_balances actual ON actual.id=m.received_gift_id
+   LEFT JOIN cf_events submitted ON submitted.subject_kind='match' AND submitted.subject_id=m.id AND submitted.action='match.submit'
    WHERE g.donor_id=? OR m.employer_donor_id=? ORDER BY m.due_by,m.id`, day, donorId, donorId),
  ])
  for (const credit of credits) credit.acknowledgment = {
