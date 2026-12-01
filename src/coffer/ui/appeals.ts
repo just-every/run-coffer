@@ -11,6 +11,8 @@ import { mangoMessage } from '../communications/mango-message'
 import { manager } from '../auth'
 import { all, today, type Context, type Row } from '../db'
 import { appealDetail, appeals } from '../appeals'
+import { appealCloseout, hasAppealCloseout } from '../appeal-results'
+import { exactUsd } from '../money'
 import { settings } from '../settings'
 import { area, box, chip, details, e, empty, field, form, longDay, money, select, status, when } from './common'
 import { ledgerCard } from './ledger'
@@ -35,6 +37,8 @@ export async function appealPage(c: Context, appealId: string) {
  const {connection:conn}=await emailConnection(c), label=conn?providerTitle(conn.provider):''
  const { appeal: a, recipients, approval, consentChanged:consentChangedCount, restrictionChanged, addressChanged,mailPieces,pieceCount,mergeReview, emailSource, message, messages, results, inclusions } = await appealDetail(c, appealId), boss = manager(c.actor), tz = (await settings(c)).timezone, day = today(tz, new Date(c.now))
  const consentChanged=consentChangedCount+restrictionChanged+Number(addressChanged)
+ const closeout = results.bound && await hasAppealCloseout(c,appealId)
+  ? `<p><a href="/app/appeals/${e(a.id)}/closeout">Open appeal closeout report</a></p>` : ''
  const v = { appealId: a.id, version: a.version }, excluded = Object.entries(JSON.parse(a.excluded) as Record<string, number>).filter(([, n]) => n > 0)
  const lastAskDates=Object.entries(JSON.parse(a.segment).lastAskDates??{}).map(([day,n])=>`<li>${e(n)} at solicitation limit · Last ask ${e(day)}</li>`).join('')
  const complete=Boolean(message)&&recipients.every(r=>r.communication_id)
@@ -59,7 +63,7 @@ export async function appealPage(c: Context, appealId: string) {
  const decided = approval ? `<p>Prepared by ${e(approval.prepared_by_name)} (${e(approval.prepared_by_role)}) · approved by ${e(approval.approved_by_name)} (${e(approval.approved_by_role)}) on ${when(approval.approved_at, tz)}.</p>` : `<p>Prepared by ${e(a.prepared_by_name)} (${e(a.prepared_by_role)}) on ${when(a.prepared_at, tz)}.</p>`
  const grouped=mailPieces.length?box('Mail pieces',`<p>${pieceCount} pieces after grouping · ${a.recipients} consenting constituents. ${JSON.parse(a.segment).postagePerPieceCents===null?'Postage estimate not configured.':'Estimated postage: '+money(pieceCount*JSON.parse(a.segment).postagePerPieceCents)+'.'}</p><ul class="list">${mailPieces.map(p=>{const s=JSON.parse(p.snapshot);return `<li><strong>${e(p.name)}</strong>${s.headStatus==='none'?' · No head selected':s.headStatus==='deceased'?' · Deceased head':''}${s.overridesReview?' · Overrides need review':''}<p>${e(JSON.parse(p.names).informal_salutation)}</p>${p.response_code?`<p>Reply code: <code>${e(p.response_code)}</code> · ${JSON.parse(a.segment).purpose==='newsletter'?'Newsletter · no ask':`Ask: ${p.ask_cents==null?'No prior monetary gift':money(p.ask_cents)}`} </p>`:''}<p>Current members as of ${e(s.asOf)}. ${s.gifts.length} distinct hard-credit gifts.</p></li>`}).join('')}</ul>`):''
  return `<p><strong>${e(a.name)}</strong> · ${a.channel === 'email' ? 'Email' : 'Postal mail'} · ${a.channel==='mail'?`${JSON.parse(a.segment).pieceCount??a.recipients} mail pieces`:`${a.recipients} recipients`} ${a.status==='approved'?chip('Approved','info'):status(a.status)}</p>${warning}<div class="grid wide"><div>${ledgerCard(`Recipients (${recipients.length})`, recipientTable(a, recipients, messages))}</div>
- <div>${grouped}${inclusionPanel}${box('Run purpose',JSON.parse(a.segment).purpose==='newsletter'?'Newsletter topic · Not an ask':'Appeal · Asks for money')}${resultsPanel(results)}${box('Decision', decided + send + actions)}${emailSource?box('Donation link',`<p><a href="${e(emailSource.url)}">Open campaign giving page</a></p>${details({'Campaign page':emailSource.slug,Fund:emailSource.fund,'Appeal code':emailSource.code,Channel:'Email'})}<p>This run-wide link records attribution. It identifies no recipient and establishes no consent or delivery.</p>`):''}${finish}${blankReview}${preview}${progress}${box('Left out', (lastAskDates?`<ul class="list">${lastAskDates}</ul>`:'')+(excluded.length ? `<ul class="list">${excluded.map(([reason, n]) => `<li>${chip(n)} ${e(reason)}</li>`).join('')}</ul>` : empty('Nobody in the segment was left out.')))}${details({ 'Appeal ID': a.id, Audience: audienceRule(JSON.parse(a.segment)), 'Content hash': a.content_hash, 'Export hash': a.export_hash ?? '' })}</div></div>`
+ <div>${grouped}${inclusionPanel}${box('Run purpose',JSON.parse(a.segment).purpose==='newsletter'?'Newsletter topic · Not an ask':'Appeal · Asks for money')}${resultsPanel(results,closeout)}${box('Decision', decided + send + actions)}${emailSource?box('Donation link',`<p><a href="${e(emailSource.url)}">Open campaign giving page</a></p>${details({'Campaign page':emailSource.slug,Fund:emailSource.fund,'Appeal code':emailSource.code,Channel:'Email'})}<p>This run-wide link records attribution. It identifies no recipient and establishes no consent or delivery.</p>`):''}${finish}${blankReview}${preview}${progress}${box('Left out', (lastAskDates?`<ul class="list">${lastAskDates}</ul>`:'')+(excluded.length ? `<ul class="list">${excluded.map(([reason, n]) => `<li>${chip(n)} ${e(reason)}</li>`).join('')}</ul>` : empty('Nobody in the segment was left out.')))}${details({ 'Appeal ID': a.id, Audience: audienceRule(JSON.parse(a.segment)), 'Content hash': a.content_hash, 'Export hash': a.export_hash ?? '' })}</div></div>`
 }
 
 /** One dense row per recipient: who and where, the frozen address the appeal goes to, and how far it got. */
@@ -72,6 +76,96 @@ function recipientTable(a: Row, recipients: Row[], messages: Row[]) {
  return `<table class="cf-ledger-table cf-wrap"><thead><tr><th>Donor</th><th>${a.channel === 'email' ? 'Email' : 'Mail to'}</th><th>State</th></tr></thead><tbody>${rows}</tbody></table>`
 }
 
-function resultsPanel(results: Awaited<ReturnType<typeof import('../appeal-results').appealResults>>) {
- return box('Results',results.bound ? details({'Response code':results.code,Recipients:results.recipients,Delivered:results.delivered===null?'Unknown':results.delivered,'Delivery unknown':results.deliveryUnknown,Opened:'Unknown',Clicked:'Unknown',Responded:results.responded,'Response rate':String(Math.round(results.responseRate!*10000)/100)+'%',Gifts:results.gifts,Dollars:money(results.dollarsCents!), 'Average gift':results.averageGiftCents===null?'Unknown':money(results.averageGiftCents!),...(results.pieceCount===null?{}:{'Mail pieces':results.pieceCount,'Responded pieces':results.respondedPieces,'Piece response rate':results.pieceResponseRate===null?'Unknown':String(Math.round(results.pieceResponseRate*10000)/100)+'%'}),Cost:money(results.costCents!), 'Net return':money(results.returnCents!),'Return on cost':results.returnRatio===null?'Unknown':String(Math.round(results.returnRatio!*10000)/100)+'%'}).replace('<details class="facts">','<details class="facts" open>')+(results.pieces.length?'<h3>Piece replies</h3><ul class="list">'+results.pieces.map(p=>'<li>'+e(p.name)+' · <code>'+e(p.code)+'</code> · '+(p.responded?'Responded':'No remaining reply gift')+' · '+p.gifts+' gifts · '+money(p.dollarsCents)+'</li>').join('')+'</ul>':'')+'<p class="muted">Tracking stays off. Unknown is not zero. Delivery counts only confirmed provider delivery; mail delivery is unknown. Net ledger dollars include signed corrections. Cost is the recorded run cost.</p>'+ (results.comparison.length?'<h3>Earlier appeals</h3><ul class="list">'+results.comparison.map(r=>'<li><a href="/app/appeals/'+e(r.id)+'">'+e(r.name)+'</a> · '+r.recipients+' recipients · '+r.responded+' responded · '+r.gifts+' gifts · '+money(r.dollarsCents)+' · cost '+money(r.costCents)+' · net return '+money(r.returnCents)+'</li>').join('')+'</ul>':'<p>No earlier bound appeals.</p>') : '<p>'+e(results.note)+'</p>')
+function resultsPanel(results: Awaited<ReturnType<typeof import('../appeal-results').appealResults>>, closeout: string) {
+ return box('Results',closeout+(results.bound ? details({'Response code':results.code,Recipients:results.recipients,Delivered:results.delivered===null?'Unknown':results.delivered,'Delivery unknown':results.deliveryUnknown,Opened:'Unknown',Clicked:'Unknown',Responded:results.responded,'Response rate':String(Math.round(results.responseRate!*10000)/100)+'%',Gifts:results.gifts,Dollars:money(results.dollarsCents!), 'Average gift':results.averageGiftCents===null?'Unknown':money(results.averageGiftCents!),...(results.pieceCount===null?{}:{'Mail pieces':results.pieceCount,'Responded pieces':results.respondedPieces,'Piece response rate':results.pieceResponseRate===null?'Unknown':String(Math.round(results.pieceResponseRate*10000)/100)+'%'}),Cost:money(results.costCents!), 'Net return':money(results.returnCents!),'Return on cost':results.returnRatio===null?'Unknown':String(Math.round(results.returnRatio!*10000)/100)+'%'}).replace('<details class="facts">','<details class="facts" open>')+(results.pieces.length?'<h3>Piece replies</h3><ul class="list">'+results.pieces.map(p=>'<li>'+e(p.name)+' · <code>'+e(p.code)+'</code> · '+(p.responded?'Responded':'No remaining reply gift')+' · '+p.gifts+' gifts · '+money(p.dollarsCents)+'</li>').join('')+'</ul>':'')+'<p class="muted">Tracking stays off. Unknown is not zero. Delivery counts only confirmed provider delivery; mail delivery is unknown. Net ledger dollars include signed corrections. Cost is the recorded run cost.</p>'+ (results.comparison.length?'<h3>Earlier appeals</h3><ul class="list">'+results.comparison.map(r=>'<li><a href="/app/appeals/'+e(r.id)+'">'+e(r.name)+'</a> · '+r.recipients+' recipients · '+r.responded+' responded · '+r.gifts+' gifts · '+money(r.dollarsCents)+' · cost '+money(r.costCents)+' · net return '+money(r.returnCents)+'</li>').join('')+'</ul>':'<p>No earlier bound appeals.</p>') : '<p>'+e(results.note)+'</p>'))
+}
+
+const closeoutStyles = `
+*{box-sizing:border-box}
+html{background:#f3f4f3;color:#182128;font:16px/1.45 Arial,Helvetica,sans-serif}
+body{margin:0;padding:16px;overflow-wrap:anywhere}
+main,nav{max-width:8.5in;margin:0 auto 16px;padding:24px;background:white;border:1px solid #c7ccca;border-radius:12px}
+nav p{margin:8px 0}form{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+form label{display:grid;gap:4px;min-width:0}select{width:100%;max-width:100%}
+select,button{font:inherit;padding:6px}a{color:#174f78;text-underline-offset:3px}
+h1{margin:0;font-size:1.6em}h2{margin:24px 0 6px;font-size:1.15em}h3{margin:18px 0 4px;font-size:1em}
+header{border-bottom:1px solid #c7ccca;padding-bottom:8px}p{margin:6px 0}
+table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
+th,td{padding:6px;border-bottom:1px solid #c7ccca;vertical-align:top}
+.amount{text-align:right;font-variant-numeric:tabular-nums}
+.trace .amount{width:18%}.trace th:last-child{width:32%}
+small{display:block}.money-row th{width:32%}
+@media screen and (max-width:600px){main,nav{padding:14px}form label{width:100%}th,td{padding:4px}}
+@page{size:letter;margin:.5in}
+@media print{
+ html{background:white;color:black;font-size:10pt}body{padding:0}
+ main{max-width:none;margin:0;padding:0;border:0;border-radius:0}nav{display:none}
+ h2,h3{break-after:avoid}tr{break-inside:avoid}a{color:inherit}
+}
+`
+
+const closeoutMoney = (cents: bigint | number) => exactUsd(String(cents))
+type Comparison = NonNullable<Awaited<ReturnType<typeof appealCloseout>>['comparison']>
+
+function closeoutDonors(comparison: Comparison) {
+ const { earlier, renewed, lapsed } = comparison
+ const count = renewed.length + lapsed.length
+ const retention = count
+  ? `<p>${renewed.length} of ${count} donors from ${e(earlier.name)} renewed (${Math.round(renewed.length / count * 100)}%).</p>`
+  : '<p>No donors had positive net giving in the earlier appeal.</p>'
+ const list = (heading: string, rows: Comparison['renewed']) => `<section><h3>${heading} (${rows.length})</h3>${rows.length
+  ? `<ul>${rows.map(donor => `<li><a href="/app/donors/${e(donor.id)}">${e(donor.name)}</a> · ${closeoutMoney(donor.earlier)} earlier · ${closeoutMoney(donor.current)} current</li>`).join('')}</ul>`
+  : '<p>None.</p>'}</section>`
+ return `<section aria-labelledby="closeout-donors"><h2 id="closeout-donors">Donor renewal</h2>${retention}
+  ${list('Renewed',renewed)}${list('Lapsed',lapsed)}</section>`
+}
+
+function closeoutFunds(c: Context, comparison: Comparison, current: Comparison['earlier']) {
+ const { earlier, funds, totals } = comparison
+ const summaryRow = (label: string, prior: bigint | number, latest: bigint | number) =>
+  `<tr class="money-row"><th scope="row">${e(label)}</th><td class="amount">${closeoutMoney(prior)}</td><td class="amount">${closeoutMoney(latest)}</td></tr>`
+ const summary = `<table aria-label="Net dollars by fund"><thead><tr><th scope="col">Fund</th><th scope="col" class="amount">${e(earlier.name)}</th><th scope="col" class="amount">${e(current.name)}</th></tr></thead>
+  <tbody>${funds.map(([fund, row]) => summaryRow(fund,row.earlier,row.current)).join('')}</tbody>
+  <tfoot>${summaryRow('Total net gifts',totals.earlier,totals.current)}${summaryRow('Appeal cost',earlier.cost_cents,current.cost_cents)}
+  ${summaryRow('Net return',totals.earlier-BigInt(earlier.cost_cents),totals.current-BigInt(current.cost_cents))}</tfoot></table>`
+ const trace = funds.map(([fund, row],index) => `<section aria-labelledby="closeout-fund-${index}"><h3 id="closeout-fund-${index}">${e(fund)}</h3>
+  <table class="trace"><thead><tr><th scope="col">Appeal and ledger entry</th><th scope="col" class="amount">Net</th><th scope="col">Recorded accounting</th></tr></thead>
+  <tbody>${row.entries.map(line => {
+   const source = line.donor_name === null ? 'Erased donor' :
+    `<a href="/app/donors/${e(line.donor_id)}#gift-${e(line.id)}">${e(line.donor_name)}</a>`
+   const matches = line.matches.map(match => {
+    const item = e(match.source_id)
+    const href = match.provider === 'QuickBooks Online' && c.actor.role === 'owner'
+     ? `/app/payouts/quickbooks/${match.source}/${item}`
+     : `/app/payouts/${match.source === 'batch' ? 'batches/' : ''}${item}`
+    return `<a href="${href}">${e(match.provider)} ${e(match.external_id)}</a><small>${e(match.source)} ${item}</small>`
+   }).join('')
+   return `<tr><td>${e(line.run.name)} · ${source}<small>${e(line.received_on)} · Entry ${e(line.id)}</small></td>
+    <td class="amount">${closeoutMoney(line.amount_cents)}</td><td>${matches || 'Unmatched'}</td></tr>`
+  }).join('')}</tbody></table></section>`).join('')
+ return { summary: `<section aria-labelledby="closeout-funds"><h2 id="closeout-funds">Net dollars by fund</h2>${summary}</section>`,
+  trace: `<section aria-labelledby="closeout-trace"><h2 id="closeout-trace">Ledger and accounting trace</h2>
+  <p>Signed ledger entries include reversals and refunds. Accounting references identify saved, confirmed postings. A posting can include other gifts or fees.</p>
+  ${trace || '<p>No attributed ledger entries.</p>'}</section>` }
+}
+
+export async function appealCloseoutPage(c: Context, appealId: string, earlierId: string | null) {
+ const { current, choices, comparison } = await appealCloseout(c,appealId,earlierId)
+ const { organisation, timezone } = await settings(c)
+ const appealUrl = `/app/appeals/${e(current.id)}`
+ const picker = comparison ? `<form method="get" action="${appealUrl}/closeout">
+  <label>Earlier appeal <select name="earlier">${choices.map(run => `<option value="${e(run.id)}"${run.id === comparison.earlier.id ? ' selected' : ''}>${e(run.name)} · ${longDay(today(timezone,new Date(run.prepared_at)))}</option>`).join('')}</select></label>
+  <button>Compare appeals</button></form><p>Use your browser’s Print menu to print or save as PDF.</p>` : ''
+ const funds = comparison && closeoutFunds(c,comparison,current)
+ const content = comparison && funds ? `${funds.summary}${closeoutDonors(comparison)}${funds.trace}` :
+  '<p>No earlier completed appeal has a response code.</p>'
+ return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Appeal closeout report · ${e(current.name)}</title><style>${closeoutStyles}</style></head><body>
+  <nav aria-label="Report controls"><p><a href="${appealUrl}">Back to appeal</a></p>${picker}</nav>
+  <main><header><h1>Appeal closeout report</h1><p>${e(organisation)}</p><p>${e(current.name)} · ${e(current.code)}${comparison ? ` compared with ${e(comparison.earlier.name)} · ${e(comparison.earlier.code)}` : ''}</p>
+  <p>Report as of ${longDay(today(timezone,new Date(c.now)))}</p></header>${content}</main></body></html>`,{ headers: {
+  'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'strict-origin',
+  'x-content-type-options':'nosniff',
+  'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+ } })
 }

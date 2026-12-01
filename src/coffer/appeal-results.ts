@@ -1,11 +1,18 @@
-import { all, one, type Row } from './db'
+import { manager } from './auth'
+import { all, fail, one, type Context, type Row } from './db'
+
+const attributedLedger = `FROM cf_fund_ledger l
+ JOIN cf_gift_appeals ga ON ga.gift_id=l.gift_id
+ JOIN cf_appeal_codes code ON code.code=ga.appeal`
+const runBinding = '(ga.appeal=r.code COLLATE NOCASE OR code.mail_appeal_id=r.appeal_id)'
 
 /** COMM-008: signed fund-ledger facts, never inferred tracking or delivery. */
 export async function appealResults(c: { db: D1Database }, appealId: string) {
  const run = await one(c,'SELECT * FROM cf_appeal_runs WHERE appeal_id=?',appealId)
  if (!run) return { bound:false as const, code:null, note:'Historical run: no response code binding; results unknown.', comparison:[] }
  const summarize = async (r: Row) => {
-  const entries = await all(c,`SELECT l.*,ga.appeal AS response_code FROM cf_fund_ledger l JOIN cf_gift_appeals ga ON ga.gift_id=l.gift_id JOIN cf_appeal_codes code ON code.code=ga.appeal WHERE ga.appeal=? COLLATE NOCASE OR code.mail_appeal_id=?`,r.code,r.appeal_id)
+  const entries = await all(c,`SELECT l.*,ga.appeal AS response_code ${attributedLedger}
+   JOIN cf_appeal_runs r ON ${runBinding} WHERE r.appeal_id=?`,r.appeal_id)
   const gifts = new Map<string, { donor:string; cents:number; code:string }>()
   for (const e of entries) {
    const g = gifts.get(e.gift_id) ?? {donor:e.donor_id,cents:0,code:e.response_code}
@@ -39,4 +46,104 @@ export async function appealResults(c: { db: D1Database }, appealId: string) {
  const earlier = await all(c,`SELECT r.*,a.name,a.channel,a.segment FROM cf_appeal_runs r JOIN cf_appeals a ON a.id=r.appeal_id
  WHERE a.prepared_at<? OR (a.prepared_at=? AND a.id<?) ORDER BY a.prepared_at DESC,a.id DESC`,current!.prepared_at,current!.prepared_at,appealId)
  return {bound:true as const,...await summarize(current!),comparison:await Promise.all(earlier.map(summarize))}
+}
+
+// A provider-only email run can finish without the manual "Record as sent"
+// step. Require a final outcome for every frozen recipient and evidence of a send.
+const completed = `(a.status='sent' OR (a.channel='email' AND a.status IN ('approved','exported')
+ AND EXISTS(SELECT 1 FROM cf_appeal_recipients ar JOIN cf_communications m
+  ON m.message_key='appeal:'||ar.appeal_id||':'||ar.donor_id
+  WHERE ar.appeal_id=a.id AND m.remote_status IN ('sent','delivered','bounced'))
+ AND NOT EXISTS(SELECT 1 FROM cf_appeal_recipients ar
+  LEFT JOIN cf_communications m ON m.message_key='appeal:'||ar.appeal_id||':'||ar.donor_id
+  WHERE ar.appeal_id=a.id AND NOT (COALESCE(m.remote_status,'') IN
+   ('sent','delivered','bounced','not_sent','suppressed','unsubscribe','unsubscribed','complaint')
+   OR COALESCE(m.status,'') IN ('suppressed','rejected')))))`
+
+export async function hasAppealCloseout(c: Context, appealId: string) {
+ return manager(c.actor) && Boolean(await one(c,`SELECT 1 FROM cf_appeals a
+  JOIN cf_appeal_runs r ON r.appeal_id=a.id WHERE a.id=? AND ${completed}`,appealId))
+}
+
+type CloseoutRun = { id: string; name: string; code: string; prepared_at: string; cost_cents: number }
+type AccountingMatch = { provider: string; source: 'batch' | 'payout'; source_id: string; external_id: string }
+type CloseoutLine = {
+ appeal_id: string; id: string; gift_id: string; donor_id: string; donor_name: string | null
+ fund: string; received_on: string; amount_cents: number; postings: string
+}
+
+async function closeoutLines(c: Context, earlierId: string, currentId: string) {
+ return all<CloseoutLine>(c,`WITH entries AS (
+  SELECT r.appeal_id,l.id,l.gift_id,l.donor_id,l.source,l.fund,l.received_on,l.amount_cents,l.position
+  ${attributedLedger} JOIN cf_appeal_runs r ON ${runBinding} WHERE r.appeal_id IN (?,?)
+ ), payments AS (
+  SELECT p.id AS payment_id,s.id,x.payout_id,s.source='stripe-adjustment' AS is_adjustment
+  FROM (SELECT DISTINCT id,gift_id,source FROM entries) s
+  JOIN cf_payment_entries p ON (s.source='stripe-adjustment' AND p.id=s.id)
+   OR (s.source<>'stripe-adjustment' AND s.id=s.gift_id AND p.gift_id=s.gift_id AND p.kind='charge')
+  JOIN cf_payout_entries x ON x.entry_id=p.id
+ ), batches AS (
+  SELECT DISTINCT s.id,b.batch_id
+  FROM entries s JOIN cf_batch_entries b ON b.gift_id=s.id WHERE s.id=s.gift_id
+ ), matches AS (
+  SELECT b.id,'Pantry' AS provider,'batch' AS source,b.batch_id AS source_id,o.external_id
+  FROM batches b JOIN cf_batch_postings o ON o.batch_id=b.batch_id AND o.state='posted'
+  UNION ALL
+  SELECT b.id,'QuickBooks Online','batch',b.batch_id,o.external_id
+  FROM batches b JOIN cf_qbo_postings o ON o.kind='batch' AND o.source_id=b.batch_id AND o.state='posted'
+  UNION ALL
+  SELECT p.id,'Pantry','payout',p.payout_id,o.external_id
+  FROM payments p JOIN cf_payout_postings o ON o.payout_id=p.payout_id AND o.state='posted'
+  UNION ALL
+  SELECT p.id,'QuickBooks Online','payout',p.payout_id,o.external_id
+  FROM payments p JOIN cf_qbo_postings o ON o.state='posted'
+   AND ((NOT p.is_adjustment AND o.kind='payout' AND o.source_id=p.payout_id)
+    OR (p.is_adjustment AND o.kind='adjustment' AND o.source_id=p.payment_id))
+ )
+ SELECT s.*,d.name AS donor_name,
+  (SELECT json_group_array(json_object('provider',provider,'source',source,'source_id',source_id,'external_id',external_id))
+   FROM (SELECT DISTINCT provider,source,source_id,external_id FROM matches
+    WHERE id=s.id AND external_id IS NOT NULL ORDER BY provider,source,source_id,external_id)) AS postings
+ FROM entries s LEFT JOIN cf_donors d ON d.id=s.donor_id AND d.erased_at IS NULL
+ ORDER BY s.fund,s.received_on,s.id,s.position`,earlierId,currentId)
+}
+
+export async function appealCloseout(c: Context, appealId: string, earlierId: string | null) {
+ if (!manager(c.actor)) fail('manager_required','Only the owner or an admin reads appeal closeouts.',403)
+ const runs = await all<CloseoutRun>(c,`SELECT a.id,a.name,a.prepared_at,r.code,r.cost_cents
+  FROM cf_appeals a JOIN cf_appeal_runs r ON r.appeal_id=a.id
+  JOIN cf_appeals current ON current.id=?
+  WHERE (a.prepared_at,a.id)<=(current.prepared_at,current.id) AND ${completed}
+  ORDER BY a.prepared_at DESC,a.id DESC`,appealId)
+ const [current,...choices] = runs
+ if (current?.id !== appealId) fail('NOT_FOUND','Choose an appeal with a response code and a completed send.',404)
+ const earlier = earlierId === null ? choices[0] : choices.find(run => run.id === earlierId)
+ if (!earlier && earlierId !== null) fail('INPUT','Choose an earlier completed appeal from the list.',400)
+ if (!earlier) return { current, choices, comparison: null }
+
+ const lines = await closeoutLines(c,earlier.id,current.id)
+ const funds = new Map<string,{ earlier: bigint; current: bigint; entries: (Omit<CloseoutLine,'postings'> & { run: CloseoutRun; matches: AccountingMatch[] })[] }>()
+ const donors = new Map<string,{ id: string; name: string; earlier: bigint; current: bigint }>()
+ const totals = { earlier: 0n, current: 0n }
+ for (const line of lines) {
+  const { postings, ...entry } = line
+  const period = line.appeal_id === earlier.id ? 'earlier' : 'current'
+  const cents = BigInt(line.amount_cents)
+  totals[period] += cents
+  const fund = funds.get(line.fund) ?? { earlier: 0n, current: 0n, entries: [] }
+  fund[period] += cents
+  fund.entries.push({ ...entry, run: period === 'earlier' ? earlier : current, matches: JSON.parse(postings) })
+  funds.set(line.fund,fund)
+  if (line.donor_name !== null) {
+   const donor = donors.get(line.donor_id) ?? { id: line.donor_id, name: line.donor_name, earlier: 0n, current: 0n }
+   donor[period] += cents
+   donors.set(line.donor_id,donor)
+  }
+ }
+ const priorDonors = [...donors.values()].filter(donor => donor.earlier > 0n)
+  .sort((a,b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+ const renewed = priorDonors.filter(donor => donor.current > 0n)
+ const lapsed = priorDonors.filter(donor => donor.current <= 0n)
+ return { current, choices, comparison: { earlier, totals, renewed, lapsed,
+  funds: [...funds.entries()].sort(([a],[b]) => a.localeCompare(b)) } }
 }

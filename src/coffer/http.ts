@@ -174,7 +174,7 @@ import { home } from './ui/home'
 import { donorsPage, donorPage } from './ui/donors'
 import { giftsPage } from './ui/gifts'
 import { lettersPage, batchPage } from './ui/letters'
-import { appealsPage, appealPage } from './ui/appeals'
+import { appealsPage, appealPage, appealCloseoutPage } from './ui/appeals'
 import { connectPage } from './communications/connect-ui'
 import { morePage, settingsPage, dataPage } from './ui/more'
 import { letterTemplates } from './letter-templates'
@@ -847,6 +847,7 @@ async function screen(c: Context, url: URL, request: Request): Promise<Response>
  if (path === '/app/appeals/connect') return show('Connect email marketing', await connectPage(c))
  if ((m = path.match(/^\/app\/appeals\/([^/]+)$/))) return show('Appeal', await appealPage(c, m[1]))
  if ((m = path.match(/^\/app\/appeals\/([^/]+)\/recipients\.csv$/))) return recipientsFile(c, m[1])
+ if ((m = path.match(/^\/app\/appeals\/([^/]+)\/closeout$/))) return appealCloseoutPage(c,m[1],url.searchParams.get('earlier'))
  if (path === '/app/more') return show('More', morePage(actor))
  if(path==='/app/calendar')return show('Your calendar',await calendarPage(c,url))
  if (path === '/app/settings') return show('Letter settings', await settingsPage(c, url.searchParams.has('saved'))+await constantContactPreferencesPanel(c)+await journeySettingsPanel(c)+await calendarSettingsPanel(c)+await smsRegistrationPanel(c)+shopSettingsPanel)
