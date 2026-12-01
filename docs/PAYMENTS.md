@@ -52,7 +52,7 @@ The FIN-001 journey fakes the Intuit network boundary. It proves OAuth, refresh,
 
 ## QuickBooks exports
 
-Set `QBO_ACCOUNT_NAMES` to JSON mapping the same mapped account IDs to exact QuickBooks account names (including parent names for subaccounts). Download the payout's journal CSV, then use QuickBooks Online **Settings → Import data → Journal entries** and map its debit, credit, account and class columns. Fund names become classes; configure class tracking in QuickBooks if used. Keep its duplicate journal-number warning enabled and reconcile the deterministic compact `CF-…` journal reference (the full payout ID stays in each line description). A file download does not establish that QuickBooks imported it. The separate IIF file targets QuickBooks Desktop, which accepts IIF; it is not a QBO API connection.
+Set `QBO_ACCOUNT_NAMES` to JSON mapping the same mapped account IDs to exact QuickBooks account names (including parent names for subaccounts). Download the payout's journal CSV, then use QuickBooks Online **Settings → Import data → Journal entries** and map its debit, credit, account and class columns. Classes use `PANTRY_FUND_CLASSES` and default to the fund name. Configure class tracking in QuickBooks if used. Keep its duplicate journal-number warning enabled and reconcile the deterministic compact `CF-…` journal reference. The full deposit ID stays in each line description. The separate IIF file targets QuickBooks Desktop.
 
 [QuickBooks document-number limits](https://static.developer.intuit.com/sdkdocs/qbv3doc/ippdotnetdevkitv3/html/0b5f8961-f32e-e396-3a39-7b3e241434e8.htm), [QuickBooks journal CSV instructions](https://quickbooks.intuit.com/learn-support/en-us/help-article/import-export-data-files/import-journal-entries-quickbooks-online/L4tQBwbs7_US_en_US), [Stripe payout membership](https://docs.stripe.com/api/balance_transactions/list).
 
@@ -60,9 +60,9 @@ On RER Managed, provider calls show one plain line: **Stripe and Pantry are not 
 
 ## Period journals (FIN-004)
 
-In **Payouts → Journal for a period**, choose inclusive From and To arrival dates and CSV or QuickBooks Desktop IIF. The file includes every recorded payout in that period, independently of the latest 100 shown in the list. Each payout keeps its own balanced journal and deterministic reference, with the same account and fund-class mapping as its individual export. A payout that is not paid, fully matched or correctly mapped refuses the download; resolve it before closing the period. An empty period downloads headers only.
+In **Payouts → Journal for a period**, choose inclusive From and To dates and CSV or QuickBooks Desktop IIF. The file includes payouts by arrival date and closed cash and check batches by received date. Each deposit has one balanced journal and a deterministic reference. Cash and check batches debit the deposit account and credit income by fund. Every payout must be paid and fully matched. If a deposit is incomplete, out of balance or missing an account mapping, Coffer reports the issue and refuses the whole download. An empty period downloads headers only.
 
-The authenticated HTTP door is `/api/coffer/payments/journal?from=2026-10-01&to=2026-10-31&format=csv` (or `format=iif`). These journal files can be mapped into other ledgers such as Xero, Aplos and Sage Intacct; confirm that ledger’s import-column mapping before importing. Check batches are posted from their own closed-batch deposit pages.
+The authenticated HTTP door is `/api/coffer/payments/journal?from=2026-10-01&to=2026-10-31&format=csv` (or `format=iif`). These journal files can be mapped into other ledgers such as Xero, Aplos and Sage Intacct. Confirm that ledger’s import-column mapping before importing.
 
 ## Refunds and disputes (PAY-003)
 

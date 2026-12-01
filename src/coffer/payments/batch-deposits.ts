@@ -22,11 +22,23 @@ export function batchEvidence(view: Awaited<ReturnType<typeof batchDeposit>>) {
  return csv([['Batch ID','Deposit date','Payment method','Gift ID','Check reference','Fund','Amount','Restriction'],
   ...view.lines.map(l=>[view.batch.id,view.batch.received_on,view.batch.method,l.gift_id,l.reference,l.fund,dollars(l.amount_cents),restrictionLabel(l)])],[6])
 }
+
+export function batchJournal({ batch, lines, splits }: Awaited<ReturnType<typeof batchDeposit>>, env: PaymentsEnv) {
+ const reference = `${batch.method === 'check' ? 'Check' : 'Cash'} batch ${batch.id}`
+ if (batch.status !== 'closed') fail('BATCH_NOT_READY', 'Close a balanced batch before submitting its deposit.')
+ if (!lines.length || new Set(lines.map(line => line.gift_id)).size !== batch.gift_count) {
+  fail('BATCH_NOT_READY', `${reference} is missing recorded gifts.`)
+ }
+ if (lines.reduce((sum, line) => sum + line.amount_cents, 0) !== batch.expected_cents) {
+  fail('BATCH_NOT_READY', `${reference} does not balance to its recorded deposit total.`)
+ }
+ return fundJournal({ reference, date: batch.received_on, amountCents: batch.expected_cents, splits }, env)
+}
+
 export async function postBatchToPantry(c:Context,env:PaymentsEnv,view:Awaited<ReturnType<typeof batchDeposit>>,documentId?:string){
- const {batch,lines,splits}=view
+ const {batch,lines}=view
  return submitDeposit(c,env,{id:batch.id,kind:'batch',prepare:()=>{
- if(batch.status!=='closed'||!lines.length||lines.reduce((n,l)=>n+l.amount_cents,0)!==batch.expected_cents)fail('BATCH_NOT_READY','Close a balanced batch before submitting its deposit.',409)
- const journal=fundJournal({reference:`${batch.method==='check'?'Check':'Cash'} batch ${batch.id}`,date:batch.received_on,amountCents:batch.expected_cents,splits},env)
+ const journal=batchJournal(view,env)
  return {csv:batchEvidence(view),journal,guards:[
   guard("EXISTS(SELECT 1 FROM cf_gift_batches WHERE id=? AND status='closed' AND version=? AND expected_cents=?)",'BATCH_CHANGED','The batch changed. Download fresh evidence before submitting.',batch.id,batch.version,batch.expected_cents),
   ...[...new Map(lines.map(l=>[l.gift_id,l])).values()].map(l=>guard('EXISTS(SELECT 1 FROM cf_gifts WHERE id=? AND version=?)','BATCH_CHANGED','A batch gift changed. Download fresh evidence before submitting.',l.gift_id,l.version))

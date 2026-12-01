@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash,createHmac} from 'node:crypto'
 import {run} from './harness.mjs'
+import {parseCsv} from './exports-journey.mjs'
 import {fixedNow} from './fixed-clock.mjs'
 import {paymentAdjustmentsJourney} from './payment-adjustments-journey.mjs'
 
@@ -63,7 +64,7 @@ test('DONOR-003 / FIN-003 / FIN-004 / PAY-003 / PAY-004: signed Stripe gifts, st
   }
   assert.fail(`Unexpected provider request ${request.method} ${u.origin}${path}`)
  }
- const bindings={STRIPE_SECRET_KEY:'synthetic-coffer-1608',STRIPE_WEBHOOK_SECRET:secret,PANTRY_ORIGIN:'https://pantry.example.test',PANTRY_AGENT_TOKEN:'pantry_agent_'+'a'.repeat(43),PANTRY_DEPOSIT_ACCOUNT:'bank',PANTRY_FEE_ACCOUNT:'fees',PANTRY_FUND_ACCOUNTS:JSON.stringify({Reading:'reading',Meals:'meals'}),QBO_ACCOUNT_NAMES:JSON.stringify({bank:'Checking',fees:'Stripe fees',reading:'Reading donations',meals:'Meals donations'})}
+ const bindings={STRIPE_SECRET_KEY:'synthetic-coffer-1608',STRIPE_WEBHOOK_SECRET:secret,PANTRY_ORIGIN:'https://pantry.example.test',PANTRY_AGENT_TOKEN:'pantry_agent_'+'a'.repeat(43),PANTRY_DEPOSIT_ACCOUNT:'bank',PANTRY_FEE_ACCOUNT:'fees',PANTRY_FUND_ACCOUNTS:JSON.stringify({Reading:'reading',Meals:'meals'}),PANTRY_FUND_CLASSES:JSON.stringify({Reading:'Literacy program'}),QBO_ACCOUNT_NAMES:JSON.stringify({bank:'Checking',fees:'Stripe fees',reading:'Reading donations',meals:'Meals donations'})}
  await run(async h=>{
   await h.command('fund.define',{name:'Reading',restriction:'purpose',detail:'Literacy instruction'})
   assert.equal((await deliver(h,'evt_bad','charge.succeeded',a.id,{bad:true})).status,400)
@@ -127,7 +128,8 @@ test('DONOR-003 / FIN-003 / FIN-004 / PAY-003 / PAY-004: signed Stripe gifts, st
   assert.equal(submissions,1)
   const qbo=await h.request('/api/coffer/payments/'+payout.id+'/qbo.csv')
   assert.equal(qbo.status,200)
-  assert.match(await qbo.text(),/Reading donations/)
+  const singlePayout=parseCsv(await qbo.text())
+  assert.ok(singlePayout.some(row=>row['Account Name']==='Reading donations'))
   assert.equal((await h.request('/api/coffer/payments/'+payout.id+'/journal.iif')).status,200)
   await h.api('/api/coffer/payments/sync',{payoutId:manualPayout.id})
   assert.equal((await h.get('/api/coffer/payments/'+manualPayout.id)).payout.complete,0)
@@ -145,28 +147,92 @@ test('DONOR-003 / FIN-003 / FIN-004 / PAY-003 / PAY-004: signed Stripe gifts, st
   assert.equal(manual.payout.matched_cents,5790)
   const sameManual=await h.api('/api/coffer/payments/'+manualPayout.id+'/match',{entryIds:manualEntry.id,confirm:'yes'})
   assert.equal(sameManual.lines.length,1)
-  const download=await h.request(period+'&format=csv')
-  assert.equal(download.status,200)
-  assert.match(download.headers.get('content-disposition'),/attachment/)
-  const rows=(await download.text()).trim().split('\r\n').slice(1).map(line=>line.slice(1,-1).split('","').map(cell=>cell.replaceAll('""','"')))
+  const createBatch=async(name,method,receivedOn,expected,gifts,close=true)=>{
+   const batch=await h.command('giftBatch.create',{name,method,receivedOn,expected})
+   let version=batch.version
+   for(const [fund,amount] of gifts){
+    const row=await h.command('giftBatch.add',{batchId:batch.id,version,donorId:recognized.id,fund,amount,reference:`${name} ${version}`,goods:'none'})
+    version=row.version
+   }
+   if(close)await h.command('giftBatch.close',{batchId:batch.id,version})
+   return batch.id
+  }
+  const cashDate='2026-10-17',payoutDate=new Date(at*1000).toISOString().slice(0,10)
+  const check=await createBatch('October checks','check',from,'10.37',[['Reading','7.23'],['Meals','3.14']])
+  const cash=await createBatch('October cash','cash',cashDate,'4.09',[['Reading','4.09']])
+  const draft=await createBatch('October draft','cash',from,'2.01',[['Unmapped','2.01']],false)
+  await createBatch('September cash','cash','2026-09-30','1.01',[['Unmapped','1.01']])
+
+  const downloadCsv=await h.request(period+'&format=csv'),downloadIif=await h.request(`/app/payouts/journal?from=${from}&to=${to}&format=iif`)
+  for(const [file,format] of [[downloadCsv,'csv'],[downloadIif,'iif']]){
+   assert.equal(file.status,200)
+   assert.equal(file.headers.get('content-disposition'),`attachment; filename="coffer-journal-${from}-${to}.${format}"`)
+  }
+  const cents=value=>Math.round(Number(value)*100)
+  const rows=parseCsv(await downloadCsv.text()).map(row=>({number:row['Journal No'],day:row['Journal Date'],account:row['Account Name'],amount:cents(row.Debits)-cents(row.Credits),memo:row.Description,className:row.Class}))
+  const iif=(await downloadIif.text()).split('\r\n')
+  const iifRows=iif.filter(line=>/^(TRNS|SPL)\t/.test(line)).map(line=>{
+   const [,,,date,account,,amount,number,memo,className]=line.split('\t'),[month,day,year]=date.split('/')
+   return {number,day:`${year}-${month}-${day}`,account,amount:cents(amount),memo,className}
+  })
+  assert.deepEqual(iifRows,rows,'Both formats preserve the same dates, amounts, mappings and journal references')
+  const deposits=rows.filter(row=>row.account==='Checking')
+  assert.deepEqual(deposits.map(row=>[row.memo,row.day,row.amount]),[
+   [`Check batch ${check}`,from,1037],[`Cash batch ${cash}`,cashDate,409],
+   [`Stripe payout ${payout.id}`,payoutDate,12005],[`Stripe payout ${manualPayout.id}`,payoutDate,5790],
+  ])
+  assert.equal(new Set(deposits.map(row=>row.number)).size,4,'Each deposit keeps its own journal reference')
+  assert.equal(deposits[2].number,singlePayout[0]['Journal No'],'The period and single-payout exports keep the same reference')
+  assert.deepEqual(iif.filter(line=>line.startsWith('TRNS\t')).map(line=>line.split('\t')[7]),deposits.map(row=>row.number))
+  assert.equal(iif.filter(line=>line==='ENDTRNS').length,deposits.length)
   const totals={}
-  for(const row of rows)totals[row[2]]=(totals[row[2]]??0)+Math.round(Number(row[3]||0)*100)-Math.round(Number(row[4]||0)*100)
-  assert.deepEqual(totals,{'Checking':17795,'Stripe fees':705,'Reading donations':-13500,'Meals donations':-5000})
-  assert.equal(new Set(rows.map(row=>row[0])).size,2,'Each deposit keeps its own journal reference')
-  assert.ok(rows.filter(row=>row[2]==='Reading donations').every(row=>row[7]==='Reading'))
-  const ledger=(await h.get('/api/coffer/donors')).donors
+  for(const row of rows)totals[row.account]=(totals[row.account]??0)+row.amount
+  assert.deepEqual(totals,{'Checking':19241,'Stripe fees':705,'Reading donations':-14632,'Meals donations':-5314})
+  for(const deposit of deposits){
+   const journal=rows.filter(row=>row.number===deposit.number)
+   assert.equal(journal.reduce((sum,row)=>sum+row.amount,0),0,`Balance for ${deposit.memo}`)
+   assert.ok(journal.every(row=>row.memo.includes(deposit.memo)))
+  }
+  assert.deepEqual(rows.filter(row=>row.number===deposits[0].number).slice(1).map(row=>[row.account,row.amount,row.className]),[
+   ['Meals donations',-314,'Meals'],['Reading donations',-723,'Literacy program'],
+  ])
+  assert.deepEqual(rows.filter(row=>row.number===deposits[1].number).slice(1).map(row=>[row.account,row.amount,row.className]),[
+   ['Reading donations',-409,'Literacy program'],
+  ])
   let ledgerCents=0
-  for(const donor of ledger)ledgerCents+=(await h.get('/api/coffer/donors/'+donor.id)).totals.lifetimeCents
-  assert.equal(-totals['Reading donations']-totals['Meals donations'],ledgerCents)
-  const iif=(await (await h.request(period+'&format=iif')).text()).trim().split('\r\n')
-  assert.equal(iif.filter(line=>line==='ENDTRNS').length,2)
+  for(const donor of (await h.get('/api/coffer/donors')).donors){
+   ledgerCents+=(await h.get('/api/coffer/donors/'+donor.id)).totals.lifetimeCents
+  }
+  assert.equal(-totals['Reading donations']-totals['Meals donations'],ledgerCents-101,'Deposit income matches the ledger after excluding the September gift')
   if(process.env.COFFER_FIN_BROWSER){const {paymentsBrowser}=await import('./payments-browser.mjs');await paymentsBrowser(h,{from,to,directory:process.env.COFFER_FIN_BROWSER})}
-  const iifTotals={}
-  for(const line of iif.filter(line=>/^(TRNS|SPL)\t/.test(line))){const row=line.split('\t');iifTotals[row[4]]=(iifTotals[row[4]]??0)+Math.round(Number(row[6])*100)}
-  assert.deepEqual(iifTotals,totals)
-  assert.equal((await h.request(`/api/coffer/payments/journal?from=${from}&to=${from}&format=csv`)).status,200)
+  const throughCash=await h.request(`/api/coffer/payments/journal?from=${cashDate}&to=${cashDate}`)
+  assert.equal(throughCash.status,200)
+  assert.deepEqual(parseCsv(await throughCash.text()).filter(row=>row.Debits).map(row=>row.Description),[`Cash batch ${cash}`])
   const empty=await h.request('/api/coffer/payments/journal?from=2000-01-01&to=2000-01-31')
   assert.equal((await empty.text()).trim().split('\r\n').length,1,'An empty period has a readable header and no deposits')
+
+  const refused=async (url,status,code,reason)=>{
+   for(const format of ['csv','iif']){
+    const response=await h.request(`${url}&format=${format}`)
+    assert.equal(response.status,status)
+    assert.equal(response.headers.get('content-disposition'),null)
+    const error=await response.json()
+    assert.equal(error.error,code)
+    assert.match(error.message,reason)
+   }
+  }
+  await createBatch('Missing fund mapping','cash',cashDate,'1.13',[['Unmapped','1.13']])
+  await refused(period,400,'PAYMENT_MAPPING',/Map fund Unmapped/)
+  await h.replaceBindings({PANTRY_FUND_ACCOUNTS:JSON.stringify({Reading:'reading',Meals:'meals',Unmapped:'offline'})})
+  await refused(period,400,'PAYMENT_MAPPING',/Map QuickBooks account offline/)
+  await h.replaceBindings({QBO_ACCOUNT_NAMES:JSON.stringify({...JSON.parse(bindings.QBO_ACCOUNT_NAMES),offline:'Other donations'})})
+  // Emulate legacy data the current close command refuses to create.
+  const db=await h.mf.getD1Database('DB')
+  await db.prepare("UPDATE cf_gift_batches SET status='closed' WHERE id=?").bind(draft).run()
+  await refused(period,409,'BATCH_NOT_READY',new RegExp(`${draft} is missing recorded gifts`))
+  await db.prepare('DROP TRIGGER cf_batch_closed_update').run()
+  await db.prepare('UPDATE cf_gift_batches SET expected_cents=expected_cents+1 WHERE id=?').bind(cash).run()
+  await refused(`/api/coffer/payments/journal?from=${cashDate}&to=${to}`,409,'BATCH_NOT_READY',new RegExp(`${cash} does not balance`))
   // A dispute and its win are new financial lines, even after an older payout.
   assert.equal((await deliver(h,'evt_disputed','charge.dispute.created',dispute.id)).status,200)
   assert.equal((await household()).totals.moneyCents,2500,'DONOR-003: dispute reduces the same gift balance')

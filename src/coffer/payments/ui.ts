@@ -67,7 +67,7 @@ function syncPanel(available: boolean) {
 }
 
 function journalPanel(): string {
- return `<section class="pay-section pay-panel" aria-labelledby="period-journal-title"><h2 id="period-journal-title">Journal for a period</h2><p>Download deposits by arrival date, with your account and fund class mapping. Every payout in the period must be paid and fully matched.</p><form method="get" action="/app/payouts/journal"><div class="fields">${field('From','from','date','','required')}${field('To','to','date','','required')}${select('Journal format','format',[['csv','CSV'],['iif','QuickBooks Desktop IIF']],'csv')}</div><button>Download period journal</button></form></section>`
+ return `<section class="pay-section pay-panel" aria-labelledby="period-journal-title"><h2 id="period-journal-title">Journal for a period</h2><p>Includes payouts by arrival date and closed cash and check batches by received date. Every payout must be paid and fully matched. Every deposit needs to balance and have its required account mappings.</p><form method="get" action="/app/payouts/journal"><div class="fields">${field('From','from','date','','required')}${field('To','to','date','','required')}${select('Journal format','format',[['csv','CSV'],['iif','QuickBooks Desktop IIF']],'csv')}</div><button>Download period journal</button></form></section>`
 }
 
 export function payoutListPage(view: any): string {

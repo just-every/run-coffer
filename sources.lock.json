@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "c7bf82e554c3a0e51a84935c31e0566030f509e963033e9cfe1d74525db62278",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "b9482c00033f72cb3970697bb1f1447fca7e47135cec0b1d258ef684cdce3d89",
       "executable": false
     },
     "deploy-demo.json": {
@@ -751,7 +751,7 @@
       "executable": false
     },
     "docs/PAYMENTS.md": {
-      "sha256": "7aefbf0008e942b5a863b52a79c2f6573bed4463b2c4637089ad64f77dd3cd0f",
+      "sha256": "149d79b81007987999c9ed554c39f3748f8eb71a77d8cc0fcea3c0848d4a0c60",
       "executable": false
     },
     "docs/peer-fundraising.md": {
@@ -4363,7 +4363,7 @@
       "executable": false
     },
     "src/coffer/payments/batch-deposits.ts": {
-      "sha256": "f13f5579b012214d92460b165fb2315c385712fb8a4338b3665f3dcfb04db16e",
+      "sha256": "ec7f5fde2aec3e7e555b95d119c42b0a6101b76530e451164ca988e758aa3732",
       "executable": false
     },
     "src/coffer/payments/batch-ui.ts": {
@@ -4395,7 +4395,7 @@
       "executable": false
     },
     "src/coffer/payments/exports.ts": {
-      "sha256": "951d024383a9a790b973aba90d139bb51115408bfa722ef9e80b02e5e9292e11",
+      "sha256": "113f3726acf4bdf836375278ce0ce8ff992b4572f8c53d0752b16c2541cb52b8",
       "executable": false
     },
     "src/coffer/payments/fee-report-ui.ts": {
@@ -4427,7 +4427,7 @@
       "executable": false
     },
     "src/coffer/payments/period-journal.ts": {
-      "sha256": "07f6b4e7107547bb51c1c2bf0e421e74936abcf332cb20eb611649df98e3377f",
+      "sha256": "ae8b59dbc70e632e60de5427f0545700dd40f62a5a3159f6bd82dbf12c5ef409",
       "executable": false
     },
     "src/coffer/payments/platforms/benevity.ts": {
@@ -4507,7 +4507,7 @@
       "executable": false
     },
     "src/coffer/payments/ui.ts": {
-      "sha256": "6d9fe38238a3d2ab886bc1d4a6eeb222dfa740a00bd00b44d511cb300c5ba10a",
+      "sha256": "78ffcaec463c79e556dfa685bf3caee0ed7afba19860aa163501cd95d67f10b4",
       "executable": false
     },
     "src/coffer/payments/write.ts": {
@@ -8027,7 +8027,7 @@
       "executable": false
     },
     "tests/payments.test.mjs": {
-      "sha256": "26a739934928b27f9c5bce4a5386efe8459c8bc2f49f2c78c1c5f6be00a40556",
+      "sha256": "289abfb2b76a78a661dbdb8deeb31c11215cd5892e38b228ce6417fc55113c9a",
       "executable": false
     },
     "tests/peer-browser.mjs": {

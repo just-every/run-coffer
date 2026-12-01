@@ -3,6 +3,8 @@ import { date, fail, integer, sha256, text } from '../db'
 import type { PaymentsEnv } from './pantry'
 
 export type JournalLine = { accountId: string; debit: string; credit: string; memo: string; fund: string; role: 'deposit' | 'income' | 'fee'; className?: string; locationName?: string }
+type Journal = { date: string; lines: JournalLine[] }
+export type JournalDeposit = { id: string; journal: Journal }
 export const dollars = (value: number) => `${value < 0 ? '-' : ''}${Math.floor(Math.abs(value) / 100)}.${String(Math.abs(value) % 100).padStart(2, '0')}`
 
 /** Spreadsheet text never becomes a formula, including leading whitespace. */
@@ -20,7 +22,7 @@ export function mapping(value: string | undefined, label: string): Record<string
  return parsed as Record<string, string>
 }
 const mapped = (map: Record<string, string>, key: string, label: string) => {
- if (!Object.hasOwn(map, key)) fail('PAYMENT_MAPPING', `Map ${label} before exporting or submitting this payout.`, 400)
+ if (!Object.hasOwn(map, key)) fail('PAYMENT_MAPPING', `Map ${label} before exporting or submitting this deposit.`, 400)
  return text(map[key], label, 200)
 }
 
@@ -34,7 +36,7 @@ export function evidenceCsv(view: any): string {
  return csv(rows, [6, 7, 8])
 }
 
-export function payoutJournal(view: any, env: PaymentsEnv): { date: string; lines: JournalLine[] } {
+export function payoutJournal(view: any, env: PaymentsEnv): Journal {
  const p = view.payout
  if (p.status !== 'paid' || String(p.currency).toLowerCase() !== 'usd') fail('PAYOUT_NOT_READY', 'Only paid USD payouts can be posted or exported.')
  integer(p.amount_cents, 'Payout amount', -Number.MAX_SAFE_INTEGER)
@@ -43,7 +45,7 @@ export function payoutJournal(view: any, env: PaymentsEnv): { date: string; line
 }
 
 /** One balanced bank deposit, with income and fees retained by fund. */
-export function fundJournal(source: {reference:string;date:string;amountCents:number;splits:any[]},env:PaymentsEnv): {date:string;lines:JournalLine[]} {
+export function fundJournal(source: {reference:string;date:string;amountCents:number;splits:any[]},env:PaymentsEnv): Journal {
  const day = date(source.date, 'Deposit date'), funds = mapping(env.PANTRY_FUND_ACCOUNTS, 'PANTRY_FUND_ACCOUNTS')
  const classes=mapping(env.PANTRY_FUND_CLASSES,'PANTRY_FUND_CLASSES'),locations=mapping(env.PANTRY_FUND_LOCATIONS,'PANTRY_FUND_LOCATIONS')
  const deposit = text(env.PANTRY_DEPOSIT_ACCOUNT, 'Deposit account', 200), lines: JournalLine[] = []
@@ -67,33 +69,33 @@ export function fundJournal(source: {reference:string;date:string;amountCents:nu
  return { date: day, lines }
 }
 
-function exportLines(view: any, env: PaymentsEnv) {
- const journal = payoutJournal(view, env), names = mapping(env.QBO_ACCOUNT_NAMES, 'QBO_ACCOUNT_NAMES')
+function exportLines(journal: Journal, env: PaymentsEnv) {
+ const names = mapping(env.QBO_ACCOUNT_NAMES, 'QBO_ACCOUNT_NAMES')
  return { ...journal, lines: journal.lines.map(l => ({ ...l, name: mapped(names, l.accountId, `QuickBooks account ${l.accountId}`) })) }
 }
 
 // Both QuickBooks formats accept a 20-character journal reference. Keep the
-// full processor ID in every memo, with a deterministic compact document key.
+// full deposit ID in every memo, with a deterministic compact document key.
 const accountingReference = async (id: string) => 'CF-' + (await sha256(id)).slice(0, 17)
 
 export async function qboCsv(view: any, env: PaymentsEnv): Promise<string> {
- return journalsCsv([view], env)
+ return journalsCsv([{ id: view.payout.id, journal: payoutJournal(view, env) }], env)
 }
 
-export async function journalsCsv(views: any[], env: PaymentsEnv): Promise<string> {
+export async function journalsCsv(deposits: JournalDeposit[], env: PaymentsEnv): Promise<string> {
  const rows: unknown[][] = [['Journal No', 'Journal Date', 'Account Name', 'Debits', 'Credits', 'Description', 'Name', 'Class', 'Location']]
- for (const view of views) {
-  const j = exportLines(view, env), reference = await accountingReference(view.payout.id)
-  rows.push(...j.lines.map(l => [reference, j.date, l.name, l.debit === '0.00' ? '' : l.debit, l.credit === '0.00' ? '' : l.credit, l.memo, '', l.fund, '']))
+ for (const { id, journal } of deposits) {
+  const j = exportLines(journal, env), reference = await accountingReference(id)
+  rows.push(...j.lines.map(l => [reference, j.date, l.name, l.debit === '0.00' ? '' : l.debit, l.credit === '0.00' ? '' : l.credit, l.memo, '', l.className ?? '', '']))
  }
  return csv(rows, [3, 4])
 }
 
 export async function journalIif(view: any, env: PaymentsEnv): Promise<string> {
- return journalsIif([view], env)
+ return journalsIif([{ id: view.payout.id, journal: payoutJournal(view, env) }], env)
 }
 
-export async function journalsIif(views: any[], env: PaymentsEnv): Promise<string> {
+export async function journalsIif(deposits: JournalDeposit[], env: PaymentsEnv): Promise<string> {
  const cell = (v: unknown) => {
   const s = safeText(v)
   if (/[\t\r\n]/.test(s)) fail('PAYMENT_EXPORT', 'IIF fields cannot contain tabs or line breaks.', 400)
@@ -101,9 +103,9 @@ export async function journalsIif(views: any[], env: PaymentsEnv): Promise<strin
  }
  let sequence = 0
  const rows = ['!TRNS\tTRNSID\tTRNSTYPE\tDATE\tACCNT\tNAME\tAMOUNT\tDOCNUM\tMEMO\tCLASS', '!SPL\tSPLID\tTRNSTYPE\tDATE\tACCNT\tNAME\tAMOUNT\tDOCNUM\tMEMO\tCLASS', '!ENDTRNS']
- for (const view of views) {
-  const j = exportLines(view, env), day = `${j.date.slice(5, 7)}/${j.date.slice(8, 10)}/${j.date.slice(0, 4)}`, reference = await accountingReference(view.payout.id)
-  j.lines.forEach((l, i) => rows.push([i ? 'SPL' : 'TRNS', ++sequence, 'GENERAL JOURNAL', day, cell(l.name), '', l.debit !== '0.00' ? l.debit : `-${l.credit}`, reference, cell(l.memo), cell(l.fund)].join('\t')))
+ for (const { id, journal } of deposits) {
+  const j = exportLines(journal, env), day = `${j.date.slice(5, 7)}/${j.date.slice(8, 10)}/${j.date.slice(0, 4)}`, reference = await accountingReference(id)
+  j.lines.forEach((l, i) => rows.push([i ? 'SPL' : 'TRNS', ++sequence, 'GENERAL JOURNAL', day, cell(l.name), '', l.debit !== '0.00' ? l.debit : `-${l.credit}`, reference, cell(l.memo), cell(l.className)].join('\t')))
   rows.push('ENDTRNS')
  }
  return rows.join('\r\n') + '\r\n'
