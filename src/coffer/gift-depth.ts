@@ -52,9 +52,9 @@ export async function giftDepthCommand(c: Context, command: string, p: Row): Pro
   // Submission is a one-time fact retained in the match's audit history.
   await commit(c, [giftGuard(match.gift_id), donorGuard(match.employer_donor_id),
    guard(`EXISTS(SELECT 1 FROM cf_employer_matches m LEFT JOIN cf_gift_balances actual ON actual.id=m.received_gift_id
-    WHERE m.id=? AND COALESCE(actual.net_cents,0)<m.amount_cents)
+    WHERE m.id=? AND m.employer_donor_id=? AND COALESCE(actual.net_cents,0)<m.amount_cents)
     AND NOT EXISTS(SELECT 1 FROM cf_events WHERE subject_kind='match' AND subject_id=? AND action='match.submit')`,
-   'MATCH_SUBMISSION', 'Only an unpaid match can be marked submitted, and its submission can only be recorded once.', matchId, matchId),
+   'MATCH_SUBMISSION', 'Only an unpaid match can be marked submitted, and its submission can only be recorded once.', matchId, match.employer_donor_id, matchId),
    event(c, command, 'match', matchId, match.employer_donor_id, { giftId: match.gift_id, status: 'submitted' })])
   return { id: matchId, submittedAt: c.now }
  }
@@ -62,7 +62,7 @@ export async function giftDepthCommand(c: Context, command: string, p: Row): Pro
   const matchId = id(p.matchId, 'Expected match'), giftId = id(p.giftId, 'Employer gift'), match = await one(c, 'SELECT * FROM cf_employer_matches WHERE id=?', matchId)
   if (!match) fail('NOT_FOUND', 'That expected employer match does not exist.', 404)
   await commit(c, [giftGuard(match.gift_id), giftGuard(giftId), donorGuard(match.employer_donor_id),
-   guard(`EXISTS(SELECT 1 FROM cf_employer_matches m JOIN cf_gift_balances g ON g.id=? JOIN cf_gifts original ON original.id=m.gift_id WHERE m.id=? AND g.id<>m.gift_id AND g.donor_id=m.employer_donor_id AND g.net_cents>=m.amount_cents AND g.received_on>=original.received_on AND (m.received_gift_id IS NULL OR COALESCE((SELECT net_cents FROM cf_gift_balances WHERE id=m.received_gift_id),0)<m.amount_cents))`, 'MATCH_GIFT', 'Choose an unreversed gift from the expected employer, received on or after the original gift, covering the expected match. An already received match can only be replaced after reversal.', giftId, matchId),
+   guard(`EXISTS(SELECT 1 FROM cf_employer_matches m JOIN cf_gift_balances g ON g.id=? JOIN cf_gifts original ON original.id=m.gift_id WHERE m.id=? AND m.employer_donor_id=? AND g.id<>m.gift_id AND g.donor_id=m.employer_donor_id AND g.net_cents>=m.amount_cents AND g.received_on>=original.received_on AND (m.received_gift_id IS NULL OR COALESCE((SELECT net_cents FROM cf_gift_balances WHERE id=m.received_gift_id),0)<m.amount_cents))`, 'MATCH_GIFT', 'Choose an unreversed gift from the expected employer, received on or after the original gift, covering the expected match. A linked payment can be replaced if its remaining balance falls below the expected amount.', giftId, matchId, match.employer_donor_id),
    guard('NOT EXISTS(SELECT 1 FROM cf_employer_matches WHERE received_gift_id=?)', 'MATCH_ALLOCATED', 'That employer gift already fulfills another expected match.', giftId),
    sql('UPDATE cf_employer_matches SET received_gift_id=? WHERE id=?', giftId, matchId),
    sql(`INSERT INTO cf_soft_credits(id,gift_id,donor_id,amount_cents,created_at,created_by)
@@ -77,6 +77,14 @@ export async function giftDepthCommand(c: Context, command: string, p: Row): Pro
 /** A tribute is frozen into the same body/hash a person reviews and approves. */
 export function tributeReceiptText(tribute: Row | null | undefined): string {
  return tribute ? `This gift was made in ${tribute.kind === 'memory' ? 'memory' : 'honor'} of ${tribute.honoree}.` : ''
+}
+
+export function availableEmployerPayments(c: Context, employerId: string) {
+ return all(c, `SELECT g.id,g.net_cents,g.received_on,g.reference,g.fund
+  FROM cf_gift_balances g JOIN cf_donors d ON d.id=g.donor_id
+  WHERE g.donor_id=? AND ${ACTIVE}
+   AND NOT EXISTS(SELECT 1 FROM cf_employer_matches m WHERE m.received_gift_id=g.id)
+  ORDER BY g.received_on DESC,g.created_at DESC,g.id DESC`, employerId)
 }
 
 export async function donorGiftDepth(c: { db: D1Database; actor?:Actor }, donorId: string) {

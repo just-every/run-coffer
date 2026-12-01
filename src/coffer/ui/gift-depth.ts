@@ -1,6 +1,6 @@
 import type { Row } from '../db'
 import { SOFT_ACK_METHODS } from '../soft-credit-ack'
-import { area, box, chip, e, empty, field, form, longDay, money, select } from './common'
+import { area, box, chip, e, empty, field, form, longDay, money, select, when } from './common'
 
 type GiftDepth = { softCredits: Row[]; creditedGifts: Row[]; recognitionCents: number; tributes: Row[]; matches: Row[] }
 const donorLink = (id: string, name: string) => `<a href="/app/donors/${e(id)}">${e(name)}</a>`
@@ -30,23 +30,27 @@ export function giftAttribution(gift: Row, depth: GiftDepth): string {
 }
 
 /** Render with every live donor option, rather than asking staff to paste IDs. */
-export function giftDepthForms(donorId: string, gifts: Row[], donors: Row[], depth: GiftDepth, staff = true, managers = false): string {
+export function giftDepthForms(donorId: string, gifts: Row[], donors: Row[], depth: GiftDepth, employerPayments: Row[], timeZone: string, staff = true, managers = false): string {
  const liveGifts = gifts.filter(g => g.kind === 'gift' && !g.reversed_by), others = donorOptions(donors.filter(d => d.id !== donorId))
  const giftSelect = () => select('Original gift', 'giftId', [['', 'Choose a received gift'], ...liveGifts.map(g => [g.id, giftLabel(g)] as [string, string])], '', 'required')
  const creditList = depth.creditedGifts.length ? `<ul class="list">${depth.creditedGifts.map(s => `<li>${money(s.recognized_cents)} recognized for a gift from ${donorLink(s.gift_donor_id, s.gift_donor_name)} on ${longDay(s.received_on)} ${s.active ? chip('Soft credit, not a tax receipt') : chip('Gift reversed; excluded')}${acknowledgment(s)}${staff ? acknowledgmentForms(s, donorId, managers) : ''}${staff ? form('softCredit.remove', '', 'Remove recognition', { softCreditId: s.id, returnDonorId: donorId }) : ''}</li>`).join('')}</ul>` : empty('No recognition credits from other donors’ gifts.')
  const linkedTributes = depth.tributes.filter(t => t.gift_donor_id !== donorId)
  const matchList = depth.matches.length ? `<ul class="list">${depth.matches.map(m => {
-  const actual = liveGifts.filter(g => g.donor_id === m.employer_donor_id && g.id !== m.gift_id && g.amount_cents >= m.amount_cents && g.received_on >= m.received_on)
   const canUpdate = staff && m.can_receive && m.status !== 'reversed'
   const values = { matchId: m.id, returnDonorId: donorId }
   const submit = canUpdate && !m.submitted_at ? form('match.submit', '', 'Mark match submitted', values) : ''
   let linkPayment = ''
   if (canUpdate) {
    if (m.employer_donor_id !== donorId) linkPayment = `<p>Open ${donorLink(m.employer_donor_id, m.employer_name)} to record and link the employer’s received gift.</p>`
-   else if (actual.length) linkPayment = form('match.receive', select('Received employer gift', 'giftId', actual.map(g => [g.id, giftLabel(g)] as [string, string]), '', 'required'), 'Link received match', values)
-   else linkPayment = '<p class="muted">Record the employer’s received gift above, then link it here.</p>'
+   else {
+    const payments = employerPayments.filter(g => g.id !== m.gift_id && g.net_cents >= m.amount_cents && g.received_on >= m.received_on)
+    const options: [string, string][] = payments.map(g => [g.id, giftLabel({ ...g, amount_cents: g.net_cents })])
+    linkPayment = options.length
+     ? form('match.receive', select('Received employer gift', 'giftId', [['', 'Choose a received gift'], ...options], '', 'required'), 'Link received match', values)
+     : '<p class="muted">Record an employer gift that covers the match, then link it here.</p>'
+   }
   }
-  return `<li>${donorLink(m.employer_donor_id, m.employer_name)}: ${money(m.amount_cents)} expected for ${donorLink(m.gift_donor_id, m.gift_donor_name)}’s gift · due ${longDay(m.due_by)} ${chip(m.status, m.status === 'overdue' ? 'alarm' : m.status === 'received' ? 'ok' : '')}${m.submitted_at ? `<br>Submitted on ${longDay(m.submitted_at)}` : ''}${m.status === 'received' ? `<br>Received ${money(m.received_amount_cents)} on ${longDay(m.matched_on)}` : ''}${submit}${linkPayment}</li>`
+  return `<li>${donorLink(m.employer_donor_id, m.employer_name)}: ${money(m.amount_cents)} expected for ${donorLink(m.gift_donor_id, m.gift_donor_name)}’s gift · due ${longDay(m.due_by)} ${chip(m.status, m.status === 'overdue' ? 'alarm' : m.status === 'received' ? 'ok' : '')}${m.submitted_at ? `<br>Submitted on ${when(m.submitted_at, timeZone)}` : ''}${m.status === 'received' ? `<br>Received ${money(m.received_amount_cents)} on ${longDay(m.matched_on)}` : ''}${submit}${linkPayment}</li>`
  }).join('')}</ul>` : empty('No employer matches recorded.')
  const corrections = staff && depth.softCredits.length ? `<details class="edit"><summary>Remove recognition from these gifts</summary>${depth.softCredits.map(s => form('softCredit.remove', `<p>${e(s.credited_donor_name)} · ${money(s.recognized_cents)} on ${longDay(s.received_on)}</p>`, 'Remove recognition', { softCreditId: s.id, returnDonorId: donorId })).join('')}</details>` : ''
  const forms = staff && liveGifts.length ? `<details class="edit"><summary>Credit another donor</summary><p>Recognition gives another donor credit for a gift. It does not add money received or create a tax receipt.</p>${others.length ? form('softCredit.record', `<div class="fields">${giftSelect()}${select('Recognized donor', 'donorId', [['', 'Choose a donor'], ...others], '', 'required')}${amountField('Recognition amount (USD)')}</div>`, 'Record recognition', { returnDonorId: donorId }) : '<p>Add another donor first.</p>'}</details>

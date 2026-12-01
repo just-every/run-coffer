@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "3e38e768487b6c1f421173092a4812a302f3cb8d67847a0dc9cc7146c88b3311",
+      "sha256": "e0cfe9118471a8eb17df95797c0af90670d251b52b94922d19de8134c91ed75a",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "440dbe9b01b25c5d24e82f2a29d8fea9f0f80cd537e05ba4c6099dd84de78d68",
+      "sha256": "2e83c8fc372439711f7749bc9a98eb3e9849f24e696178ff57731f9dae8dcdca",
       "executable": false
     },
     "deploy-demo.json": {
@@ -655,7 +655,7 @@
       "executable": false
     },
     "docs/donor-depth.md": {
-      "sha256": "db31e994942a330c9a2316596a8ed055fdb3a716d3806180911a85b92780d75a",
+      "sha256": "94a12ffcfae56cfba78d636ae93c84aea65fea723aef2ad9d6d76094a78a50dc",
       "executable": false
     },
     "docs/donors.md": {
@@ -3679,7 +3679,7 @@
       "executable": false
     },
     "src/coffer/gift-depth.ts": {
-      "sha256": "ab92fa25dd06a6cc741078bdf55f6cce99c500fa72df34fc636579b16591e745",
+      "sha256": "68135f88fa27fcd6102c6cc7448eaa6e59fa5054a9b3a8adcb7bc65113f8f9a7",
       "executable": false
     },
     "src/coffer/gift-list.ts": {
@@ -4987,7 +4987,7 @@
       "executable": false
     },
     "src/coffer/ui/donors.ts": {
-      "sha256": "e1387f4e26d2538d91cb64d01f881be42d57c1de359d6350b27af6c3b38adffc",
+      "sha256": "f9e98831f89af3bf5c406eaa61f5280de779df85de45fe66c783a1610f26f547",
       "executable": false
     },
     "src/coffer/ui/duplicates.ts": {
@@ -5027,7 +5027,7 @@
       "executable": false
     },
     "src/coffer/ui/gift-depth.ts": {
-      "sha256": "70696348ede698614dd8c136e82d92623a51c836e724e6164a139a5063d64d90",
+      "sha256": "61336c434cf328120a8e83d2a4e32d79c6f15bedf7d60577f923649220da057f",
       "executable": false
     },
     "src/coffer/ui/gift-panel.ts": {
@@ -8027,7 +8027,7 @@
       "executable": false
     },
     "tests/payments.test.mjs": {
-      "sha256": "26a739934928b27f9c5bce4a5386efe8459c8bc2f49f2c78c1c5f6be00a40556",
+      "sha256": "31674fcd373ef172cb5cac6871f3f730f7fb3888615fb2884caf0626ad625cf9",
       "executable": false
     },
     "tests/peer-browser.mjs": {
@@ -8319,7 +8319,7 @@
       "executable": false
     },
     "tests/soft-credits.test.mjs": {
-      "sha256": "966b16d2fc8b2cffc7e4588679c164780eb5ac06cc858a071bdbf4f7a196238d",
+      "sha256": "ac16fe1a45fcd4210a29fe83c47c04b12cecc23fe40869dc827ffeba1b0ff9e4",
       "executable": false
     },
     "tests/solicitation-edge.mjs": {
