@@ -1,4 +1,5 @@
 import { requireRole } from './auth'
+import { proposalFollowUp } from './call-tasks'
 import { addDays, all, commit, date, event, fail, guard, id, integer, longText, newId, one, optional, sql, text, today, type Context, type Row } from './db'
 import { settings } from './settings'
 
@@ -12,7 +13,10 @@ export async function cultivationState(c: Context, prospectId: string) {
  const [templates,tasks,proposals,owners] = await Promise.all([
   all(c,'SELECT * FROM cf_cultivation_templates ORDER BY lower(name),id'),
   all(c,'SELECT t.*,o.display_name AS owner_name FROM cf_cultivation_tasks t LEFT JOIN oa_operators o ON o.id=t.owner_id WHERE prospect_id=? ORDER BY due_on,created_at,id',prospectId),
-  all(c,'SELECT id,prospect_id,title,body,version,file_name,media_type,sent_on,sent_method,sent_evidence,response_on,response,updated_at FROM cf_proposals WHERE prospect_id=? ORDER BY updated_at,id',prospectId),
+  all(c,`SELECT r.id,r.prospect_id,r.title,r.body,r.version,r.file_name,r.media_type,r.sent_on,r.sent_method,r.sent_evidence,r.response_on,r.response,r.updated_at,
+   t.id AS follow_up_task_id,t.due_on AS follow_up_due_on,o.display_name AS follow_up_owner
+   FROM cf_proposals r LEFT JOIN cf_call_tasks t ON t.source_key='proposal:'||r.id AND t.prospect_id=r.prospect_id
+   LEFT JOIN oa_operators o ON o.id=t.owner_id WHERE r.prospect_id=? ORDER BY r.updated_at,r.id`,prospectId),
   all(c,"SELECT id,display_name FROM oa_operators WHERE status='active' AND role IN ('owner','admin','member') ORDER BY lower(display_name),id"),
  ])
  return {prospect,templates:templates.map(t=>({...t,steps:JSON.parse(t.steps)} as Row)),tasks,proposals,owners}
@@ -64,6 +68,13 @@ export async function cultivationCommand(c: Context, command: string, p: Row): P
    const sentOn=date(p.sentOn,'Sent on'),day=today((await settings(c)).timezone,new Date(c.now))
    if(sentOn>day)fail('INPUT','Sent on cannot be in the future.',400)
    statements.push(guard('EXISTS(SELECT 1 FROM cf_proposals WHERE id=? AND sent_on IS NULL AND content_base64 IS NOT NULL)','PROPOSAL_NOT_READY','Attach the actual document before recording how you sent it.',proposalId),sql('UPDATE cf_proposals SET sent_on=?,sent_method=?,sent_evidence=?,version=version+1,updated_at=? WHERE id=?',sentOn,text(p.method,'Sending method',100),longText(p.evidence,'Sending evidence',2000),c.now,proposalId))
+   const followUpOn=optional(p.followUpOn,'Follow-up date',10),followUpOwnerId=optional(p.followUpOwnerId,'Follow-up assignee',100)
+   if(followUpOn||followUpOwnerId) {
+    if(!followUpOn||!followUpOwnerId)fail('INPUT','Choose both a follow-up date and an assignee.',400)
+    const dueOn=date(followUpOn,'Follow-up date')
+    if(dueOn<sentOn)fail('INPUT','The follow-up date must be on or after the sending date.',400)
+    statements.push(...proposalFollowUp(c,{proposalId,prospectId,donorId,title:proposal.title,ownerId:followUpOwnerId,dueOn}))
+   }
   } else {
    const responseOn=date(p.responseOn,'Response on'),day=today((await settings(c)).timezone,new Date(c.now))
    if(!proposal.sent_on||responseOn<proposal.sent_on||responseOn>day)fail('INPUT','Response date must be between the recorded sending date and today.',400)

@@ -41,6 +41,24 @@ export async function callTasks(c: Context, ownerId?: string | null, status?: st
 }
 const live = (donorId: string) => guard('EXISTS(SELECT 1 FROM cf_donors WHERE id=? AND erased_at IS NULL) AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=?)', 'DONOR_CHANGED', 'That donor changed. Refresh the call list.', donorId, donorId)
 const owner = (ownerId: string) => guard("EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND status='active' AND role IN ('owner','admin','member'))", 'OWNER_CHANGED', 'Choose a current team member.', ownerId)
+
+export function proposalFollowUp(c: Context, input: {
+ proposalId: string; prospectId: string; donorId: string; title: string; ownerId: string; dueOn: string
+}) {
+ const {proposalId,prospectId,donorId,title,ownerId,dueOn} = input
+ const taskId=newId()
+ return [
+  live(donorId),owner(ownerId),
+  guard(`EXISTS(SELECT 1 FROM cf_prospects p JOIN cf_donors d ON d.id=p.donor_id
+   WHERE p.id=? AND d.id=? AND d.constituent_status='active')`,
+   'DONOR_STATUS','The opportunity must belong to a current active constituent to schedule a call.',prospectId,donorId),
+  sql(`INSERT INTO cf_call_tasks(id,donor_id,source_key,source_kind,reason,amount_cents,owner_id,due_on,created_at,is_ask,task_kind,prospect_id)
+   SELECT ?,donor_id,?,'proposal',?,ask_amount_cents,?,?,?,0,'call',id FROM cf_prospects WHERE id=?`,
+   taskId,'proposal:'+proposalId,'Proposal follow-up: '+title,ownerId,dueOn,c.now,prospectId),
+  event(c,'task.create','task',taskId,donorId,{kind:'call',proposalId,prospectId,ownerId,dueOn}),
+ ]
+}
+
 export async function callTaskCommand(c: Context, command: string, p: Row): Promise<Row | undefined> {
  if (!['task.create','task.policy','task.reminders','task.generate','task.assign','task.snooze','task.complete'].includes(command)) return undefined
  requireRole(c.actor, ['owner','admin','member'], 'manage call tasks')

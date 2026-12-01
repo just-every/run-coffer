@@ -28,7 +28,17 @@ export async function cultivationJourney(){
   const content='Reading room renewal\nProposal for a $5,000 contribution.\n'
   await cmd('proposal.attach',{prospectId,proposalId:proposal.id,version:1,fileName:'reading-room.txt',mediaType:'text/plain',contentBase64:Buffer.from(content).toString('base64')})
   let document=await h.request('/api/coffer/proposals/'+proposal.id+'/download',{headers});assert.equal(document.status,200);assert.equal(await document.text(),content)
-  await cmd('proposal.sent',{prospectId,proposalId:proposal.id,version:2,sentOn:'2026-10-19',method:'Email',evidence:'Forwarded the attached proposal from the staff mailbox after the meeting.'})
+  const send={prospectId,proposalId:proposal.id,version:2,sentOn:'2026-10-19',method:'Email',evidence:'Forwarded the attached proposal from the staff mailbox after the meeting.',followUpOn:'2026-10-23',followUpOwnerId:member.id}
+  await cmd('proposal.sent',{...send,followUpOwnerId:''},{status:400})
+  await cmd('proposal.sent',{...send,followUpOn:'2026-10-18'},{status:400})
+  await cmd('proposal.sent',{...send,followUpOwnerId:'unknown'},{status:409})
+  assert.equal((await get(path)).proposals[0].sent_on,null)
+  assert.equal((await get('/api/coffer/tasks')).tasks.length,0)
+  await cmd('proposal.sent',send)
+  await cmd('proposal.sent',send,{status:409})
+  const {tasks:followUps}=await get('/api/coffer/tasks?owner='+member.id,{as:member.cookie})
+  assert.deepEqual(followUps.map(t=>[t.source_key,t.prospect_id,t.donor_id,t.amount_cents,t.owner_id,t.due_on,t.task_kind,t.is_ask]),
+   [['proposal:'+proposal.id,prospectId,ada.id,500000,member.id,'2026-10-23','call',0]])
   await cmd('proposal.save',{prospectId,proposalId:proposal.id,version:3,title:'Changed sent proposal',body:'Must retain the sent document.'},{status:409})
   await cmd('proposal.response',{prospectId,proposalId:proposal.id,version:3,responseOn:'2026-10-18',response:'Too early'},{status:400})
   await cmd('proposal.response',{prospectId,proposalId:proposal.id,version:3,responseOn:'2026-10-19',response:'Donor will consider the proposal with the family.'})
