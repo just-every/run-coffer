@@ -1,6 +1,7 @@
 import { all, commit, fail, guard, one, sql, type Context, type Row, type Stmt } from '../db'
 import type { Difference } from './reconcile'
 import type { Diagnostic, ParsedImport } from './types'
+import { consentChannels, hasCrmPreferences } from './crm-preferences'
 
 /** D1 keeps a value under 2 MB and a request under 32 MiB. Staged parts and review rows
  * go in requests of about 4 MB, so 100,000 source rows fit on a hosted Coffer too. */
@@ -25,7 +26,7 @@ export function leftOut(parsed: ParsedImport) {
  return [...columns.values()].sort((a, b) => b.values - a.values || a.column.localeCompare(b.column))
 }
 
-const sample = (p: ParsedImport) => Object.fromEntries((['tasks','opportunities', 'recurringReferences', 'solicitations', 'channelWithdrawals', 'donors', 'households', 'gifts', 'relationships', 'softCredits', 'pledges', 'installments', 'notes'] as const).map(k => [k, ((p[k]??[]) as unknown[]).slice(0, 20)]))
+const sample = (p: ParsedImport) => Object.fromEntries((['tasks','opportunities', 'recurringReferences', 'solicitations', 'channelWithdrawals', 'donors', 'households', 'gifts', 'relationships', 'softCredits', 'pledges', 'installments', 'notes'] as const).map(k => [k, ((p[k]??[]) as unknown[]).slice(0, k==='channelWithdrawals'&&hasCrmPreferences(p.source)?20*consentChannels.length:20)]))
 
 /** Errors first, then warnings, each in file and row order. */
 export function ordered(diagnostics: Diagnostic[]) {
@@ -89,7 +90,7 @@ export async function reviewed(c: Context, id: string) {
 }
 
 export const reportOf = (parsed: ParsedImport, review: { rows: Difference[]; canApply: boolean; needsAcceptance: boolean; counts: Row; parts: number }) => ({
- sourceCoverage:parsed.sourceCoverage, solicitCodes: parsed.solicitCodes, restrictionSource: { donorIds:[...new Set([...(parsed.solicitations??[]),...(parsed.channelWithdrawals??[]).filter(r=>!r.status||r.status==='withdrawn')].map(r=>r.donorExternalId))], solicitationIds:(parsed.solicitations??[]).map(r=>r.donorExternalId), withdrawals:(parsed.channelWithdrawals??[]).filter(r=>!r.status||r.status==='withdrawn').map(r=>({donorExternalId:r.donorExternalId,channel:r.channel})) },
+ sourceCoverage:parsed.sourceCoverage, solicitCodes: parsed.solicitCodes, unmappedSolicitCodes:parsed.unmappedSolicitCodes, restrictionSource: { donorIds:[...new Set([...(parsed.solicitations??[]),...(parsed.channelWithdrawals??[]).filter(r=>!r.status||r.status==='withdrawn')].map(r=>r.donorExternalId))], solicitationIds:(parsed.solicitations??[]).map(r=>r.donorExternalId), withdrawals:(parsed.channelWithdrawals??[]).filter(r=>!r.status||r.status==='withdrawn').map(r=>({donorExternalId:r.donorExternalId,channel:r.channel})) },
  counts: review.counts, reconciliation: compact(review.rows), files: parsed.files, unmapped: parsed.unmapped.filter(u => u.value).length, leftOut: leftOut(parsed),
  needsAcceptance: review.needsAcceptance, canApply: review.canApply, parts: review.parts, sourceTotals: parsed.sourceTotals, controlTotals: parsed.controlTotals, sample: sample(parsed),
 })

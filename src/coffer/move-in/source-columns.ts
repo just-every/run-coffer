@@ -40,11 +40,22 @@ const common: Record<string, string[]> = {
  controlCount: ['Gift Count', 'Total Number of Gifts', 'Total Gift Count', 'Transaction Count', 'TG Count', 'Total Giving Count'], controlAmount: ['Total Gift Amount', 'Total Amount of Gifts', 'Revenue Total', 'Total Revenue', 'TG Amount', 'Total Giving Amount', 'Lifetime Revenue'],
  controlYear: ['Year', 'Calendar Year'],
 }
+const crmPreferences = {
+ emailPreference:['Email Preference','Email Consent'],mailPreference:['Mail Preference','Mail Consent','Postal Mail Preference'],
+ smsPreference:['SMS Preference','SMS Consent','Text Preference'],phonePreference:['Phone Preference','Phone Consent'],
+ emailOptOut:['Do Not Email','Email Opt Out'],mailOptOut:['Do Not Mail','Mail Opt Out'],
+ smsOptOut:['Do Not Text','Do Not SMS','SMS Opt Out'],phoneOptOut:['Do Not Call','Phone Opt Out'],
+ stopSolicitation:['Do Not Solicit'],
+ preferenceDate:['Preference Date','Communication Preference Date'],
+ emailPreferenceDate:['Email Preference Date','Email Consent Date'],mailPreferenceDate:['Mail Preference Date','Mail Consent Date'],
+ smsPreferenceDate:['SMS Preference Date','SMS Consent Date'],phonePreferenceDate:['Phone Preference Date','Phone Consent Date'],
+}
 const vendor: Record<ImportSource, Record<string, string[]>> = {
  neon: {donorId:['Account ID','Constituent ID'],giftId:['Donation ID','Gift ID'],noteId:['Activity ID','Note ID','Interaction ID'],noteType:['Activity Type','Note Type','Interaction Type'],noteDate:['Activity Date','Note Date','Interaction Date'],communicationRestrictions:['Contact Restrictions','Communication Restrictions'],tributeHonoree:['Tribute Honoree'],tributeType:['Tribute Type'],tributeGroup:['Tribute Group'],tributeNotifiedName:['Tribute Recipient Name'],tributeNotifiedEmail:['Tribute Recipient Email'],tributeNotifiedAddress:['Tribute Recipient Address'],emailPreference:['Email Preference'],mailPreference:['Mail Preference'],smsPreference:['SMS Preference'],phonePreference:['Phone Preference'],preferenceDate:['Preference Date']},
  givebutter: {}, zeffy: {},
  spreadsheet: {donorId:['Constituent ID','Donor ID'],giftId:['Gift ID'],communicationRestrictions:['Communication Restrictions'],tributeHonoree:['Tribute Honoree'],tributeType:['Tribute Type'],tributeGroup:['Tribute Group'],tributeNotifiedName:['Tribute Recipient Name'],tributeNotifiedEmail:['Tribute Recipient Email'],tributeNotifiedAddress:['Tribute Recipient Address'],emailPreference:['Email Preference'],mailPreference:['Mail Preference'],smsPreference:['SMS Preference'],phonePreference:['Phone Preference'],preferenceDate:['Preference Date']},
  lgl: {
+  ...crmPreferences,
   communicationRestrictions: ['Communication Tags', 'Communication Tag', 'Communication Preferences'],
   tributeHonoree: ['Tribute Hon./Mem. Name'], tributeGroup: ['Tribute Name'], tributeType: ['Tribute Dedication'],
   tributeNotifiedName: ['Tribute Recipient Name'], tributeNotifiedEmail: ['Tribute Recipient Email'], tributeNotifiedAddress: ['Tribute Recipient Address'],
@@ -54,7 +65,7 @@ const vendor: Record<ImportSource, Record<string, string[]>> = {
   acknowledgmentTemplate: ['Acknowledgment Template', 'Acknowledgement Template', 'Acknowledgment Template Name', 'Acknowledgement Template Name'],
   acknowledgmentOptOut: ['Do Not Acknowledge', 'Do Not Acknowledge?', 'Do Not Acknowledge via LGL'],
  },
- bloomerang: { communicationRestrictions: ['Communication Restrictions', 'Communication Restriction'], tributeHonoree: ['Tribute'], tributeType: ['Tribute Type'], hasTribute: ['Has Tribute'], name: ['Name', 'Full Name', 'Constituent Name'], softName: ['Donor Name', 'Soft Credit Name(s)'], donorId: ['Account Number', 'Constituent ID'], giftId: ['Transaction Number', 'Transaction ID'] },
+ bloomerang: { ...crmPreferences, communicationRestrictions: ['Communication Restrictions', 'Communication Restriction'], tributeHonoree: ['Tribute'], tributeType: ['Tribute Type'], hasTribute: ['Has Tribute'], name: ['Name', 'Full Name', 'Constituent Name'], softName: ['Donor Name', 'Soft Credit Name(s)'], donorId: ['Account Number', 'Constituent ID'], giftId: ['Transaction Number', 'Transaction ID'] },
  're-nxt': { tributeGroup:['Tribute Group'],tributeNotifiedName:['Tribute Recipient Name'],tributeNotifiedAddress:['Tribute Recipient Address'],emailPreference:['Email Preference'],mailPreference:['Mail Preference'],smsPreference:['SMS Preference'],phonePreference:['Phone Preference'],preferenceDate:['Preference Date'], communicationRestrictions: ['Solicit Codes', 'Solicit Code', 'Constituent Solicit Codes'], tributeHonoree: ['Tribute Honoree'], tributeType: ['Tribute Type'], donorId: ['Constituent ID', 'Constituent System Record ID'], giftId: ['Gift ID', 'Gift System Record ID'],
   acknowledgmentReference: ['Acknowledgment Reference', 'Acknowledgement Reference', 'Acknowledgment Letter', 'Acknowledgement Letter', 'Acknowledgment Letter ID', 'Acknowledgement Letter ID', 'Linked Acknowledgment Letter', 'Linked Acknowledgement Letter'],
  },

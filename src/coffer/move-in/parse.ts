@@ -4,23 +4,26 @@ import { reviewedCustomMappings, mapCustomColumns } from './custom-fields'
 import { reviewedSpreadsheet } from './spreadsheet-mapping'
 import { includeMatchedDonors } from './spreadsheet-matches'
 import { creditChecks, sharedEmails } from './checks'
+import { completeCrmPreferences, hasCrmPreferences } from './crm-preferences'
 import { inferHouseholds, validateHouseholdHeads } from './households'
 import { pledgeChecks } from './pledge-checks'
 import { readExports } from './parse-input'
 import { columnFields, normalizeLabel } from './source-columns'
 import { mapRow } from './source-mapping'
 import { SourceRow, valueText } from './source-rows'
+import { reviewedSolicitCodes } from './solicitation-mapping'
 import { controlRow, emptyTotals, sourceTotals, validateImport } from './source-totals'
 import type { ParsedImport, ParseInput } from './types'
 export type { ParsedImport, ParseInput } from './types'
 
 /** A bounded, pure preview: malformed rows remain visible as structured diagnostics. */
 export async function parseExports(input: ParseInput): Promise<ParsedImport> {
- const out: ParsedImport = { source: input.source, solicitations: [], channelWithdrawals: [], solicitCodes: input.solicitCodes, donors: [], gifts: [], households: [], relationships: [], softCredits: [], pledges: [], installments: [], notes: [], unmapped: [], diagnostics: [], sourceTotals: emptyTotals(), mappedTotals: emptyTotals(), controlTotals: [], files: [] }
+ const out: ParsedImport = { source: input.source, solicitations: [], channelWithdrawals: [], donors: [], gifts: [], households: [], relationships: [], softCredits: [], pledges: [], installments: [], notes: [], unmapped: [], diagnostics: [], sourceTotals: emptyTotals(), mappedTotals: emptyTotals(), controlTotals: [], files: [] }
  if (!Object.hasOwn(importSourceNames,input.source)) {
   out.diagnostics.push({ severity: 'error', code: 'SOURCE', message: 'Choose a supported CRM or spreadsheet source.' }); return out
  }
  if(input.source==='spreadsheet')out.spreadsheet=reviewedSpreadsheet(input.spreadsheet,out)
+ reviewedSolicitCodes(input.solicitCodes,out)
  reviewedCustomMappings(input,out)
  const tables = platformTables(await readExports(input.files, out),out), rows: SourceRow[] = []
  const aliases = columnFields(input.source)
@@ -36,6 +39,8 @@ export async function parseExports(input: ParseInput): Promise<ParsedImport> {
  }
  sourceTotals(rows, out.sourceTotals)
  for (const row of rows) if (platformRow(row,out)) continue; else if (row.kind() === 'control') { mapRow(row, out, input); controlRow(row, out) } else mapRow(row, out, input)
+ if(hasCrmPreferences(out.source))completeCrmPreferences(out)
+ if(out.communicationTags)out.communicationTags=[...new Map(out.communicationTags.map(tag=>[tag.externalId,tag])).values()]
  if(out.source==='spreadsheet')includeMatchedDonors(input,out)
  if(out.spreadsheet?.donorMatches)for(const donor of out.donors)if(Object.hasOwn(out.spreadsheet.donorMatches,donor.externalId))donor.match=out.spreadsheet.donorMatches[donor.externalId]
  if(out.spreadsheet?.donorMatches)for(const id of Object.keys(out.spreadsheet.donorMatches))if(!out.donors.some(d=>d.externalId===id))out.diagnostics.push({severity:'error',code:'DONOR_MATCH',message:`Source constituent ${id} has no mapped constituent row. Include its identity before choosing a match.`})

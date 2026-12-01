@@ -1,4 +1,5 @@
 import { emptyTotals } from './source-totals'
+import { hasCrmPreferences } from './crm-preferences'
 import type { ParsedImport } from './types'
 
 export const PART_RECORDS = 800
@@ -10,8 +11,13 @@ const PART_BYTES = 400 * 1024
 export function stageParts(parsed: ParsedImport): ParsedImport[] {
  const donors = new Map(parsed.donors.map(d => [d.externalId, d])), households = new Map(parsed.households.map(h => [h.externalId, h]))
  const pledges = new Map(parsed.pledges.map(p => [p.externalId, p])), gifts = new Map(parsed.gifts.map(g => [g.externalId, g]))
+ const modern=hasCrmPreferences(parsed.source)
+ const communicationBytes=new Map<string,number>()
+ for(const record of [...(parsed.communicationTags??[]),...(modern?[...(parsed.solicitations??[]),...(parsed.channelWithdrawals??[])]:[])]) {
+  communicationBytes.set(record.donorExternalId,(communicationBytes.get(record.donorExternalId)??0)+JSON.stringify(record).length)
+ }
  const parts: ParsedImport[] = []
- const part = (fill: Partial<ParsedImport>, donorIds: Iterable<string>) => {
+ const part = (fill: Partial<ParsedImport>, donorIds: string[], donorPart=false) => {
   const ids = new Set(donorIds)
   // Include each explicit head's actual source row in the first household part.
   // This resolves matches before headship is set, even across chunk boundaries.
@@ -20,21 +26,23 @@ export function stageParts(parsed: ParsedImport): ParsedImport[] {
   const notes = [...new Map([...(fill.notes ?? []), ...parsed.notes.filter(n => linked.has(n.externalId))].map(n => [n.externalId, n])).values()]
   for (const n of notes) ids.add(n.donorExternalId)
   const ds = [...ids].map(id => donors.get(id)).filter(d => d !== undefined)
+  const communicationIds=donorPart?new Set(donorIds):new Set<string>()
+  const restrictionIds=modern?communicationIds:ids
   parts.push({ source: parsed.source, sourceCoverage:parsed.sourceCoverage, definitionMappings:parsed.definitionMappings, spreadsheet:parsed.spreadsheet, donors: ds, households: [...new Set(ds.map(d => d.householdKey).filter(Boolean))].map(k => households.get(k)!).filter(Boolean),
-   gifts: [], relationships: [], softCredits: [], pledges: [], installments: [], unmapped: [], diagnostics: [], sourceTotals: emptyTotals(), mappedTotals: emptyTotals(), controlTotals: [], files: [], solicitCodes: parsed.solicitCodes, solicitations:(parsed.solicitations??[]).filter(r=>ids.has(r.donorExternalId)), channelWithdrawals:(parsed.channelWithdrawals??[]).filter(r=>ids.has(r.donorExternalId)), ...fill, notes })
+   gifts: [], relationships: [], softCredits: [], pledges: [], installments: [], unmapped: [], diagnostics: [], sourceTotals: emptyTotals(), mappedTotals: emptyTotals(), controlTotals: [], files: [], solicitations:(parsed.solicitations??[]).filter(r=>restrictionIds.has(r.donorExternalId)), channelWithdrawals:(parsed.channelWithdrawals??[]).filter(r=>restrictionIds.has(r.donorExternalId)), communicationTags:(parsed.communicationTags??[]).filter(r=>communicationIds.has(r.donorExternalId)), ...fill, notes })
  }
  // A part also stays under PART_BYTES of its own records, so long notes never push one past D1's 2 MB value limit.
- const chunks = <T>(rows: T[], size = PART_RECORDS) => {
+ const chunks = <T>(rows: T[], size = PART_RECORDS, extraBytes:(row:T)=>number=()=>0) => {
   const out: T[][] = []; let chunk: T[] = [], bytes = 0
   for (const row of rows) {
-   const length = JSON.stringify(row).length
+   const length = JSON.stringify(row).length+extraBytes(row)
    if (chunk.length && (chunk.length >= size || bytes + length > PART_BYTES)) { out.push(chunk); chunk = []; bytes = 0 }
    chunk.push(row); bytes += length
   }
   if (chunk.length) out.push(chunk)
   return out
  }
- for (const chunk of chunks(parsed.donors)) part({}, chunk.map(d => d.externalId))
+ for (const chunk of chunks(parsed.donors,PART_RECORDS,d=>communicationBytes.get(d.externalId)??0)) part({}, chunk.map(d => d.externalId),true)
  for (const chunk of chunks(parsed.recurringReferences??[])) part({recurringReferences:chunk},chunk.map(r=>r.donorExternalId))
  for (const chunk of chunks(parsed.relationships)) part({ relationships: chunk }, chunk.flatMap(r => [r.donorExternalId, r.relatedDonorExternalId]))
  const installmentsOf = (ids: Set<string>) => parsed.installments.filter(i => ids.has(i.pledgeExternalId))

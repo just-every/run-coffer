@@ -2,7 +2,8 @@ import { importSourceNames } from '../move-in/sources'
 import { customCaptureForm } from './custom-import-review'
 import type { installationChecklist } from '../move-in/checklist'
 import { moveInChecklist } from './move-in-checklist'
-import type { ParsedContact } from '../move-in/types'
+import { consentChannels, hasCrmPreferences } from '../move-in/crm-preferences'
+import type { ParsedContact, ParsedWithdrawal, SolicitCodeRule } from '../move-in/types'
 import type { Row } from '../db'
 import { area, box, chip, e, empty, field, guide, hidden, longDay, money, select, when } from './common'
 import { exportSteps, sourceOptions, switchGuideUrl } from './crm-export-steps'
@@ -10,8 +11,35 @@ import { exportSteps, sourceOptions, switchGuideUrl } from './crm-export-steps'
 export const sources:[string,string][]=Object.entries(importSourceNames)
 const name=(source:string)=>sources.find(([key])=>key===source)?.[1]||source
 const sourceGuide=guide('move-in-crm')
-const codeMeaning=(rule:any)=>rule.type==='stop'?'Do not solicit':rule.type==='ignore'?'Ordinary tag, ignored':rule.type==='channels'?'No '+rule.channels.join(', ')+' appeals':`At most ${rule.maxAsks} asks per rolling 12 months`
-const restrictionMapping=()=>`<details><summary>Map organization-specific communication codes</summary><p>For each code in your exports, write one line: <strong>code = stop</strong>, <strong>code = no mail</strong> (or email, phone, sms), <strong>code = limit 1</strong> (asks per rolling 12 months), or <strong>code = ignore</strong> for an ordinary tag. NXT codes always need this review. Known LGL and Bloomerang Do Not Contact flags retain their channel consent meaning automatically. Your last completed mapping is reused for the same CRM.</p>${area('Code meanings','solicitCodes','','placeholder="Annual appeal only = limit 1&#10;No fundraising = stop"')}</details>`
+function codeAction(rule:SolicitCodeRule) {
+ switch(rule.type) {
+  case 'channels':return 'no '+rule.channels!.join(' ')
+  case 'withdraw':return 'withdraw '+rule.channels!.join(' ')
+  case 'limit':return `limit ${rule.maxAsks}`
+  case 'ignore':return 'skip'
+  default:return rule.type
+ }
+}
+const codeLines=(rules:Record<string,SolicitCodeRule>={})=>Object.entries(rules).map(([code,rule])=>`${code} = ${codeAction(rule)}`)
+const restrictionMapping=(report:Row={})=>`<details${report.unmappedSolicitCodes?.length?' open':''}><summary>Map organization-specific communication codes</summary><p>Write one line for each source code. Use <strong>stop</strong> to block all appeals, <strong>no mail</strong> to block postal appeals only, <strong>withdraw mail</strong> to record a postal opt-out, <strong>limit 1</strong> to allow one ask per rolling 12 months, <strong>tag</strong> to keep the code as a donor tag, or <strong>skip</strong> to leave it out. Use email, mail, phone or sms for channel actions. Coffer saves your mapping when the move-in finishes and reuses it for the same CRM.</p>${report.unmappedSolicitCodes?.length?`<p>Codes needing a mapping</p><ul>${report.unmappedSolicitCodes.map((code:string)=>`<li>${e(code)}</li>`).join('')}</ul>`:''}${area('Code meanings','solicitCodes',codeLines(report.solicitCodes).join('\n'),'placeholder="Annual appeal only = limit 1&#10;No fundraising = stop"')}</details>`
+
+function crmPreferenceReview(report:Row) {
+ const rows=new Map<string,ParsedWithdrawal[]>()
+ for(const preference of report.sample.channelWithdrawals as ParsedWithdrawal[]) {
+  const answers=rows.get(preference.donorExternalId)??[]
+  answers.push(preference)
+  rows.set(preference.donorExternalId,answers)
+ }
+ const labels={email:'Email',mail:'Postal mail',sms:'SMS',phone:'Phone'}
+ const statuses={granted:'Yes',withdrawn:'Opted out',unknown:'Unknown'}
+ return box('Channel preferences',`<p>Blank source answers appear as unknown. Coffer uses the import date when the source provides no date and keeps current staff decisions.</p>${rows.size<report.counts.donors?`<p>Showing ${rows.size} of ${report.counts.donors} constituents.</p>`:''}<div class="scroll"><table class="stack"><thead><tr><th>Constituent</th>${consentChannels.map(channel=>`<th>${labels[channel]}</th>`).join('')}</tr></thead><tbody>${[...rows].map(([id,answers])=>{
+  const donor=report.sample.donors.find((d:Row)=>d.externalId===id)
+  return `<tr><td class="lead">${e(donor?.name??id)}${donor?` · ${e(id)}`:''}</td>${consentChannels.map(channel=>{
+   const answer=answers.find(a=>a.channel===channel)
+   return `<td data-label="${labels[channel]}">${statuses[answer?.status??'unknown']}${answer?.sourceOn?`<br>${e(answer.sourceOn)}`:''}</td>`
+  }).join('')}</tr>`
+ }).join('')}</tbody></table></div>`)
+}
 
 
 const customChoices=(m:Row)=> (m.choices??[]).map((v:string)=>{
@@ -101,7 +129,7 @@ function leftOutColumns(columns:Row[]) {
 
 const upload=(source:string,title:string,report:Row)=>report.sourceCoverage?.provider==='Blackbaud SKY'?box(title,'<p><a href="/app/move-in/crm">Read SKY again with current credentials and reviewed mappings</a></p>'):source==='neon'?box(title,'<p><a href="/app/move-in/crm">Read Neon again with its current key and source-history file</a></p>'):source==='spreadsheet'?box(title,'<p><a href="/app/move-in/crm/spreadsheet">Choose a spreadsheet and its saved mapping</a></p>'):box(title,`<form method="post" action="/app/move-in/crm/preview" enctype="multipart/form-data">${hidden('source',source)}${source==='givebutter'?`${field('Givebutter API key','givebutterKey','password','','required autocomplete="off"')}${select('Source amount unit','givebutterAmountUnit',[['','Choose after checking your source'],['cents','Integer cents'],['dollars','USD dollars']])}`:''}
  <label>Export files (CSV or XLSX)<input type="file" name="exports" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple required></label>
- ${restrictionMapping()}${customMapping(source,report)}<label><input type="checkbox" name="noGoodsOrServices" value="yes"> All gifts without a recorded goods value were donations with no goods or services in return.</label>
+ ${restrictionMapping(report)}${customMapping(source,report)}<label><input type="checkbox" name="noGoodsOrServices" value="yes"> All gifts without a recorded goods value were donations with no goods or services in return.</label>
  <p class="muted">Upload all the files again, not only the one you changed. Reading and checking 100,000 rows takes up to a minute.</p><button>Check the files again</button></form>`,'again')
 
 export function crmReviewPage(job:Row,list:Row,today:string) {
@@ -115,7 +143,9 @@ export function crmReviewPage(job:Row,list:Row,today:string) {
  ${box('2. Check totals before switching',`<p>“Your files” counts every gift row exactly as exported. “Coffer” counts the gifts Coffer will hold after the move-in. Pledges and soft credits are promises and recognition, so they are not counted as money received. If you exported a totals report, its numbers are checked too.</p>${totals(r.reconciliation)}`)}
  ${box('Columns left out',leftOutColumns(r.leftOut),'left-out')}
  ${r.customReview?box('Spreadsheet custom values',`<p>Custom definitions and values are staged separately. After moving the records in, open the journal’s source custom-field review to carry valid values and resolve waiting values.</p>`):reviewedCustom(r)}
- ${r.solicitCodes?box('Reviewed communication codes',`<ul>${Object.entries(r.solicitCodes).map(([code,rule])=>`<li>${e(code)}: ${e(codeMeaning(rule))}</li>`).join('')}</ul>`):''}
+ ${r.unmappedSolicitCodes?.length?box('Communication codes to map','<p><a href="#again">Enter the meanings and check the files again.</a></p>'):''}
+ ${codeLines(r.solicitCodes).length?box('Reviewed communication codes',`<ul>${codeLines(r.solicitCodes).map(line=>`<li>${e(line)}</li>`).join('')}</ul>`):''}
+ ${hasCrmPreferences(job.source)&&r.counts.channelPreferences?crmPreferenceReview(r):''}
  ${['spreadsheet','givebutter','zeffy','neon'].includes(job.source)?records('Channel preferences',r.counts.channelPreferences,s.channelWithdrawals,p=>`Donor ${e(p.donorExternalId)} · ${e(p.channel)}: ${e(p.status??'withdrawn')} · source date ${e(p.sourceOn||'unknown')}`):''}
  ${records('Donors',r.counts.donors,s.donors,d=>`<strong>${e(d.name)}</strong> · ${e(d.externalId)}${d.householdName?` · ${e(d.householdName)}`:''}${d.contacts?.length?`<ul>${d.contacts.map((p:ParsedContact)=>`<li>${e(p.kind)} · ${e(p.type)}${p.primary?' · source primary':''}${p.active===false?' · historical, inactive in Coffer':''}: ${e(p.kind==='address'?Object.values(JSON.parse(p.value)).filter(Boolean).join(', '):p.value)}${p.startsOn?` · ${e(p.startsOn)} through ${e(p.endsOn)}`:''}</li>`).join('')}</ul>`:''}`)}
  ${records('Households',r.counts.households,s.households,h=>`${e(h.name)} · ${e(h.externalId.startsWith('members:')?`linked as spouses or at one address`:h.externalId)}`)}

@@ -21,7 +21,7 @@ import { csv } from '../csv'
 import { crmMoveInPage, crmReviewPage, crmJournalPage, reasonName } from '../ui/crm-move-in'
 import { allIssues, issues, reviewed, type IssueQuery } from './review'
 import * as service from './service'
-import type { ParseInput, SpreadsheetMapping } from './types'
+import type { ConsentChannel, ParseInput, SpreadsheetMapping } from './types'
 
 type Readers={jsonBody:(request:Request,limit:number)=>Promise<any>;formBody:(request:Request,limit:number)=>Promise<FormData>}
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff'}
@@ -159,15 +159,19 @@ export async function crmMoveInResponse(request:Request,c:Context,readers:Reader
 
 function solicitCodeLines(value:string):ParseInput['solicitCodes'] {
  if(!value.trim())return undefined
- const rules:NonNullable<ParseInput['solicitCodes']>={}
+ const rules:NonNullable<ParseInput['solicitCodes']>=Object.create(null)
  for(const line of value.split(/\r?\n/).filter(s=>s.trim())) {
-  const split=line.indexOf('=');if(split<1)fail('SOLICITATION_MAPPING','Write each code as code = stop, ignore, no email/mail/phone/sms, or limit 1.',400)
+  const split=line.lastIndexOf('=');if(split<1)fail('SOLICITATION_MAPPING','Write one mapping per line as code = action.',400)
   const code=line.slice(0,split).trim(),answer=line.slice(split+1).trim().toLowerCase()
+  if(!code)fail('SOLICITATION_MAPPING','Enter the source communication code before the equals sign.',400)
   if(Object.hasOwn(rules,code))fail('SOLICITATION_MAPPING','Each code must appear once.',400)
-  if(answer==='stop'||answer==='ignore')rules[code]={type:answer}
+  if(answer==='stop'||answer==='tag')rules[code]={type:answer}
+  else if(answer==='skip'||answer==='ignore')rules[code]={type:'ignore'}
   else if(/^limit [1-9]\d*$/.test(answer))rules[code]={type:'limit',maxAsks:Number(answer.slice(6))}
-  else if(/^no (email|mail|phone|sms)( (email|mail|phone|sms))*$/.test(answer))rules[code]={type:'channels',channels:answer.slice(3).split(' ') as ('email'|'mail'|'phone'|'sms')[]}
-  else fail('SOLICITATION_MAPPING','Use stop, ignore, no email/mail/phone/sms, or limit followed by the annual number.',400)
+  else if(/^(no|withdraw) (email|mail|phone|sms)( (email|mail|phone|sms))*$/.test(answer)) {
+   const [action,...channels]=answer.split(' ')
+   rules[code]={type:action==='withdraw'?'withdraw':'channels',channels:channels as ConsentChannel[]}
+  }else fail('SOLICITATION_MAPPING','Use stop, tag, skip, no email/mail/phone/sms, withdraw email/mail/phone/sms, or limit followed by the annual number.',400)
  }
  return rules
 }

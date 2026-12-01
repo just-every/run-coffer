@@ -2,6 +2,7 @@ import { platformGift } from './platform-export'
 import { sourceContacts } from './contacts'
 import { spreadsheetPreferences } from './spreadsheet-mapping'
 import { sourceRestrictions } from './solicitation-mapping'
+import { hasCrmPreferences, readCrmPreferences } from './crm-preferences'
 import { normalizeLabel } from './source-columns'
 import { SourceRow } from './source-rows'
 import { acknowledgment } from './acknowledgments'
@@ -139,7 +140,8 @@ function installment(r: SourceRow, out: ParsedImport) {
 }
 export function mapRow(r: SourceRow, out: ParsedImport, input: ParseInput) {
  const kind = r.kind(); r.get('type')
- if(r.peek('communicationRestrictions'))sourceRestrictions(r,out,input)
+ if(r.has('communicationRestrictions')||r.has('stopSolicitation'))sourceRestrictions(r,out)
+ if(kind==='donor'&&hasCrmPreferences(out.source))readCrmPreferences(r,out)
  if(['spreadsheet','givebutter','zeffy','neon','re-nxt'].includes(out.source))spreadsheetPreferences(r,out)
  // LGL repeats display names in gift and relationship reports. Only constituent
  // records define donors: labels on referenced records cannot create or rename one.

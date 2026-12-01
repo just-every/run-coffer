@@ -3,15 +3,20 @@ import type { SourceDefinition } from './source-definitions'
 import type { ReviewValue } from './custom-review-types'
 
 export async function customTagWrites(c:Context,source:string,jobId:string,definition:SourceDefinition,value:ReviewValue,native:Row,staged:Set<string>):Promise<{writes:Stmt[];added:number}> {
- const decoded=JSON.parse(value.value!),tags:string[]=Array.isArray(decoded)?decoded:[decoded],writes:Stmt[]=[]
+ const decoded=JSON.parse(value.value!),tags:string[]=Array.isArray(decoded)?decoded:[decoded]
+ return importedTagWrites(c,source,jobId,native.donor_id,tags,{field:definition.id},staged)
+}
+
+export async function importedTagWrites(c:Context,source:string,jobId:string,donorId:string,tags:string[],provenance:Row,staged:Set<string>):Promise<{writes:Stmt[];added:number}> {
+ const writes:Stmt[]=[]
  let added=0
  for(const tag of tags){
-  const sourceKey=await sha256(JSON.stringify([native.donor_id,tag]))
+  const sourceKey=await sha256(JSON.stringify([donorId,tag]))
   if(staged.has(sourceKey))continue
   staged.add(sourceKey)
   const prior=await all(c,"SELECT 1 FROM cf_move_in_records WHERE source=? AND kind='customTag' AND source_key=?",source,sourceKey)
   if(prior.length)continue
-  const existing=await all(c,'SELECT * FROM cf_donor_tags WHERE donor_id=? AND tag=?',native.donor_id,tag)
+  const existing=await all(c,'SELECT * FROM cf_donor_tags WHERE donor_id=? AND tag=?',donorId,tag)
   if(existing.length)continue
   added++
   const definitionHeld=await all(c,'SELECT * FROM cf_tag_definitions WHERE name=?',tag)
@@ -19,7 +24,7 @@ export async function customTagWrites(c:Context,source:string,jobId:string,defin
    const definitionKey=await sha256(tag)
    writes.push(sql('INSERT OR IGNORE INTO cf_tag_definitions(name) VALUES(?)',tag),sql("INSERT OR IGNORE INTO cf_move_in_records(source,kind,source_key,native_id,content_hash,job_id,owned,snapshot) VALUES(?,'customTagDefinition',?,?,?,?,1,?)",source,definitionKey,tag,definitionKey,jobId,JSON.stringify({name:tag,category:null,version:1})))
   }
-  writes.push(guard('NOT EXISTS(SELECT 1 FROM cf_donor_tags WHERE donor_id=? AND tag=?)','MOVE_IN_CHANGED','A target tag changed after review.',native.donor_id,tag),sql('INSERT INTO cf_donor_tags(donor_id,tag,created_at,created_by) VALUES(?,?,?,?)',native.donor_id,tag,c.now,c.actor.name),sql("INSERT INTO cf_move_in_records(source,kind,source_key,native_id,content_hash,job_id,owned,donor_id,snapshot) VALUES(?,'customTag',?,?,?,?,1,?,?)",source,sourceKey,native.donor_id,sourceKey,jobId,native.donor_id,JSON.stringify({tag,created_at:c.now,created_by:c.actor.name,field:definition.id})))
+  writes.push(guard('NOT EXISTS(SELECT 1 FROM cf_donor_tags WHERE donor_id=? AND tag=?)','MOVE_IN_CHANGED','A target tag changed after review.',donorId,tag),sql('INSERT INTO cf_donor_tags(donor_id,tag,created_at,created_by) VALUES(?,?,?,?)',donorId,tag,c.now,c.actor.name),sql("INSERT INTO cf_move_in_records(source,kind,source_key,native_id,content_hash,job_id,owned,donor_id,snapshot) VALUES(?,'customTag',?,?,?,?,1,?,?)",source,sourceKey,donorId,sourceKey,jobId,donorId,JSON.stringify({tag,created_at:c.now,created_by:c.actor.name,...provenance})))
  }
  return {writes,added}
 }

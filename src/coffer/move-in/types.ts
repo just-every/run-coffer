@@ -39,16 +39,18 @@ export type ControlTotal = Located & {
  scope: 'all' | 'year' | 'fund' | 'donor'; key: string; giftCount: number | null; amountCents: number | null
  actual: Total; matches: boolean
 }
-export type SolicitCodeRule = { type: 'stop' | 'channels' | 'limit' | 'ignore'; channels?: ('email'|'mail'|'phone'|'sms')[]; maxAsks?: number }
+export type ConsentChannel = 'email'|'mail'|'phone'|'sms'
+export type SolicitCodeRule = { type: 'stop' | 'channels' | 'limit' | 'ignore' | 'withdraw' | 'tag'; channels?: ConsentChannel[]; maxAsks?: number }
 export type ParsedSolicitation = Located & { externalId:string; donorExternalId:string; type:'stop'|'channels'|'limit'; channels:string[]; maxAsks:number|null; sourceOn:string; codes:string[] }
-export type ParsedWithdrawal = Located & { externalId:string; donorExternalId:string; channel:'email'|'mail'|'phone'|'sms'; sourceOn:string; codes:string[]; status?:'granted'|'withdrawn'|'unknown' }
+export type ParsedWithdrawal = Located & { externalId:string; donorExternalId:string; channel:ConsentChannel; sourceOn:string; codes:string[]; status?:'granted'|'withdrawn'|'unknown' }
+export type ParsedCommunicationTag = Located & { externalId:string; donorExternalId:string; code:string }
 export type ParsedRecurringReference = Located & {fund?:string;appeal?:string;schedule?:{startsOn:string;endsOn:string|null};externalId:string;donorExternalId:string;amountCents:number;frequency:string;status:string;method:string;campaign:string;nextOn:string|null;customerReference:string|null;paymentMethodReference:string|null}
 export type ParsedOpportunity = Located & {closedOn?:string;giftExternalId?:string;pledgeExternalId?:string;sourceInactive?:boolean;sourceFundraisers?:string[];externalId:string;donorExternalId:string;label:string;stage:string;stageVersion?:number;stageLabel?:string;ownerName?:string;sourceStage:string;ownerId:string;ownerVersion:number;askAmountCents:number;expectedAmountCents:number;probability:number;fund:string;sourceCampaign:string;expectedCloseOn:string;nextStep:string}
 export type ParsedTask = Located & {externalId:string;donorExternalId:string;ownerId:string;ownerVersion:number;ownerName?:string;title:string;dueOn:string;kind:'call'|'meeting'|'follow_up';prospectExternalId?:string;sourceCategory:string}
 export type SourceCoverage = { provider?:string; currency?:string; counts:Record<string,number>; unsupported:string[] }
 export type ParsedImport = { tasks?:ParsedTask[];definitionMappings?:CustomImportMapping[]; opportunities?:ParsedOpportunity[]; sourceCoverage?:SourceCoverage;
  columnDefinitions?:SourceDefinition[];columnMappings?:FieldMapping[];
- recurringReferences?:ParsedRecurringReference[];
+ recurringReferences?:ParsedRecurringReference[]; communicationTags?:ParsedCommunicationTag[]; unmappedSolicitCodes?:string[];
  spreadsheet?:SpreadsheetMapping; customFields?: CustomImportMapping[]; sourceColumns?: {column:string;sheet:string;kind:string}[]; source: ImportSource; solicitations?: ParsedSolicitation[]; channelWithdrawals?: ParsedWithdrawal[]; solicitCodes?: Record<string,SolicitCodeRule>; donors: ParsedDonor[]; gifts: ParsedGift[]; households: ParsedHousehold[]
  relationships: ParsedRelationship[]; softCredits: ParsedSoftCredit[]; pledges: ParsedPledge[]
  installments: ParsedInstallment[]; notes: ParsedNote[]; unmapped: UnmappedValue[]; diagnostics: Diagnostic[]

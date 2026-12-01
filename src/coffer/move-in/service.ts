@@ -6,7 +6,8 @@ import { stageSourceIndex } from './source-index'
 import { customCustodyWrites } from './custom-custody'
 import { buildCustomReview } from './custom-review-plan'
 import { sourceRecords } from './custom-source-records'
-import { customTagUndoGuards, customTagUndoWrites } from './custom-review-tags'
+import { customTagUndoGuards, customTagUndoWrites, importedTagWrites } from './custom-review-tags'
+import { hasCrmPreferences } from './crm-preferences'
 import { importedAcknowledgmentEvents } from './acknowledgment-import'
 import { spreadsheetAddresses } from './spreadsheet-addresses'
 import { resolveSpreadsheetMatches } from './spreadsheet-matches'
@@ -34,7 +35,7 @@ function confirmedNeonCurrency(job:Row) {
 }
 function authorize(c: Context) {if(!manager(c.actor))fail('manager_required','Only the owner or an admin moves records in.',403)}
 export async function jobs(c: Context) {return all(c,"SELECT id,source,state,parts,applied_parts,created_at,json_extract(report,'$.canApply') AS can_apply FROM cf_move_in_jobs ORDER BY created_at DESC LIMIT 20")}
-const summary=(p:ParsedImport)=>({...((p.tasks??[]).length?{tasks:p.tasks!.length}:{}),...((p.opportunities??[]).length?{opportunities:p.opportunities!.length,designations:p.gifts.reduce((n,g)=>n+(g.designations?.length??0),0)}:{}),...Object.fromEntries(['donors','households','gifts','pledges','installments','relationships','softCredits','notes'].map(k=>[k,((p as any)[k]??[]).length])),...((p.recurringReferences??[]).length?{recurringReferences:p.recurringReferences!.length}:{}),solicitations:(p.solicitations??[]).length,channelWithdrawals:(p.channelWithdrawals??[]).filter(r=>!r.status||r.status==='withdrawn').length,...(['spreadsheet','givebutter','zeffy','neon'].includes(p.source)?{channelPreferences:(p.channelWithdrawals??[]).length}:{}),householdsWithHead:p.households.filter(h=>h.headExternalId).length,householdsWithoutHead:p.households.filter(h=>!h.headExternalId).length})
+const summary=(p:ParsedImport)=>({...((p.tasks??[]).length?{tasks:p.tasks!.length}:{}),...((p.opportunities??[]).length?{opportunities:p.opportunities!.length,designations:p.gifts.reduce((n,g)=>n+(g.designations?.length??0),0)}:{}),...Object.fromEntries(['donors','households','gifts','pledges','installments','relationships','softCredits','notes'].map(k=>[k,((p as any)[k]??[]).length])),...((p.recurringReferences??[]).length?{recurringReferences:p.recurringReferences!.length}:{}),solicitations:(p.solicitations??[]).length,channelWithdrawals:(p.channelWithdrawals??[]).filter(r=>!r.status||r.status==='withdrawn').length,...((hasCrmPreferences(p.source)||['spreadsheet','givebutter','zeffy','neon'].includes(p.source))?{channelPreferences:(p.channelWithdrawals??[]).length}:{}),householdsWithHead:p.households.filter(h=>h.headExternalId).length,householdsWithoutHead:p.households.filter(h=>!h.headExternalId).length})
 
 export async function spreadsheetMappings(c:Context) {
  authorize(c)
@@ -50,7 +51,7 @@ export async function preview(c: Context,input: ParseInput) {
  if(!input || !Array.isArray(input.files) || input.files.some(f=>!f||typeof f.name!=='string'||typeof f.base64!=='string'))fail('MOVE_IN_INPUT','Supply named CSV or XLSX files and their base64 contents.',400)
  // Reuse the last successfully reviewed code dictionary unless this review supplies one.
  if(input.solicitCodes===undefined) {
-  const saved=await one(c,"SELECT json_extract(report,'$.solicitCodes') AS mapping FROM cf_move_in_jobs WHERE source=? AND state='completed' AND json_type(report,'$.solicitCodes')='object' ORDER BY created_at DESC LIMIT 1",input.source)
+  const saved=await one(c,"SELECT json_extract(report,'$.solicitCodes') AS mapping FROM cf_move_in_jobs WHERE source=? AND state='completed' AND redacted=0 AND json_type(report,'$.solicitCodes')='object' ORDER BY created_at DESC,rowid DESC LIMIT 1",input.source)
   if(saved?.mapping)input={...input,solicitCodes:JSON.parse(saved.mapping)}
  }
  if(input.source==='spreadsheet')input=await resolveSpreadsheetMatches(c,input)
@@ -63,7 +64,7 @@ export async function preview(c: Context,input: ParseInput) {
  }
  const parsed=input.source==='re-nxt'&&input.blackbaud?await blackbaudImport(input,today((await settings(c)).timezone,new Date(c.now))):await parseExports(input)
  if(sourceCoverage)parsed.sourceCoverage=sourceCoverage
- const fileFingerprint=await contentHash({sourceSnapshot:parsed.sourceCoverage?.provider==='Blackbaud SKY'?parsed:undefined,source:input.source,files:input.files.map(f=>f.base64).sort(),noGoodsOrServices:input.noGoodsOrServices===true,solicitCodes:input.solicitCodes??null,customFields:parsed.customFields,definitionMappings:parsed.definitionMappings,recurringReferences:parsed.recurringReferences,opportunities:parsed.opportunities,designations:parsed.gifts.filter(g=>g.designations).map(g=>[g.externalId,g.designations]),...(input.neonExportCurrency!==undefined?{neonExportCurrency:input.neonExportCurrency}:{}),...(input.source==='spreadsheet'?{spreadsheet:parsed.spreadsheet,...(input.deferCustomValues===true?{deferCustomValues:true}:{})}: {})})
+ const fileFingerprint=await contentHash({sourceSnapshot:parsed.sourceCoverage?.provider==='Blackbaud SKY'?parsed:undefined,source:input.source,files:input.files.map(f=>f.base64).sort(),noGoodsOrServices:input.noGoodsOrServices===true,solicitCodes:input.solicitCodes??null,...(hasCrmPreferences(input.source)?{crmPreferences:1}:{}),customFields:parsed.customFields,definitionMappings:parsed.definitionMappings,recurringReferences:parsed.recurringReferences,opportunities:parsed.opportunities,designations:parsed.gifts.filter(g=>g.designations).map(g=>[g.externalId,g.designations]),...(input.neonExportCurrency!==undefined?{neonExportCurrency:input.neonExportCurrency}:{}),...(input.source==='spreadsheet'?{spreadsheet:parsed.spreadsheet,...(input.deferCustomValues===true?{deferCustomValues:true}:{})}: {})})
  const id=fileFingerprint.slice(0,40)
  const prior=await one(c,'SELECT id,state,fingerprint,parts,applied_parts,redacted FROM cf_move_in_jobs WHERE file_fingerprint=?',fileFingerprint)
  if(prior?.redacted)parsed.diagnostics.push({severity:'error',code:'MOVE_IN_ERASED',message:'An imported constituent was erased. This move-in cannot restore their contact or history.'})
@@ -151,6 +152,11 @@ export async function continueApply(c: Context,id:string) {
   writes.push(...importedAcknowledgmentEvents(c,plan,job.source,id))
   writes.push(...await importedCustomWrites(c,plan,job.source,id))
   writes.push(...solicitationImportHistory(c,plan.effects,job.source,id))
+  const stagedTags=new Set<string>()
+  for(const {donorExternalId,code} of part.communicationTags??[]) {
+   const tags=await importedTagWrites(c,job.source,id,plan.donorIds.get(donorExternalId)!,[code],{communicationCode:code},stagedTags)
+   writes.push(...tags.writes)
+  }
   writes.push(...importedHouseholdWrites(c,plan.householdChanges,job.source,id))
   if(job.acknowledged_before)writes.push(sql(`INSERT OR IGNORE INTO cf_prior_acknowledgements(gift_id,job_id,acknowledged_before) SELECT json_extract(value,'$.id'),?,? FROM json_each(?) WHERE json_extract(value,'$.received_on')<?`,id,job.acknowledged_before,JSON.stringify(plan.effects.filter(e=>e.kind==='gift'&&e.owned).map(e=>({id:e.nativeId,received_on:e.row.received_on}))),job.acknowledged_before))
   const jobGifts=await Promise.all(part.gifts.map(async g=>({giftId:plan.giftIds.get(g.externalId),donorKey:await sha256(g.donorExternalId)})))
@@ -300,7 +306,7 @@ function contents(part: ParsedImport) {
  const rows=part[main].map(x=>x.location), files=[...new Set(rows.map(l=>l.file))]
  return `${part[main].length} ${kindName[main]} from ${files.map(f=>{const r=rows.filter(l=>l.file===f).map(l=>l.row);return `${f} rows ${Math.min(...r)}–${Math.max(...r)}`}).join(', ')}`
 }
-const label=(kind: Kind)=>({task:'source action',opportunity:'opportunity',giftDesignation:'gift designation',contact:'contact point',solicitation:'solicitation restriction',consent:'channel withdrawal',softCredit:'soft credit',household:'household',donor:'donor',gift:'gift',tribute:'gift tribute',acknowledgment:'gift acknowledgment',softCreditAcknowledgment:'soft-credit acknowledgment',pledge:'pledge',installment:'installment',campaign:'gift appeal',channel:'gift channel',allocation:'pledge payment',relationship:'relationship',note:'note',interaction:'conversation',platformGift:'source transaction',recurringReference:'recurring source reference'} as Record<Kind,string>)[kind]
+const label=(kind: Kind)=>({task:'source action',opportunity:'opportunity',giftDesignation:'gift designation',contact:'contact point',solicitation:'solicitation restriction',consent:'channel preference',softCredit:'soft credit',household:'household',donor:'donor',gift:'gift',tribute:'gift tribute',acknowledgment:'gift acknowledgment',softCreditAcknowledgment:'soft-credit acknowledgment',pledge:'pledge',installment:'installment',campaign:'gift appeal',channel:'gift channel',allocation:'pledge payment',relationship:'relationship',note:'note',interaction:'conversation',platformGift:'source transaction',recurringReference:'recurring source reference'} as Record<Kind,string>)[kind]
 /** Unique indexes that commit() reports by name. */
 const UNIQUE_CODES: Record<string,[string,string[]]> = {DUPLICATE_EMAIL:['cf_donors',['email']],DUPLICATE_REFERENCE:['cf_gifts',['source','reference']],DUPLICATE_HOUSEHOLD:['cf_households',['name']]}
 /** A database refusal names its part, the rows behind it and the reason, never only "the operation failed". */
