@@ -24,11 +24,27 @@ export async function batchDepositsJourney(){
   await reviewed(h)
   await h.command('fund.define',{name:'Housing',restriction:'purpose',detail:'Emergency housing'})
   const d=await donor(h,'Ava Thompson'),batch=await h.command('giftBatch.create',{name:'Community housing checks',receivedOn:'2026-10-17',fund:'Housing',method:'check',expected:'125'})
+  await h.command('consent.record',{donorIds:[d.id],channel:'email',status:'granted',method:'paper form',evidence:'Synthetic appeal consent',capturedOn:'2026-10-01'})
+  const {timezone}=await h.get('/api/coffer/settings')
+  const appeals=[]
+  for(const name of ['Housing appeal A','Housing appeal B']){
+   const appeal=await h.command('appeal.prepare',{name,channel:'email'})
+   await h.command('appeal.approve',{appealId:appeal.id,version:1})
+   await h.command('appeal.export',{appealId:appeal.id,version:2})
+   const {exported_at}= (await h.get('/api/coffer/appeals/'+appeal.id)).appeal
+   const sentOn=new Intl.DateTimeFormat('en-CA',{timeZone:timezone}).format(new Date(exported_at))
+   await h.command('appeal.markSent',{appealId:appeal.id,version:3,sentOn})
+   appeals.push(appeal)
+  }
+  // Preparation timestamps tie under the fixed Worker clock.
+  const current=appeals.sort((a,b)=>a.id.localeCompare(b.id))[1]
+  const closeout='/app/appeals/'+current.id+'/closeout'
   const path='/api/coffer/payments/batches/'+batch.id
   await h.api(path+'/post',{documentId:'synthetic-coffer-1603'},{status:409})
   let version=1
   for(const [fund,amount] of [['Housing','50'],['Meals','25'],['Reading','50']]){
-   const row=await h.command('giftBatch.add',{batchId:batch.id,version,donorId:d.id,amount,reference:'4471-'+fund,goods:'none',fund});version=row.version
+   const row=await h.command('giftBatch.add',{batchId:batch.id,version,donorId:d.id,amount,reference:'4471-'+fund,goods:'none',fund,
+    ...(fund==='Housing'?{appeal:current.code}:{})});version=row.version
   }
   await h.command('giftBatch.close',{batchId:batch.id,version})
   const member=await h.person('synthetic-coffer-1606@example.test'),admin=await h.person('synthetic-coffer-1607@example.test','admin')
@@ -47,16 +63,28 @@ export async function batchDepositsJourney(){
   badBank=false
   const uncertain=await h.api(path+'/post',{documentId:'synthetic-coffer-1603'},{as:admin.cookie});assert.equal(uncertain.state,'uncertain');assert.equal(uncertain.external_id,null)
   const pending=await h.api(path+'/post',{});assert.equal(pending.state,'proposed');assert.equal(submissions,1,'Refresh recovers the saved claim without resending')
+  const pendingCloseout=await h.request(closeout,{as:admin.cookie})
+  assert.equal(pendingCloseout.status,200)
+  assert.match(await pendingCloseout.text(),/\$50\.00<\/td><td>Unmatched<\/td>/)
   await h.api(path+'/post',{});assert.equal(submissions,1)
   await h.command('fund.define',{name:'Meals',restriction:'purpose',detail:'Changed after submission'},{status:409})
   const reportPath='/api/coffer/payments/reconciliation?from=2026-10-01&to=2026-10-31'
   let report=await h.get(reportPath);assert.equal(report.funds[0].accounting_cents,0);assert.ok(report.differences.some(d=>d.sourceId===batch.id&&d.stage==='deposit_to_accounting'))
   approved=true
   const posted=await h.api(path+'/post',{});assert.equal(posted.state,'posted');assert.equal(posted.external_id,'synthetic-coffer-1605')
+  const confirmedLink=`href="/app/payouts/batches/${batch.id}">Pantry ${posted.external_id}</a>`
+  const confirmedCloseout=await (await h.request(closeout,{as:admin.cookie})).text()
+  assert.ok(confirmedCloseout.includes(confirmedLink))
+  assert.doesNotMatch(confirmedCloseout,/>Unmatched<\/td>/)
   await h.api(path+'/post',{});assert.equal(submissions,1)
   report=await h.get(reportPath);assert.equal(report.funds.reduce((n,f)=>n+f.accounting_cents,0),12500);assert.ok(!report.differences.some(d=>d.sourceId===batch.id&&d.stage==='deposit_to_accounting'))
   for(const f of report.funds)for(const [stage,left,right] of [['ledger_to_processor','ledger_cents','processor_cents'],['processor_to_deposit','processor_cents','deposited_cents'],['deposit_to_accounting','deposited_cents','accounting_cents']])assert.equal(report.differences.filter(d=>d.fund===f.fund&&d.stage===stage).reduce((n,d)=>n+d.amount_cents,0),f[left]-f[right])
   const fresh=await installation({entry:'tests/fixed-clock-worker.ts',bindings,outbound})
-  try{await restore(fresh,await archive(h));assert.equal((await fresh.get(path)).posting.external_id,posted.external_id);await fresh.api(path+'/post',{});assert.equal(submissions,1)}finally{await fresh.close()}
+  try{
+   await restore(fresh,await archive(h))
+   assert.equal((await fresh.get(path)).posting.external_id,posted.external_id)
+   assert.ok((await (await fresh.request(closeout)).text()).includes(confirmedLink))
+   await fresh.api(path+'/post',{});assert.equal(submissions,1)
+  }finally{await fresh.close()}
  },{entry:'tests/fixed-clock-worker.ts',bindings,outbound})
 }
