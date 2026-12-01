@@ -11,11 +11,12 @@ The two workflows use the same declared shards:
 
 | Workflow | Triggers | Coverage |
 | --- | --- | --- |
-| Verify | Pushes to every branch, pull requests and manual dispatch | `push` shards |
-| Nightly journeys | Nightly schedule, `v*` release-tag pushes and manual dispatch | Both `push` and `nightly` shards |
+| Verify | Branch pushes and manual dispatch | `push` shards |
+| Nightly journeys | Schedule and manual dispatch | `nightly` shards on schedule, both tiers on dispatch |
 
-Release tags use Nightly journeys' full coverage. The nightly workflow calls Verify with the full tier. Verify plans its matrix
-from `verification.json`, then runs the shards in parallel on Ubuntu 24.04.
+Branch pushes are the only automatic verification trigger for commits. Use
+Nightly journeys' manual dispatch for full coverage on a release ref. Verify
+plans its matrix from `verification.json`, then runs the shards in parallel on Ubuntu 24.04.
 Push shards have a 12-minute timeout; the nightly workflow allows longer for the
 full installation journeys. The final `verify` aggregate remains the stable
 required check as shard names change. It succeeds only when planning and every

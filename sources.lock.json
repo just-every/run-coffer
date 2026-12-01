@@ -539,11 +539,11 @@
       "executable": false
     },
     ".github/workflows/verify-nightly.yml": {
-      "sha256": "45c6e89a797a3e0ce6fac9cec5b28c952ee357d3cd1c689cd854604a2edb7dbc",
+      "sha256": "c595062f89629f5b96f6e4ef5d6c837476e3cba8f53d9f6d23063d24b33b5474",
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "7cabc672a747d952336ef9eb21669e3fe25788b04c48be57834e7ed20e45694f",
+      "sha256": "1e68885060e2d1ead1fbd13801290a83c0d827a4c56576a83d96c27aed81ac92",
       "executable": false
     },
     ".gitignore": {
@@ -2859,7 +2859,7 @@
       "executable": false
     },
     "scripts/verify-plan.mjs": {
-      "sha256": "af1c1594a417d85f337731892c79c45cd2aad0822f1798f61c51bc5988b24534",
+      "sha256": "a305a058a1cd90edf72766e5eaa2b2085dea5e306e29514e20d9041c89929a7b",
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {
@@ -8515,7 +8515,7 @@
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "c30eb8e81001b68f4cfa7d197c1fbfb3b2d14ebebb8cff6860c2bb0f4bf7e48c",
+      "sha256": "9245e54b486dd319a8aaad78d1198443aca80095d75de37bc393ff5b2935e35d",
       "executable": false
     },
     "vite.config.ts": {
