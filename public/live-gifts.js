@@ -35,12 +35,14 @@
    }
    if (!response.ok) throw new Error('Snapshot unavailable')
    const snapshot = await response.json()
-   if (request.signal.aborted) return
+   if (request.signal.aborted || activity.contains(document.activeElement)) return
    if (shownSummary !== snapshot.summary) {
-    total.innerHTML = shownSummary = snapshot.summary
+    shownSummary = snapshot.summary
+    total.innerHTML = shownSummary
    }
-   if (!activity.contains(document.activeElement) && shownActivity !== snapshot.activity) {
-    activity.innerHTML = shownActivity = snapshot.activity
+   if (shownActivity !== snapshot.activity) {
+    shownActivity = snapshot.activity
+    activity.innerHTML = shownActivity
    }
    status.textContent = ''
   } catch {

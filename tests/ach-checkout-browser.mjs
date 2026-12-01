@@ -8,6 +8,11 @@ export async function achLiveFeedBrowser(h, { bankDonor, settle, replay }) {
  const signedOut = await h.request(path+'?snapshot=1',{as:''})
  assert.equal(signedOut.status,303)
  assert.match(signedOut.headers.get('location'), /^\/signin\?/)
+ const member = await h.person('appeal-night@example.test')
+ const staff = {as:member.cookie}
+ assert.equal((await h.request(path+'?snapshot=1',staff)).status,200)
+ await h.command('team.access',{operatorId:member.id,operatorVersion:member.session.operator.version,version:0,readOnly:'1'})
+ for(const url of [path,path+'?snapshot=1'])assert.equal((await h.request(url,staff)).status,403)
  await withBrowserWorker(h, async (context, origin) => {
   const page = await context.newPage()
   await page.goto(origin+'/app/gifts')
@@ -43,9 +48,16 @@ export async function achLiveFeedBrowser(h, { bankDonor, settle, replay }) {
   await page.waitForResponse(response => response.url()===origin+path+'?snapshot=1' && response.ok())
   await expect(bank).toHaveCount(1)
   await expect(total).toHaveText('$353.30 received across 2 gifts')
-  assert.equal(navigations,0,'The feed updated without reloading or navigating')
   await page.setViewportSize({width:390,height:844})
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await page.getByRole('button',{name:'Pause live updates'}).click()
+  await expect(page.getByRole('status')).toHaveText('Live updates paused.')
+  await context.clearCookies()
+  await page.getByRole('button',{name:'Resume live updates'}).click()
+  await expect(page.getByRole('status')).toHaveText('Access changed. Reload the page to continue.')
+  await expect(bank).toHaveCount(0)
+  await expect(total).toBeEmpty()
+  assert.equal(navigations,0,'The feed updated without reloading or navigating')
  })
 }
 

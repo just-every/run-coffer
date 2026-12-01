@@ -1,6 +1,6 @@
 import { shopWebhook } from './payments/shops/service'
 import { shopSettingsPanel } from './payments/shops/http'
-import { restrictedRead, teamAccessState } from './team-access'
+import { readOnlyRefusal, restrictedRead, teamAccessState } from './team-access'
 import { readOnlyPage, teamAccessPage } from './ui/team-access'
 import { membershipResponse } from './memberships/http'
 import { reportExportsPage } from './ui/report-exports'
@@ -302,6 +302,7 @@ async function cofferHandler(request: Request, original: Bindings): Promise<Resp
   const c: Context = { db: env.DB, actor, authority: auth.authority, now: new Date().toISOString(), requestId: crypto.randomUUID(), env }
   responseAuthorities.set(request,c)
   if(actor.teamAccess?.readOnly){
+   if(path==='/app/gifts/live')return readOnlyRefusal()
    const read=await restrictedRead(c,request)
    return isApi?json(read.result):readOnlyPage(actor,read.resource,read.result,path)
   }

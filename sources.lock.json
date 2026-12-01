@@ -1767,7 +1767,7 @@
       "executable": false
     },
     "public/live-gifts.js": {
-      "sha256": "514c4a198d005764b1d8ebffd04b10806ec4e7f25822179fe2e36d1a1a92bc19",
+      "sha256": "96172670219d6e9e1ea1c1bda3e50ff2396dbbe554f3b53b64f0bf59aa47b60b",
       "executable": false
     },
     "public/rer-theme.css": {
@@ -3927,7 +3927,7 @@
       "executable": false
     },
     "src/coffer/http.ts": {
-      "sha256": "5ad9529751b7baef5ca8d8d066809cd7f44594ce5b6572651c70fff7c0fd8b53",
+      "sha256": "c3680ec0fc64675067c8413dd147bd7831de907dd550bbb63348ccb0425ff63d",
       "executable": false
     },
     "src/coffer/imports/context.ts": {
@@ -7291,7 +7291,7 @@
       "executable": false
     },
     "tests/ach-checkout-browser.mjs": {
-      "sha256": "5c13944663bdceabf05ed32730bd766590eabd9f7ce9286cc267061ee2ff1b99",
+      "sha256": "fb43555104dc9e42e34992482621e3ce6464d4d4b0057b09f160d33eab41fde8",
       "executable": false
     },
     "tests/ach-checkout-edge.mjs": {
