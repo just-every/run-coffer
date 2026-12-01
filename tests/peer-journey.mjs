@@ -187,3 +187,72 @@ export async function peerJourney(){
   await run(async h=>{const data=await seed(h);const {peerBrowser}=await import('./peer-browser.mjs');await peerBrowser(h,browserEdge,data,process.env.COFFER_PEER_BROWSER)},options(browserEdge))
  }
 }
+
+export async function peerOfflineGiftJourney(){
+ await run(async h=>{
+  const {parent,campaign,first,firstCookie}=await seed(h)
+  await recognition(h,firstCookie,'First Reading Champion')
+  const published={campaignId:campaign.id,goal:'100',publish:'yes',publicationPermission:'yes'}
+  const team=await portalPost(h,'teams',{...published,title:'Readers together'},firstCookie)
+  const page=await portalPost(h,'pages',{...published,title:'First reading page',teamId:team.id},firstCookie)
+  const draft=await portalPost(h,'pages',{campaignId:campaign.id,title:'Private preparation',goal:'50'},firstCookie)
+  const giver=await donor(h,'Private Check Donor')
+  await h.command('recognition.donor',{donorId:giver.id,version:0,anonymous:true,recognitionName:'Private Check Alias',honorRollOptIn:true})
+  const staff=(await h.person(address('offline.staff'))).cookie
+  const donorPath='/app/donors/'+giver.id
+  const detail=d=>h.get('/api/coffer/donors/'+d.id)
+  const board=()=>h.get(boardPath(campaign.id),{as:''})
+  const progress=()=>h.get('/api/coffer/giving/campaigns/'+parent.id)
+  const record=(input)=>h.request('/app/actions',{...form(input),as:staff})
+
+  const view=await h.request(donorPath,{as:staff})
+  assert.equal(view.status,200)
+  const picker=(await view.text()).match(/<select name="peerPageId"[^>]*>(.*?)<\/select>/)?.[1]
+  assert.ok(picker?.includes(`value="${page.id}">First reading page · Peer reading · Reading`))
+  assert.ok(!picker.includes(draft.id),'Unpublished pages are absent from the gift form')
+
+  const check={command:'gift.record',donorId:giver.id,amount:'123.45',receivedOn:'2026-09-15',method:'check',
+   reference:'4102',goods:'none',peerPageId:page.id,campaignId:'',fund:''}
+  for(const [changes,status] of [[{peerPageId:draft.id},409],[{method:'card'},400],[{campaignId:parent.id},400],[{fund:'Other'},400]]){
+   const refused=await record({...check,...changes})
+   assert.equal(refused.status,status,await refused.text())
+  }
+  assert.equal((await detail(giver)).totals.lifetimeCents,0,'Refused attributions leave the donor ledger empty')
+  const response=await record(check)
+  assert.equal(response.status,303,await response.text())
+  assert.equal(response.headers.get('location'),donorPath)
+  const gift=(await detail(giver)).gifts.find(g=>g.kind==='gift')
+  assert.deepEqual([gift.donor_id,gift.amount_cents,gift.method,gift.reference,gift.fund],[giver.id,12345,'check','4102','Reading'])
+  assert.equal((await detail(giver)).totals.lifetimeCents,12345)
+  const credit=(await detail(first)).giftDepth.creditedGifts.find(c=>c.gift_id===gift.id)
+  assert.deepEqual([credit.active,credit.recognized_cents],[1,12345])
+  assert.equal((await detail(first)).totals.lifetimeCents,0,'The fundraiser receives only soft credit')
+
+  const totals=async(cents,count)=>{
+   const leaderboard=await board()
+   assert.equal(leaderboard.raisedCents,cents)
+   assert.deepEqual(leaderboard.pages.map(p=>[p.id,p.raisedCents,p.giftCount]),[[page.id,cents,count]])
+   assert.deepEqual(leaderboard.teams.map(t=>[t.id,t.raisedCents,t.giftCount]),[[team.id,cents,count]])
+   const campaignProgress=await progress()
+   assert.deepEqual([campaignProgress.raisedCents,campaignProgress.softCreditCents,campaignProgress.giftCount,campaignProgress.donorCount],[cents,cents,count,1])
+   const personal=await h.get(pagePath(page.id)+'?format=json',{as:''})
+   assert.deepEqual([personal.raisedCents,personal.giftCount,personal.wall],[cents,count,[]])
+   const publicData=JSON.stringify([leaderboard,personal])
+   for(const privateValue of ['Private Check Donor','Private Check Alias',giver.id,gift.id]) assert.ok(!publicData.includes(privateValue))
+  }
+  await totals(12345,1)
+  await h.command('recognition.gift',{giftId:gift.id,wallOptIn:true,recognitionName:'Private Check Alias'},{status:409})
+  const cash=await record({...check,method:'cash',amount:'25.50',reference:'',campaignId:campaign.id,fund:'Reading'})
+  assert.equal(cash.status,303,await cash.text())
+  await totals(14895,2)
+  assert.equal((await detail(giver)).totals.lifetimeCents,14895)
+  assert.equal((await detail(first)).giftDepth.recognitionCents,14895)
+
+  await h.command('gift.reverse',{giftId:gift.id,reason:'Returned check',reversedOn:'2026-09-16'})
+  await totals(2550,1)
+  assert.equal((await detail(giver)).totals.lifetimeCents,2550)
+  const fundraiser=await detail(first)
+  assert.equal(fundraiser.giftDepth.recognitionCents,2550)
+  assert.equal(fundraiser.giftDepth.creditedGifts.find(c=>c.gift_id===gift.id).recognized_cents,0)
+ })
+}

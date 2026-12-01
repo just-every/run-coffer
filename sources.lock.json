@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "33aaa840db1fb87fca2707f1bcbae37685fa9910707d108fa9aaf31cd709eeef",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "5b8425034a02a5f5b35c7bf9c5bc374a7a31d996c38dd7bdd6d2a0d441374497",
       "executable": false
     },
     "deploy-demo.json": {
@@ -3311,7 +3311,7 @@
       "executable": false
     },
     "src/coffer/auction-write.ts": {
-      "sha256": "f4295fd77c119fb6a3d6a86207d96ae1367847579605f75e10a7baa68fcb0295",
+      "sha256": "2dcfb3afc7e8ccea319f5382f335b218a1c9dbeb66d6cbbd21e0b609b7d9887b",
       "executable": false
     },
     "src/coffer/auction.ts": {
@@ -3675,7 +3675,7 @@
       "executable": false
     },
     "src/coffer/gift-batches.ts": {
-      "sha256": "5c6e0ac5f8e1e24e05b4afc4f3de18b6cb18faef1b2d831a6ccd43c2818559e5",
+      "sha256": "8e3c46bb270186a19188801df5dee9eaab521632b99562c3929fe81d228fe3b0",
       "executable": false
     },
     "src/coffer/gift-depth.ts": {
@@ -3695,7 +3695,7 @@
       "executable": false
     },
     "src/coffer/gifts.ts": {
-      "sha256": "5d69b6a2b5122d9698005f9d4fa1c8fe0ee828c8b2566fda8f9c82fa92371fce",
+      "sha256": "5a7ec76b9c6c3b0fe74d26868fb568132fba07ca94d9ecc841d8dc14b44a63eb",
       "executable": false
     },
     "src/coffer/giving-summary.ts": {
@@ -4515,7 +4515,7 @@
       "executable": false
     },
     "src/coffer/peer/accounting.ts": {
-      "sha256": "45d5c05ca14b1700844e221f7d919728a73d6fa683ce95b2375a474861453f01",
+      "sha256": "070c08c3e35493c6400219962a5d7ef3ddcc654ebb17ad71b7919827a0717873",
       "executable": false
     },
     "src/coffer/peer/custody.ts": {
@@ -4987,7 +4987,7 @@
       "executable": false
     },
     "src/coffer/ui/donors.ts": {
-      "sha256": "e1387f4e26d2538d91cb64d01f881be42d57c1de359d6350b27af6c3b38adffc",
+      "sha256": "cb27778f04fe55f79c814811b3d78b3e3d3de4a169e784784d686cf4d57314c4",
       "executable": false
     },
     "src/coffer/ui/duplicates.ts": {
@@ -7831,7 +7831,7 @@
       "executable": false
     },
     "tests/giving.test.mjs": {
-      "sha256": "a445d2f459356667377a4e78d92ab25bb6aad73d19f46f309d2d7e92e7da303d",
+      "sha256": "b950a8ec7a312c54bdc23bd9db9f67e14d65d090f7eeb00c50f7a41a2b257a66",
       "executable": false
     },
     "tests/grants-journey.mjs": {
@@ -8035,7 +8035,7 @@
       "executable": false
     },
     "tests/peer-journey.mjs": {
-      "sha256": "739313da6b7245af8bcb35e488afac15b75c4140ca6862aace48871e0cc5f012",
+      "sha256": "84bdec6e82ecf9d4d3688755e2e876a336fc74ba05e00cf72a2c03235f09a7a8",
       "executable": false
     },
     "tests/peer-notices-journey.mjs": {

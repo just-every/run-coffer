@@ -15,7 +15,7 @@ async function payment(c:Context,job:Row,row:Row,receivedOn:string):Promise<{sta
  if(row.fair_value_cents===null)return {status:'held',giftId:null,propertyId:null,statements:[]}
  if(row.kind==='lot'&&row.amount_cents<=row.fair_value_cents)return {status:'purchase',giftId:null,propertyId:null,statements:[]}
  const giftId='auction-gift-'+row.id,goods=row.fair_value_cents>0?'provided':'none'
- const write=await prepareGiftRecord(c,{donorId:row.donor_id,amountCents:row.amount_cents,receivedOn,method:'other',reference:'auction:'+row.id,fund:job.fund,campaignId:job.campaign_id,appeal:job.appeal,channel:'event',goods,goodsValueCents:row.fair_value_cents,goodsDescription:row.item},giftId)
+ const write=await prepareGiftRecord(c,{donorId:row.donor_id,amountCents:row.amount_cents,receivedOn,method:'other',reference:'auction:'+row.id,fund:job.fund,campaignId:job.campaign_id,appeal:job.appeal,channel:'event',goods,goodsValueCents:row.fair_value_cents,goodsDescription:row.item},{giftId})
  return {status:'gift',giftId,propertyId:null,statements:write.statements}
 }
 

@@ -289,6 +289,12 @@ test('CAMP-003: verified supporters fundraise as teams and personal pages with s
  await peerJourney()
 })
 
+test('CAMP-003: staff cash and check gifts credit published fundraisers and reconcile reversals',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse(fixedNow)})
+ const {peerOfflineGiftJourney}=await import('./peer-journey.mjs')
+ await peerOfflineGiftJourney()
+})
+
 // Six real installations cover renewal, archive/restore, erasure fences, term
 // variants and billing calendars, plus native membership screens. Successful
 // Verify runs 40838043933 / 40875935524 took 215.4s / 219.9s; the three-process

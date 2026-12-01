@@ -6,6 +6,7 @@ import { amount } from './money'
 import { settings } from './settings'
 import { giftAllocationStatements, prepareGiftAllocations } from './gift-splits'
 import { entryAttribution } from './attribution'
+import { prepareManualPeerCredit } from './peer/accounting'
 
 export const METHODS = ['check', 'card', 'online', 'cash', 'bank transfer', 'other'] as const
 
@@ -18,14 +19,24 @@ function goods(p: Row, giftCents: number) {
 }
 
 /** Prepare a ledger write so a balanced deposit can publish all its gifts atomically. */
-export async function prepareGiftRecord(c: Context, p: Row, suppliedId?: string) {
-  const donorId = id(p.donorId, 'Donor'), giftId = suppliedId ?? newId(), cents = amount(p, 'amount', 'Gift amount'), received = date(p.receivedOn, 'Received on')
+export async function prepareGiftRecord(c: Context, p: Row, { giftId = newId(), peerPageId }: { giftId?: string; peerPageId?: string | null } = {}) {
+  const donorId = id(p.donorId, 'Donor'), cents = amount(p, 'amount', 'Gift amount'), received = date(p.receivedOn, 'Received on')
   const s = await settings(c), benefit = receiptBenefit(p, cents, received, s)
   if (received > today(s.timezone,new Date(c.now))) fail('INPUT', 'A gift records money already received; its date cannot be in the future.', 400)
   const allocations = await prepareGiftAllocations(c, p, cents)
-  const method = choice(p.method, METHODS, 'how the gift was paid'), reference = optional(p.reference, 'Reference', 100), fund = allocations.length ? allocations[0].fund : optional(p.fund, 'Fund', 100) ?? 'Unrestricted'
+  const method = choice(p.method, METHODS, 'how the gift was paid'), reference = optional(p.reference, 'Reference', 100)
+  if (peerPageId && (method !== 'cash' && method !== 'check' || allocations.length)) fail('INPUT', 'Choose a fundraising page only for a cash or check gift with one fund.', 400)
+  const peer = peerPageId ? await prepareManualPeerCredit(c, peerPageId) : null
+  const enteredFund = allocations.length ? allocations[0].fund : optional(p.fund, 'Fund', 100)
+  if (peer) {
+   const enteredCampaign = optional(p.campaignId, 'Campaign', 100)
+   if ((enteredFund && enteredFund !== peer.fund) || (enteredCampaign && enteredCampaign !== peer.campaignId))
+    fail('INPUT', 'Use the fundraising page’s campaign and fund or leave those fields blank.', 400)
+  }
+  const fund = peer?.fund ?? enteredFund ?? 'Unrestricted'
   const pledgeId = optional(p.pledgeId, 'Pledge', 100), g = benefit ? { kind: 'none', cents: 0, description: null } : goods(p, cents), note = optional(p.note, 'Note', 1000)
-  const attribution = await entryAttribution(c, p, fund, allocations.length > 0)
+  const attribution = await entryAttribution(c, peer ? { ...p, campaignId: peer.campaignId } : p, fund, allocations.length > 0)
+  const attributionDetails = { campaignId: attribution.campaignId, appeal: attribution.appeal, channel: attribution.channel, ...(peer ? { peerPageId } : {}), ...(allocations.length ? { allocations } : {}) }
   const statements = [
    guard("EXISTS(SELECT 1 FROM cf_donors WHERE id=? AND erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=?))", 'NOT_FOUND', 'That donor does not exist.', donorId, donorId),
    ...(pledgeId ? [guard('EXISTS(SELECT 1 FROM cf_pledges WHERE id=? AND donor_id=?)', 'PLEDGE', 'That pledge belongs to another donor.', pledgeId, donorId)] : []),
@@ -33,16 +44,17 @@ export async function prepareGiftRecord(c: Context, p: Row, suppliedId?: string)
    ...benefitStatements(giftId, benefit, s),
    ...giftAllocationStatements(giftId, allocations),
    ...attribution.statements(giftId),
+   ...(peer?.statements(giftId) ?? []),
    ...await customEntry(c,'gift',giftId,donorId,p.customFields,'gift entry'),
    ...await giftInstallmentStatements(c, p, giftId, donorId, cents, pledgeId),
-   event(c, 'gift.record', 'gift', giftId, donorId, { amountCents: cents, receivedOn: received, campaignId: attribution.campaignId, appeal: attribution.appeal, channel: attribution.channel, ...(allocations.length ? { allocations } : {}) })]
-  return { statements, result: { id: giftId, amountCents: cents, campaignId: attribution.campaignId, appeal: attribution.appeal, channel: attribution.channel, ...(allocations.length ? { allocations } : {}) } }
+   event(c, 'gift.record', 'gift', giftId, donorId, { amountCents: cents, receivedOn: received, ...attributionDetails })]
+  return { statements, result: { id: giftId, amountCents: cents, ...attributionDetails } }
  }
 
 /** Gifts are immutable ledger lines in integer cents; corrections are reversals. */
 export async function giftCommand(c: Context, command: string, p: Row): Promise<Row | undefined> {
  if (command === 'gift.record') {
-  const write = await prepareGiftRecord(c, p)
+  const write = await prepareGiftRecord(c, p, { peerPageId: optional(p.peerPageId, 'Fundraising page', 100) })
   await commit(c, write.statements)
   return write.result
  }
