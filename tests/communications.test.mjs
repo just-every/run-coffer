@@ -304,6 +304,11 @@ test('DONOR-014: Connect Mango from the page, send an approved appeal to a Mango
  }})
 })
 
+test('COMM-008: printable closeout compares completed appeals and traces signed fund dollars',async()=>{
+ const { appealCloseoutJourney } = await import('./appeal-closeout-journey.mjs')
+ await appealCloseoutJourney()
+})
+
 // Documentation-derived Mailchimp responses at the network edge (no Mailchimp account was available).
 test('COMM-008: email appeal results match signed ledger and sender outcomes with tracking off',()=>{
  // A synthetic key: its -us21 suffix only picks the faked datacenter host.
@@ -327,6 +332,7 @@ test('COMM-008: email appeal results match signed ledger and sender outcomes wit
   await h.command('marketing.refresh')
   const detail=await h.get(`/api/coffer/appeals/${frozen.id}`)
   assert.equal(detail.messages[0].remote_status,'sent')
+  assert.match(await (await h.request('/app/appeals/'+frozen.id)).text(),/Open appeal closeout report/)
   assert.deepEqual([detail.results.recipients,detail.results.responded,detail.results.gifts,detail.results.dollarsCents,detail.results.averageGiftCents,detail.results.costCents,detail.results.returnCents],[1,1,1,10000,10000,0,10000])
   assert.deepEqual([detail.results.delivered,detail.results.deliveryUnknown,detail.results.opened,detail.results.clicked,detail.results.returnRatio],[0,1,null,null,null])
   assert.equal(detail.results.responseRate,1)

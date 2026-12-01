@@ -66,7 +66,7 @@ export async function hasAppealCloseout(c: Context, appealId: string) {
 }
 
 type CloseoutRun = { id: string; name: string; code: string; prepared_at: string; cost_cents: number }
-type AccountingMatch = { provider: string; source: 'batch' | 'payout'; source_id: string; external_id: string }
+type AccountingMatch = { provider: 'Pantry' | 'QuickBooks Online'; source: 'batch' | 'payout'; source_id: string; external_id: string }
 type CloseoutLine = {
  appeal_id: string; id: string; gift_id: string; donor_id: string; donor_name: string | null
  fund: string; received_on: string; amount_cents: number; postings: string
@@ -77,10 +77,14 @@ async function closeoutLines(c: Context, earlierId: string, currentId: string) {
   SELECT r.appeal_id,l.id,l.gift_id,l.donor_id,l.source,l.fund,l.received_on,l.amount_cents,l.position
   ${attributedLedger} JOIN cf_appeal_runs r ON ${runBinding} WHERE r.appeal_id IN (?,?)
  ), payments AS (
-  SELECT p.id AS payment_id,s.id,x.payout_id,s.source='stripe-adjustment' AS is_adjustment
-  FROM (SELECT DISTINCT id,gift_id,source FROM entries) s
-  JOIN cf_payment_entries p ON (s.source='stripe-adjustment' AND p.id=s.id)
-   OR (s.source<>'stripe-adjustment' AND s.id=s.gift_id AND p.gift_id=s.gift_id AND p.kind='charge')
+  SELECT p.id AS payment_id,s.id,x.payout_id,0 AS is_adjustment
+  FROM (SELECT DISTINCT id FROM entries WHERE id=gift_id AND source<>'stripe-adjustment') s
+  JOIN cf_payment_entries p ON p.gift_id=s.id AND p.kind='charge'
+  JOIN cf_payout_entries x ON x.entry_id=p.id
+  UNION ALL
+  SELECT s.id,s.id,x.payout_id,1
+  FROM (SELECT DISTINCT id FROM entries WHERE source='stripe-adjustment') s
+  JOIN cf_payment_entries p ON p.id=s.id
   JOIN cf_payout_entries x ON x.entry_id=p.id
  ), batches AS (
   SELECT DISTINCT s.id,b.batch_id
@@ -100,7 +104,7 @@ async function closeoutLines(c: Context, earlierId: string, currentId: string) {
    AND ((NOT p.is_adjustment AND o.kind='payout' AND o.source_id=p.payout_id)
     OR (p.is_adjustment AND o.kind='adjustment' AND o.source_id=p.payment_id))
  )
- SELECT s.*,d.name AS donor_name,
+ SELECT s.appeal_id,s.id,s.gift_id,s.donor_id,s.fund,s.received_on,s.amount_cents,d.name AS donor_name,
   (SELECT json_group_array(json_object('provider',provider,'source',source,'source_id',source_id,'external_id',external_id))
    FROM (SELECT DISTINCT provider,source,source_id,external_id FROM matches
     WHERE id=s.id AND external_id IS NOT NULL ORDER BY provider,source,source_id,external_id)) AS postings

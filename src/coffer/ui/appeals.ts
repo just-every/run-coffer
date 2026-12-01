@@ -12,6 +12,7 @@ import { manager } from '../auth'
 import { all, today, type Context, type Row } from '../db'
 import { appealDetail, appeals } from '../appeals'
 import { appealCloseout, hasAppealCloseout } from '../appeal-results'
+import { managed } from '../giving/stripe'
 import { exactUsd } from '../money'
 import { settings } from '../settings'
 import { area, box, chip, details, e, empty, field, form, longDay, money, select, status, when } from './common'
@@ -117,11 +118,13 @@ function closeoutDonors(comparison: Comparison) {
   ? `<ul>${rows.map(donor => `<li><a href="/app/donors/${e(donor.id)}">${e(donor.name)}</a> · ${closeoutMoney(donor.earlier)} earlier · ${closeoutMoney(donor.current)} current</li>`).join('')}</ul>`
   : '<p>None.</p>'}</section>`
  return `<section aria-labelledby="closeout-donors"><h2 id="closeout-donors">Donor renewal</h2>${retention}
+  <p>Renewal uses positive net giving to both appeals.</p>
   ${list('Renewed',renewed)}${list('Lapsed',lapsed)}</section>`
 }
 
 function closeoutFunds(c: Context, comparison: Comparison, current: Comparison['earlier']) {
  const { earlier, funds, totals } = comparison
+ const quickbooksAvailable = c.actor.role === 'owner' && c.env && !managed(c.env)
  const summaryRow = (label: string, prior: bigint | number, latest: bigint | number) =>
   `<tr class="money-row"><th scope="row">${e(label)}</th><td class="amount">${closeoutMoney(prior)}</td><td class="amount">${closeoutMoney(latest)}</td></tr>`
  const summary = `<table aria-label="Net dollars by fund"><thead><tr><th scope="col">Fund</th><th scope="col" class="amount">${e(earlier.name)}</th><th scope="col" class="amount">${e(current.name)}</th></tr></thead>
@@ -135,7 +138,7 @@ function closeoutFunds(c: Context, comparison: Comparison, current: Comparison['
     `<a href="/app/donors/${e(line.donor_id)}#gift-${e(line.id)}">${e(line.donor_name)}</a>`
    const matches = line.matches.map(match => {
     const item = e(match.source_id)
-    const href = match.provider === 'QuickBooks Online' && c.actor.role === 'owner'
+    const href = match.provider === 'QuickBooks Online' && quickbooksAvailable
      ? `/app/payouts/quickbooks/${match.source}/${item}`
      : `/app/payouts/${match.source === 'batch' ? 'batches/' : ''}${item}`
     return `<a href="${href}">${e(match.provider)} ${e(match.external_id)}</a><small>${e(match.source)} ${item}</small>`
