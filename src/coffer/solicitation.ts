@@ -42,7 +42,7 @@ export async function solicitationState(c:ReadContext,donorIds:string[],at?:stri
 /** Two bulk reads regardless of audience size. Every requested identity has an
  * explicit null or reason; merged originals retain their full restriction union
  * and every original ask counts toward each restriction's calendar period. */
-export async function solicitationReasons(c:ReadContext,donorIds:string[],channel:SolicitationChannel,at?:string):Promise<Map<string,SolicitationReason|null>> {
+export async function solicitationReasons(c:ReadContext,donorIds:string[],channel:SolicitationChannel,at?:string,omit?:{kind:string;ids:string[]}):Promise<Map<string,SolicitationReason|null>> {
  choice(channel,SOLICITATION_CHANNELS,'ask channel')
  const result=new Map<string,SolicitationReason|null>([...new Set(donorIds)].map(d=>[d,null]))
  if(!result.size)return result
@@ -52,7 +52,8 @@ export async function solicitationReasons(c:ReadContext,donorIds:string[],channe
   all(c,`SELECT s.*,${canonical('s.donor_id')} AS canonical_id FROM cf_solicitation s WHERE ${canonical('s.donor_id')} IN (SELECT value FROM json_each(?)) AND s.type<>'none' AND s.starts_on<=? AND (s.ends_on IS NULL OR s.ends_on>=?)`,ids,day,day),
   all(c,`SELECT ${canonical('a.donor_id')} AS canonical_id,MAX(a.asked_on) AS last,
    ${count.sql}
-   FROM cf_solicitation_asks a WHERE ${canonical('a.donor_id')} IN (SELECT value FROM json_each(?)) AND a.asked_on<=? GROUP BY ${canonical('a.donor_id')}`,...count.params,ids,day),
+   FROM cf_solicitation_asks a WHERE ${canonical('a.donor_id')} IN (SELECT value FROM json_each(?)) AND a.asked_on<=?
+    AND NOT(a.kind=? AND a.run_id IN (SELECT value FROM json_each(?))) GROUP BY ${canonical('a.donor_id')}`,...count.params,ids,day,omit?.kind??'',JSON.stringify(omit?.ids??[])),
  ])
  const counts=new Map(asks.map(r=>[r.canonical_id,r]))
  for(const r of rows){

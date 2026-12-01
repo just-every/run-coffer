@@ -133,6 +133,11 @@ test('ACK-001: an agent prepares frozen letters, a person approves, exports and 
  assert.equal(anonymous.link,null);assert.equal(anonymous.batch_id,null);assert.equal(anonymous.letter_id,null);assert.equal(anonymous.reason,null)
 }))
 
+test('a routed appeal previews and releases one list per donor and refuses stale consent',async()=>{
+ const {routedAppealJourney}=await import('./routed-appeal-journey.mjs')
+ await routedAppealJourney()
+})
+
 test('an appeal reaches only donors with current consent, and a withdrawal stops it',()=>run(async h=>{
  const {as}=await agentOf(h)
  const ana=await donor(h,'Ana Diaz'),ben=await donor(h,'Ben Cole'),cy=await donor(h,'Cy Park'),dee=await donor(h,'Dee Moss',{email:null})

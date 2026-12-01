@@ -136,6 +136,7 @@ export const ACCESS: Record<string, Role[]> = {
  'ack.correct': MANAGERS, 'ack.prepareStatements': MANAGERS, 'ack.send': MANAGERS, 'ack.checkDelivery': MANAGERS, 'ack.printed': MANAGERS, 'ack.prepare': PREPARERS, 'ack.approve': MANAGERS, 'ack.discard': MANAGERS, 'ack.export': MANAGERS, 'ack.markSent': MANAGERS,
  'marketing.sync': MANAGERS, 'marketing.connectMango': MANAGERS, 'marketing.connectMailchimp': MANAGERS, 'marketing.chooseAudience': MANAGERS, 'marketing.check': MANAGERS, 'marketing.disconnect': MANAGERS, 'marketing.refresh': MANAGERS, 'appeal.send': MANAGERS, 'journey.publish': MANAGERS, 'journey.run': MANAGERS, 'journey.stop': MANAGERS, 'journey.cap': MANAGERS, 'welcome.publish': MANAGERS, 'welcome.run': MANAGERS, 'reply.complete': STAFF, 'reply.proposeStop': STAFF, 'reply.confirmStop': STAFF, 'reply.reverseStop': STAFF,
  'appeal.prepare': [...PREPARERS,'member'], 'appeal.approve': MANAGERS, 'appeal.discard': MANAGERS, 'appeal.export': MANAGERS, 'appeal.markSent': MANAGERS,
+ 'appeal.prepareRouted': MANAGERS, 'appeal.approveRouted': MANAGERS,
  'agentGrant.legacyLimits': MANAGERS, 'agentGrant.disable': MANAGERS, 'agentGrant.save': MANAGERS, 'agentGrant.attach': MANAGERS, 'agentGrant.kill': MANAGERS,
  'agent.create': MANAGERS, 'agent.revoke': MANAGERS,
 }

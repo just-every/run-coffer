@@ -150,7 +150,7 @@ import { canonicalDonor } from './donor-merge'
 import { execute } from './commands'
 import { listDonors, donorHistory } from './donors'
 import { batchDetail, batches, batchLetters, dueGifts, lettersCsv, currentLetterGiftsCondition } from './acknowledgements'
-import { appealDetail, appeals, recipientsCsv, recipientsOf } from './appeals'
+import { appealDetail, appeals, recipientsCsv, recipientsOf, routedAppealCsv, routedAppealDetail } from './appeals'
 import { settings } from './settings'
 import * as imports from './imports/index'
 import { readStripe } from './imports/live-stripe'
@@ -174,7 +174,7 @@ import { home } from './ui/home'
 import { donorsPage, donorPage } from './ui/donors'
 import { giftsPage } from './ui/gifts'
 import { lettersPage, batchPage } from './ui/letters'
-import { appealsPage, appealPage } from './ui/appeals'
+import { appealsPage, appealPage, routedAppealPage } from './ui/appeals'
 import { connectPage } from './communications/connect-ui'
 import { morePage, settingsPage, dataPage } from './ui/more'
 import { letterTemplates } from './letter-templates'
@@ -614,6 +614,7 @@ function actionPage(command: string, input: any, result: any, actor: Actor, time
  if (command === 'consent.record') return redirect(input.returnTo === 'donor' && input.donorIds?.length === 1 ? `/app/donors/${input.donorIds[0]}#consent` : '/app/donors?consent=' + result.recorded)
  if (command.startsWith('singleLetter.')) return redirect('/app/single-letters/'+result.id)
  if (command.startsWith('ack.')) return redirect(`/app/letters/${result.id ?? input.batchId}`)
+ if (command === 'appeal.prepareRouted' || command === 'appeal.approveRouted') return redirect(`/app/appeals/routed/${result.id}`)
  if (command.startsWith('appeal.')) return redirect(`/app/appeals/${result.id ?? input.appealId}`)
  return redirect(input.donorId ? `/app/donors/${input.donorId}` : '/app/donors')
 }
@@ -708,6 +709,8 @@ async function api(c: Context, url: URL): Promise<Response> {
  if (path === '/api/coffer/welcome') return json(await welcomeState(c))
  if (path === '/api/coffer/marketing/preferences') return json(await preferenceState(c))
  if (path === '/api/coffer/replies') return json(await replyTasks(c))
+ if ((m = match(/^\/api\/coffer\/appeals\/routed\/([^/]+)$/))) return json(await routedAppealDetail(c,m[1]))
+ if ((m = match(/^\/api\/coffer\/appeals\/routed\/([^/]+)\/(email|mail|phone)\.csv$/))) return routedAppealFile(c,m[1],m[2])
  if (path === '/api/coffer/appeals') return json({ appeals: await appeals(c) })
  if ((m = match(/^\/api\/coffer\/appeals\/([^/]+)$/))) return json(await appealDetail(c, m[1]))
  if ((m = match(/^\/api\/coffer\/appeals\/([^/]+)\/recipients\.csv$/))) return recipientsFile(c, m[1])
@@ -758,6 +761,10 @@ async function lettersFile(c: Context, batchId: string) {
  if (!['exported', 'sent'].includes(batch.status)) fail('NOT_EXPORTED', 'Export the approved letters first.')
  return download(lettersCsv(await batchLetters(c, batchId),await ackMailPieces(c,batchId)), `coffer-letters-${batch.prepared_at.slice(0, 10)}`)
 }
+async function routedAppealFile(c: Context, appealId: string, channel: string) {
+ return download(await routedAppealCsv(c,appealId,channel),`coffer-routed-appeal-${channel}`)
+}
+
 async function recipientsFile(c: Context, appealId: string) {
  if (!manager(c.actor)) fail('manager_required', 'Only the owner or an admin downloads an audience.', 403)
  const { appeal } = await appealDetail(c, appealId)
@@ -844,6 +851,8 @@ async function screen(c: Context, url: URL, request: Request): Promise<Response>
  }
  if ((m = path.match(/^\/app\/letters\/([^/]+)\/letters\.csv$/))) return lettersFile(c, m[1])
  if (path === '/app/appeals') return show('Appeals', await appealsPage(c, null, url))
+ if ((m = path.match(/^\/app\/appeals\/routed\/([^/]+)$/))) return show('Routed appeal',await routedAppealPage(c,m[1]))
+ if ((m = path.match(/^\/app\/appeals\/routed\/([^/]+)\/(email|mail|phone)\.csv$/))) return routedAppealFile(c,m[1],m[2])
  if (path === '/app/appeals/connect') return show('Connect email marketing', await connectPage(c))
  if ((m = path.match(/^\/app\/appeals\/([^/]+)$/))) return show('Appeal', await appealPage(c, m[1]))
  if ((m = path.match(/^\/app\/appeals\/([^/]+)\/recipients\.csv$/))) return recipientsFile(c, m[1])

@@ -17,6 +17,8 @@ import { csv } from './csv'
 import { appealResults } from './appeal-results'
 import { annualLapses } from './annual-lapses'
 import { countReason } from './status'
+import { routedAppealCommand } from './routed-appeals'
+export { callPriorityDate, routedAppeals, routedAppealDetail, routedAppealCsv, routedChannels } from './routed-appeals'
 
 const MAX_RECIPIENTS = 10000
 const CONSENT = `(SELECT k.id FROM cf_consents k WHERE k.donor_id=r.donor_id AND k.channel=? ORDER BY k.id DESC LIMIT 1)`
@@ -63,6 +65,7 @@ export async function audience(c: { db: D1Database; now?:string }, channel: 'ema
 }
 
 export async function appealCommand(c: Context, command: string, p: Row, selection?: {donorIds:string[];resendOf:string}): Promise<Row | undefined> {
+ if (command === 'appeal.prepareRouted' || command === 'appeal.approveRouted') return routedAppealCommand(c, command, p)
  if (command === 'appeal.prepare') {
   const purpose=choice(p.purpose??'appeal',['appeal','newsletter'] as const,'run purpose'),isAsk=purpose==='appeal'
   const includes: {donorId:string;reason:string}[] = p.includeDonorId ? [{donorId:id(p.includeDonorId,'Included donor'),reason:text(p.includeReason,'Reason for including this donor',1000)}] : Array.isArray(p.includes)?p.includes.map((x:Row)=>({donorId:id(x.donorId,'Included donor'),reason:text(x.reason,'Reason for including this donor',1000)})):[]

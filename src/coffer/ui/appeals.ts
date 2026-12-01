@@ -10,7 +10,7 @@ import { appealListName, sendBatch } from '../communications/commands'
 import { mangoMessage } from '../communications/mango-message'
 import { manager } from '../auth'
 import { all, today, type Context, type Row } from '../db'
-import { appealDetail, appeals } from '../appeals'
+import { appealDetail, appeals, callPriorityDate, routedAppeals, routedAppealDetail, routedChannels } from '../appeals'
 import { settings } from '../settings'
 import { area, box, chip, details, e, empty, field, form, longDay, money, select, status, when } from './common'
 import { ledgerCard } from './ledger'
@@ -24,7 +24,45 @@ export async function appealsPage(c: Context, draft: { error: string; values: Re
  const connection=box('Email marketing', `<p>${conn?`${chip('Connected','ok')} ${e(label)}${conn.provider==='mango'?` at ${e(conn.origin)}`:` · audience “${e(conn.listName)}”`}`:e(unavailable)}</p><p><a class="button${conn?' secondary':''}" href="/app/appeals/connect">${conn?'Connection settings':'Connect Mango or Mailchimp'}</a></p>${boss&&conn?form('marketing.sync',`<p>Read ${e(label)} opt-outs and send Coffer email withdrawals to ${e(label)}. Receipt email stays available.</p>`,'Sync email preferences',{}, 'secondary'):''}${prefs.length?`<ul class="list">${prefs.map(p=>`<li><a href="/app/donors/${e(p.donor_id)}">${e(p.name)}</a> ${chip(p.state)}<p>${e(p.note)}</p></li>`).join('')}</ul>`:''}`)
  const mergeFields=(await publishedTemplateFields(c)).messages.find(m=>m.kind==='appeal')!.fields.map(key=>[key,`{{${key}}}`] as [string,string])
  const prepare = boss ? box('Prepare an appeal', `${draft ? `<p class="alert" role="alert">${e(draft.error)}</p>` : ''}${form('appeal.prepare', `${select('Saved live list (optional)','listId',[['','All constituents'],...((boss?await savedLists(c):[]).map(l=>[l.id,l.name] as [string,string]))],v('listId'))}${field('Appeal name', 'name', 'text', v('name'), 'required placeholder="Spring 2026 appeal"')}${select('Email contact choice','emailType',[['','Primary'],['personal','Personal'],['work','Work'],['other','Other']],v('emailType'))}${select('Postal address choice','addressType',[['','Primary or active seasonal'],['home','Home'],['work','Work'],['vacation','Vacation'],['seasonal','Active seasonal'],['other','Other']],v('addressType'))}${select('One piece per (postal mail)','onePiecePer',[['household','Household'],['constituent','Constituent'],['gift','Gift']],v('onePiecePer')||'household')}${field('Estimated postage per piece (USD, optional)','postagePerPiece','text',v('postagePerPiece'),'inputmode="decimal"')}${select('Run purpose','purpose',[['appeal','Appeal — asks for money'],['newsletter','Newsletter topic — not an ask']],v('purpose')||'appeal')}${field('Appeal cost (USD, optional)', 'cost', 'text', v('cost'), 'inputmode="decimal"')}<p class="muted">A permanent response code is created for this run. Postal mail also creates a code for each piece. Enter the piece code on its reply gift. Its ask uses the last remaining hard-credit gift amount; no prior gift leaves the ask blank.</p><div class="fields">${select('Channel', 'channel', [['email', 'Email'], ['mail', 'Postal mail']], v('channel'))}${field('Fund donors (optional)', 'fund', 'text', v('fund'), 'placeholder="Unrestricted"')}${select('Annual giving list (optional)', 'annualList', [['','Any donor'],['lybunt','LYBUNT'],['sybunt','SYBUNT']], v('annualList'))}${field('List year (optional)', 'listYear', 'number', v('listYear'), 'min="1900"')}${field('Gave since (optional)', 'givenSince', 'date', v('givenSince'))}${field('At least this much since then (USD, optional)', 'minTotal', 'text', v('minTotal'), 'inputmode="decimal"')}</div><fieldset class="edit"><legend>Email message</legend><p class="muted">To send by email, fill in both the subject and the message. Leave both blank to download the list for another mailing tool, or for postal mail.</p>${select('Donation campaign (optional)','donationCampaignId',[['','No donation link'],...(await campaigns(c)).map(row=>[row.id,row.name+' · '+row.fund] as [string,string])],v('donationCampaignId'))}<p>A selected campaign adds its one-time giving link to the exact message reviewed before approval.</p>${field('Email subject (required to send by email)', 'subject', 'text', v('subject'), 'maxlength="250"')}${area('Email message (required to send by email)', 'body', v('body'), 'maxlength="12000" rows="6"')}${select('Merge field','fieldKey',mergeFields)}${select('Insert into','fieldTarget',[['subject','Email subject'],['body','Email message']])}<button name="insertField" value="yes" formnovalidate>Insert merge field</button><p class="muted"><a href="/api/coffer/template-fields">Published field list</a>. Use {{field|literal default}} for absent values. Gift or interaction fields without a particular record need a default. Prepared wording and used fields are frozen per recipient; review every empty field before approval.</p></fieldset><fieldset><legend>Deliberate inclusion for this run only</legend>${select('Include one restricted donor (optional)','includeDonorId',[['','Keep the default restriction exclusions'],...includeChoices.map(d=>[d.id,d.name] as [string,string])],v('includeDonorId'))}${field('Reason for deliberate inclusion','includeReason','text',v('includeReason'))}<p>The reason and your name are saved on this run and the donor’s timeline. This never overrides channel consent or constituent status.</p></fieldset><p class="muted">Only donors whose latest answer for this channel is yes are included. Everyone else is counted and left out.</p>`, 'Prepare audience')}`) : ''
- return `<div class="grid wide"><div>${box('Appeals', list.length ? `<ul class="list">${list.map(a => `<li><a href="/app/appeals/${e(a.id)}">${e(a.name)}</a> · ${a.channel === 'email' ? 'email' : 'mail'} · ${a.channel==='mail'?`${JSON.parse(a.segment).pieceCount??a.recipients} mail pieces`:`${a.recipients} recipients`} ${a.status==='approved'?chip('Approved','info'):status(a.status)}<br><span class="muted">Prepared ${when(a.prepared_at, tz)} by ${e(a.prepared_by_name)}${a.prepared_by_role === 'agent' ? ' (agent)' : ''}${a.sent_on ? ` · sent ${longDay(a.sent_on)}` : ''}</span></li>`).join('')}</ul>` : empty('No appeals yet. Record donor consent, then prepare an audience.'))}</div><div>${prepare}${connection}</div></div><div class="grid wide"><div>${await welcomePanel(c)}${await journeysPanel(c)}</div><div>${await repliesPanel(c)}</div></div>`
+ const routed = boss ? await routedAppealsPanel(c,today(tz,new Date(c.now))) : ''
+ return `<div class="grid wide"><div>${box('Appeals', list.length ? `<ul class="list">${list.map(a => `<li><a href="/app/appeals/${e(a.id)}">${e(a.name)}</a> · ${a.channel === 'email' ? 'email' : 'mail'} · ${a.channel==='mail'?`${JSON.parse(a.segment).pieceCount??a.recipients} mail pieces`:`${a.recipients} recipients`} ${a.status==='approved'?chip('Approved','info'):status(a.status)}<br><span class="muted">Prepared ${when(a.prepared_at, tz)} by ${e(a.prepared_by_name)}${a.prepared_by_role === 'agent' ? ' (agent)' : ''}${a.sent_on ? ` · sent ${longDay(a.sent_on)}` : ''}</span></li>`).join('')}</ul>` : empty('No appeals yet. Record donor consent, then prepare an audience.'))}${routed}</div><div>${prepare}${connection}</div></div><div class="grid wide"><div>${await welcomePanel(c)}${await journeysPanel(c)}</div><div>${await repliesPanel(c)}</div></div>`
+}
+
+
+const routedLabels = {email:'Email list', mail:'Print batch', phone:'Call list'}
+const channelLabels = {email:'Email', mail:'Mail', phone:'Phone'}
+
+async function routedAppealsPanel(c: Context, day: string) {
+ const saved = await routedAppeals(c)
+ return box('Route one appeal', form('appeal.prepareRouted',
+  `${field('Appeal name','name','text','','required maxlength="200"')}
+  ${field('Prioritize calls for last gifts on or before','callBefore','date',callPriorityDate(day),`max="${day}"`)}
+  <p>Donors with an older gift qualify for a call first. For other donors, Coffer tries email, then mail, then phone. Every route requires current permission and a usable contact.</p>
+  <p>For the print batch, <a href="/app/addresses">complete an address pass</a> before preparing the preview.</p>`,
+  'Preview email, print and calls') +
+  (saved.length ? `<ul class="list">${saved.map(a => `<li><a href="/app/appeals/routed/${e(a.id)}">${e(a.name)}</a> ${chip(a.approved_at ? 'Approved' : 'Preview')}</li>`).join('')}</ul>` : ''))
+}
+
+export async function routedAppealPage(c: Context, appealId: string) {
+ const {appeal,changed,lists,excluded} = await routedAppealDetail(c,appealId)
+ const back = '<p><a href="/app/appeals">Back to Appeals</a></p>'
+ const title = `<h2>${e(appeal.name)}</h2>`
+ if (changed) return back + title + '<p class="alert" role="alert">Giving, contact, consent or permission details changed. Return to Appeals and prepare a new preview.</p>'
+ const tz = (await settings(c)).timezone
+ const reviewed = `<p>Prepared by ${e(appeal.prepared_by_name)} on ${when(appeal.prepared_at,tz)}.${appeal.approved_at ? ` Approved by ${e(appeal.approved_by_name)} on ${when(appeal.approved_at,tz)}.` : ''}</p>`
+ const groups = routedChannels.map(channel => {
+  const rows = lists![channel], label = routedLabels[channel]
+  const file = appeal.approved_at && rows.length ? `<p><a class="button secondary" href="/app/appeals/routed/${e(appeal.id)}/${channel}.csv">Download ${label.toLowerCase()} (CSV)</a></p>` : ''
+  return box(`${label} (${rows.length})`,file + (rows.length ? `<ul class="list">${rows.map(r => `<li><a href="/app/donors/${e(r.id)}">${e(r.name)}</a><br>${e(r.destination.value)}<br><span class="muted">Last gift ${longDay(r.lastGift)} · ${money(r.askCents)}</span></li>`).join('')}</ul>` : empty('No donors assigned.')))
+ }).join('')
+ const exclusions = excluded.length ? `<details><summary>View exclusion reasons</summary><ul class="list">${excluded.map(d => `<li>
+  <a href="/app/donors/${e(d.id)}">${e(d.name)}</a> · ${typeof d.reason === 'string' ? e(d.reason) :
+   routedChannels.map(channel => `${channelLabels[channel]} (${e((d.reason as Record<string,string>)[channel])})`).join(' · ')}</li>`).join('')}</ul></details>` : empty('Nobody was left out.')
+ const approval = !appeal.approved_at && routedChannels.some(channel => lists![channel].length) ?
+  form('appeal.approveRouted','<p>Approval releases these lists for email, postal mail and staff calls. Download the CSVs to use them in your tools.</p>',
+   'Approve and release lists',{appealId:appeal.id}) : ''
+ return back + title + reviewed + `<p>Call priority for last gifts on or before ${longDay(appeal.call_before)}.</p>` +
+  approval + `<div class="grid wide">${groups}${box(`Left out (${excluded.length})`,exclusions)}</div>`
 }
 
 /** "Gave since October 18, 2025 · at least $100.00 in that time · any fund": the saved audience rule in words. */

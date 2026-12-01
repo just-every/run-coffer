@@ -851,7 +851,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "280b05c53cc9c6ac32cacc1577295dacb61c9eb9474ce147d98d3b3e68f1f787",
+      "sha256": "bbac6914e493444e94434fa4d5be805eb8b601c55999a2615eb7068b8a043c5e",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1636,6 +1636,10 @@
     },
     "migrations/core/0194_coffer_shop_refund_holds.sql": {
       "sha256": "f09669fed2b25106c4fe431166b7e5bd34703e599be5e872488224c116e9bdef",
+      "executable": false
+    },
+    "migrations/core/0195_coffer_routed_appeals.sql": {
+      "sha256": "eeeb0df3dbb1dde26c5273fb26cd6dabb270fb789269ed70a201f2063b35c147",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3027,7 +3031,7 @@
       "executable": false
     },
     "src/coffer/addresses/mail.ts": {
-      "sha256": "1977281873332d5f47da1349ce8ac31f5d336e9590b4eee7370b3249dd5fa03d",
+      "sha256": "bb162f196ea05701461fb1565203edf5659fcf14572f5ba4261a5a5427951eb3",
       "executable": false
     },
     "src/coffer/addresses/providers/melissa-normalize.server.ts": {
@@ -3271,7 +3275,7 @@
       "executable": false
     },
     "src/coffer/appeals.ts": {
-      "sha256": "93ecb3a9300e90c1021c3833311815f16dec1324aa3c6c96d0a6889901f1f91a",
+      "sha256": "bb5a41fc1a7b38c189a4aef367592b01fef21980f6cb933e69d84ab6eacf320c",
       "executable": false
     },
     "src/coffer/archive-policy.d.mts": {
@@ -3359,7 +3363,7 @@
       "executable": false
     },
     "src/coffer/commands.ts": {
-      "sha256": "a692e3fff25ed647dd637fc0c67af2712dd9184610fb88abaed18530f749af90",
+      "sha256": "fb75ca0ec5726aab58145a5728c24bcb53c8ef7a055f56517c8a4cae0d7b51d7",
       "executable": false
     },
     "src/coffer/communications/commands.ts": {
@@ -3923,7 +3927,7 @@
       "executable": false
     },
     "src/coffer/http.ts": {
-      "sha256": "9e09b8acc0e3f15f9a522157b060868d948403a7f3ab65a0642ffeb325e2e842",
+      "sha256": "ae7735261fee9766e4d368d79f0578c3407f23c9f4c45191e2c3e0def6762a63",
       "executable": false
     },
     "src/coffer/imports/context.ts": {
@@ -4774,6 +4778,10 @@
       "sha256": "9bc99e879755b11e4bf765f6417e445cb46d62919ae27c484259c253c64b61b3",
       "executable": false
     },
+    "src/coffer/routed-appeals.ts": {
+      "sha256": "1bfd31a899540a6959a7f79d57f3323156e1d8ebb1f5afee5b5b28d0ddce5931",
+      "executable": false
+    },
     "src/coffer/saved-lists.ts": {
       "sha256": "e309d789bbef12209f6c8cf0d2adefe6da7ea4e48d6b7f37474680bfda45016e",
       "executable": false
@@ -4835,7 +4843,7 @@
       "executable": false
     },
     "src/coffer/solicitation.ts": {
-      "sha256": "c7c4d651045389da84bad629d13bf50c51f8c5f7078c765ea4b12cab97238cd9",
+      "sha256": "2d0417dd43585afb484c40570ccebe41db4c8a33682663730039a0f39e10954f",
       "executable": false
     },
     "src/coffer/state-report.ts": {
@@ -4899,7 +4907,7 @@
       "executable": false
     },
     "src/coffer/ui/appeals.ts": {
-      "sha256": "084b9676d925c3b6d7758f0e25587116fd33a4168954fca2c551b51d56dcd80c",
+      "sha256": "9487339640d1309dd305869412fc7681bbc81225d992a44906000f6a4017d99b",
       "executable": false
     },
     "src/coffer/ui/attribution.ts": {
@@ -7451,7 +7459,7 @@
       "executable": false
     },
     "tests/coffer.test.mjs": {
-      "sha256": "55779af34ab39718dfb0307fd050e29593dbcbae78f58f176c3156b0466dc606",
+      "sha256": "7e070207d26fda04e4afecf8c0f46cc9b7d6db004e1da1e458c491a90789f738",
       "executable": false
     },
     "tests/communication-authority-journey.mjs": {
@@ -8276,6 +8284,10 @@
     },
     "tests/retention-journey.mjs": {
       "sha256": "8f94c7b08bf1e0a70778c4b40ef369305db30ee0bd92a7d8c2c7ae6250575148",
+      "executable": false
+    },
+    "tests/routed-appeal-journey.mjs": {
+      "sha256": "e61c114a15d6dd15007cbbb257b314c1d8a0ce3d70392a476f92dd902486e56a",
       "executable": false
     },
     "tests/runtime.mjs": {
