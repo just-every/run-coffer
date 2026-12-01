@@ -79,7 +79,7 @@ these totals. Property corrections are reflected in the current property row.
 
 Pledges:
 `id, donor_id, version, pledged_on, due_by, amount_cents, reduced_cents,
-paid_cents, remaining_cents, fund, campaign_id, created_at`.
+paid_cents, remaining_cents, fund, campaign_id, created_at, custom_fields`.
 Original commitment, effective reductions, allocated net payments and current
 remaining cents match the pledge API.
 
@@ -110,8 +110,9 @@ Opportunities:
 `id, donor_id, version, label, stage, owner_id, ask_amount_cents,
 expected_amount_cents, probability_percent, weighted_cents, expected_close_on,
 next_step, fund, campaign_id, pledge_id, gift_id, closed_on, created_at,
-updated_at`. Weighted cents round half a cent upward per opportunity as the API
-does. Prospect research, provider estimates and proposal/document bytes stay out.
+updated_at, custom_fields`. Weighted cents round half a cent upward per
+opportunity as the API does. Prospect research, provider estimates and
+proposal/document bytes stay out.
 
 New fields added by DONOR-005/013/014/015 join the relevant documented column
 set when those capabilities ship. Report-record exports are DATA-004 and do
@@ -119,7 +120,14 @@ not use this donor-lifetime selection.
 
 The `solicitation` filter is `any`, `none`, `stop`, `channels` or `limit`; it evaluates active restrictions in the organization day, including merged originals. Constituent files add `solicitation_restrictions`, a JSON array of original donor id, type, dates, channels, maximum, period, source, source date and version. This array retains inactive/future restrictions with their dates. Owner/admin `list.solicitation` requires listId, version, type and reason, applies through the same live membership selection (1–500 records), and preserves per-record version/history/audit. General undoable bulk actions remain DONOR-007.
 
-`custom_fields` is a JSON object for the record’s defined constituent, gift or interaction values; `tags` is the constituent’s JSON tag array. Definitions, types and entry methods are available to the owner/admin at `/api/coffer/custom-fields`. Currency values in this object are exact integer-cent decimal strings; text, numbers, dates, years and checkbox answers retain their stored scalar representation, and pick-many values retain an array. A cleared value may be null. Ordinary notes have an empty custom object until their custom-field capability ships; confidential notes remain withheld. These fields are read in the same consistent, unpaged statement and included in the existing row/byte limits and audit.
+`custom_fields` is a JSON object with values defined for the constituent,
+gift, pledge, opportunity, interaction or ordinary note in the row. `tags` is
+the constituent's JSON tag array. Owners and admins can read definitions,
+types and entry methods at `/api/coffer/custom-fields`. Currency values are
+exact integer-cent decimal strings. Other types keep their stored scalar
+values, and pick-many answers keep their arrays. A cleared value may be null.
+Confidential notes and their values are withheld. The same snapshot, limits
+and audit apply to these fields.
 
 
 ## Current report exports

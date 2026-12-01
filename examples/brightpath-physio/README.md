@@ -36,8 +36,8 @@ following description:
 
 Go to **Giving → Donation form settings → Move Well Leeds** and set **Form
 heading** to **Help Leeds move with confidence**. Set **Form copy** to
-the text below, and **Button color** to `#0f665d`. Leave other settings at
-their defaults and wait for **Saved**.
+the text below, and **Button color** to `#0f665d`. Leave **Form logo** at
+**No logo**. After each edit, move focus away and wait for **Saved**.
 
 > Support free, friendly movement workshops led by our physiotherapists in
 > City Centre, Headingley, Chapel Allerton and Horsforth. Your support helps
@@ -77,11 +77,11 @@ again to confirm it now has zero matches.
 
 In **More → Letter settings → Task escalation**, set **Business days before
 escalation** to `1`, move focus away and wait for **Saved**. Brightpath's
-central community coordinator
-checks for overdue work after the next business day so it can be picked up by
-another clinic when needed. Assign tasks to an active staff member whose task
-manager is the coordinator. The local owner serves as the fallback when no
-manager is configured. On Tuesday, an open follow-up due the previous Friday
+central community coordinator checks for overdue work after the next business
+day so another clinic can pick it up. Use **Team managers** on the same page to
+set the coordinator as an active staff member's manager. In **Calls → Assign
+a task**, assign a follow-up to that staff member. The local owner serves as
+the fallback when no manager is configured. On Tuesday, a task due the previous Friday
 will have escalated. The two-day default would escalate it on Wednesday.
 Check the result in **Calls** with development mail suppressed.
 

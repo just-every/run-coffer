@@ -43,7 +43,7 @@ export async function customFieldsJourney(){
    Object.fromEntries(Object.entries(exportedRow).filter(([column,value])=>!['id','name'].includes(column)&&value.trim())))
   const review=await (await h.request('/app/move-in/crm/review?id='+preview.id)).text()
   assert.match(review, /Columns left out/)
-  assert.match(review, /<td>custom_fields<\/td>/)
+  assert.match(review, /<td\b[^>]*>custom_fields<\/td>/)
   await h.command('tag.category',{name:'Engagement'})
   for(const name of ['board','alumni'])await h.command('tag.define',{name,category:'Engagement'})
   await h.command('custom.set',{key:'membership',recordId:a.id,value:'Unlisted'},{status:400})

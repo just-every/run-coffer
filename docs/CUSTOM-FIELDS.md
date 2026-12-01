@@ -37,9 +37,10 @@ value**, then apply the filters. **Save this search** makes a live list whose
 membership follows current values. Pick-many fields match any one choice.
 Choose **Constituents** to download matching donor rows. See [CSV exports](CSV-EXPORTS.md).
 
-Private constituent, gift and interaction CSVs include `custom_fields`; the
-constituent file also includes tags. Currency is entered as USD and exported as
-an exact integer-cent decimal string within that JSON object. Pick-many values
+Private constituent, gift, pledge, opportunity and interaction CSVs include
+`custom_fields`. The interaction file includes ordinary notes and their custom
+values, and the constituent file includes tags. Currency is entered as USD
+and exported as an exact integer-cent decimal string. Pick-many values
 remain arrays and cleared values may be null. Definitions and value history
 travel with the owner's archive. Donor erasure removes the values and history
 and redacts prepared personal text under the ordinary erasure rules.
