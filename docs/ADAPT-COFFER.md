@@ -20,7 +20,8 @@ one-time setup. [Local setup and recovery](../RUN-LOCALLY.md).
 
 The setup name and colour are used by the sign-in and staff app. The public
 campaign also uses the setup name unless a name has been saved in organization
-and letter settings.
+and letter settings. Use **Form logo** to show an uploaded campaign image in
+the header or to display the organization name by itself.
 
 In the local staff app, use **Giving → Publish a campaign**. Open **Donation
 form settings**, choose the campaign, and set **Form heading**, **Form copy**
@@ -42,6 +43,13 @@ CSV. The field's key and stored value are in each matching row's
 `custom_fields` JSON column. Change a value and re-run the saved list to check
 that membership follows the record. [Custom fields](CUSTOM-FIELDS.md) ·
 [CSV exports](CSV-EXPORTS.md).
+
+Use the [installation archive](../README.md#back-up-restore-and-erase) to
+transfer Coffer records and saved list definitions. To move selected
+supporters from a CSV, extract each custom
+value into a separate spreadsheet column and map it in **More → Move in from
+a CRM → Map any spreadsheet**. A direct CSV upload leaves the `custom_fields`
+JSON column under **Columns left out** unless you explicitly map that column.
 
 ## Change a staff rule
 

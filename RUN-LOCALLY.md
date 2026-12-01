@@ -69,8 +69,9 @@ If the private setup log ends with **First owner claimed** and **Your
 application is running locally**, the temporary worker may have failed to
 clean up. On Linux containers, check whether PID 1 reaps orphaned child
 processes. Run the same command under a container init (for example, Docker
-`--init`) or a child subreaper and retry with the same owner and port. A retry
-retains the claimed owner and applied migrations.
+`--init`) or a child subreaper (`tini -s -- rer dev` if Tini is installed).
+Retry with the same owner and port so Coffer retains the claimed owner and
+applied migrations.
 
 ## Install for a real owner
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import {mkdir} from 'node:fs/promises'
+import {mkdir,readFile} from 'node:fs/promises'
 import {withBrowserWorker} from './browser-worker.mjs'
+import {parseCsv} from './exports-journey.mjs'
 
 export async function customFieldsBrowser(h,{donorId,giftId,directory}){
  await mkdir(directory,{recursive:true})
@@ -17,6 +18,37 @@ export async function customFieldsBrowser(h,{donorId,giftId,directory}){
    await add.locator('select[name=entry]').selectOption('pick-one')
    await add.getByLabel('Pick-list choices (one per line; leave blank for free-form)',{exact:true}).fill('Board\nVolunteer')
    await add.getByRole('button',{name:'Add field',exact:true}).click();await page.waitForURL('**#custom-field-definitions')
+   await page.goto(origin+'/app/donors')
+   const newDonor=page.locator('form').filter({has:page.locator('input[name=command][value="donor.create"]')})
+   const newName='Native volunteer '+width
+   await newDonor.getByLabel('Name',{exact:true}).fill(newName)
+   await newDonor.getByText('Custom constituent fields',{exact:true}).click()
+   await newDonor.getByLabel('Native board '+width,{exact:true}).selectOption('Volunteer')
+   await newDonor.getByRole('button',{name:'Add donor',exact:true}).click()
+   await page.waitForURL(/\/app\/donors\/[^/?#]+$/)
+   const newDonorUrl=page.url()
+   await page.goto(origin+'/app/more')
+   await page.getByRole('link',{name:/^Export donor records/}).click()
+   await page.getByLabel('Custom field',{exact:true}).selectOption(key)
+   await page.getByLabel('Custom field value',{exact:true}).fill('Volunteer')
+   await page.getByRole('button',{name:'Apply list filters',exact:true}).click()
+   await page.waitForURL(url=>url.searchParams.get('customKey')===key)
+   await page.getByLabel('List name',{exact:true}).fill(newName+' list')
+   await page.getByRole('button',{name:'Save live list',exact:true}).click()
+   await page.waitForURL(url=>url.searchParams.get('list')?.startsWith('saved:')===true)
+   const savedListUrl=page.url()
+   const download=page.waitForEvent('download')
+   await page.getByRole('link',{name:'Download constituents CSV',exact:true}).click()
+   const rows=parseCsv(await readFile(await (await download).path(),'utf8'))
+   assert.deepEqual(rows.map(row=>[row.name,JSON.parse(row.custom_fields)]),[[newName,{[key]:'Volunteer'}]])
+   await page.goto(newDonorUrl+'#custom-fields')
+   const newField=page.locator('#custom-fields details').filter({has:page.locator('summary',{hasText:'Native board '+width})})
+   await newField.locator('summary').click()
+   await newField.locator('select[name=value]').selectOption('Board')
+   await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/app/actions')&&r.status()===303),newField.getByRole('button',{name:'Save value',exact:true}).click()])
+   await page.goto(savedListUrl)
+   await page.getByText('0 constituents · 0 constituents rows.',{exact:false}).waitFor()
+   await fits(page,width)
    await page.goto(origin+'/app/donors/'+donorId+'#custom-fields')
    const custom=page.locator('#custom-fields'),detail=custom.locator('details').filter({has:page.locator('summary',{hasText:'Native board '+width})})
    await detail.locator('summary').click();await detail.locator('select[name=value]').selectOption('Board');await detail.getByRole('button',{name:'Save value',exact:true}).click();await page.waitForURL('**#custom-fields')

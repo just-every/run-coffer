@@ -587,7 +587,7 @@
       "executable": false
     },
     "docs/ADAPT-COFFER.md": {
-      "sha256": "a7f579f0e224c4ee00e52926f940c60665ffc51d091a28e22764a84e78ddef9d",
+      "sha256": "c1445161872ea6ed07b0f701315df5e249ef58c6bf8fd603053b2a4548c90e64",
       "executable": false
     },
     "docs/AGENT-COMMANDS.md": {
@@ -2071,7 +2071,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "46f674482f1ff2a38729c6c46916241677c78bdadb915546fa21c1c3cb72a202",
+      "sha256": "192cc4a43ba217ad79479d83557248d15e7c9b7d80edc9428a7fe15811021b94",
       "executable": false
     },
     "scripts/backup-hosted.mjs": {
@@ -7507,11 +7507,11 @@
       "executable": false
     },
     "tests/custom-fields-browser.mjs": {
-      "sha256": "dbf58848fc274df61ad08d23b078535924880b4be0afd4b7c047bf316055bbf7",
+      "sha256": "f59bacfaf6cde41c1b2a3cd8eba113050db64b706335e31d363d3d7b7c4f67c6",
       "executable": false
     },
     "tests/custom-fields-journey.mjs": {
-      "sha256": "b79fb16a1245c0348b410f6ef48321dd196ac06d809d046893975d00a090eda5",
+      "sha256": "f577963ebd4e25887b44a2d541bbf8de0a090045ec885f8f2e93e55cca394ecc",
       "executable": false
     },
     "tests/custom-import-browser.mjs": {

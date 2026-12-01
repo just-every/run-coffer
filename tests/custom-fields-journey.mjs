@@ -23,12 +23,27 @@ export async function customFieldsJourney(){
   assert.match(exportPage, /<option value="membership" selected>membership · constituent<\/option>/)
   const volunteers=await h.command('list.save',{name:'Current volunteers',filters:{customKey:'membership',customValue:'Volunteer'}})
   assert.deepEqual((await h.get('/api/coffer/lists/'+volunteers.id+'/members')).donorIds,[volunteerId])
-  for(const selection of [filter,'list=saved:'+volunteers.id]){
+  const savedSelection='list=saved:'+volunteers.id
+  let exported
+  for(const selection of [filter,savedSelection]){
    const response=await h.request('/api/coffer/exports/constituents.csv?'+selection)
    assert.equal(response.status,200)
-   const rows=csv(await response.text())
+   exported=await response.text()
+   const rows=csv(exported)
    assert.deepEqual(rows.map(row=>[row.id,JSON.parse(row.custom_fields)]),[[volunteerId,{membership:'Volunteer'}]])
   }
+  const preview=await h.api('/api/coffer/move-in/preview',{
+   source:'spreadsheet',files:[{name:'constituents.csv',base64:Buffer.from(exported).toString('base64')}],
+   spreadsheet:{name:'Constituent export',recordType:'donor',columns:[{column:'id',field:'donorId'},{column:'name',field:'name'}]},
+  })
+  assert.equal(preview.canApply,true)
+  assert.equal(preview.needsAcceptance,true)
+  const [exportedRow]=csv(exported)
+  assert.deepEqual(Object.fromEntries(preview.unmapped.filter(({value})=>value).map(({column,value})=>[column,value])),
+   Object.fromEntries(Object.entries(exportedRow).filter(([column,value])=>!['id','name'].includes(column)&&value.trim())))
+  const review=await (await h.request('/app/move-in/crm/review?id='+preview.id)).text()
+  assert.match(review, /Columns left out/)
+  assert.match(review, /<td>custom_fields<\/td>/)
   await h.command('tag.category',{name:'Engagement'})
   for(const name of ['board','alumni'])await h.command('tag.define',{name,category:'Engagement'})
   await h.command('custom.set',{key:'membership',recordId:a.id,value:'Unlisted'},{status:400})
@@ -82,6 +97,14 @@ export async function customFieldsJourney(){
   const ownFile=await h.api('/api/coffer/donors/'+a.id+'/data-request',{requestedOn:'2026-10-01',method:'email'})
   assert.ok(!JSON.stringify(ownFile).includes('2039-05-17'),'Confidential-note custom values stay out of the subject file')
   const finalGroups=(await h.get('/api/coffer/reports/custom-fields?field=budget')).groups
-  const lines=await archive(h);await run(async fresh=>{await restore(fresh,lines);assert.deepEqual((await fresh.get('/api/coffer/reports/custom-fields?field=budget')).groups,finalGroups)})
+  const lines=await archive(h)
+  await run(async fresh=>{
+   assert.equal((await fresh.get('/api/coffer/custom-fields')).fields.length,0)
+   await restore(fresh,lines)
+   assert.deepEqual((await fresh.get('/api/coffer/reports/custom-fields?field=budget')).groups,finalGroups)
+   assert.deepEqual((await fresh.get('/api/coffer/lists/'+volunteers.id+'/members')).donorIds,[volunteerId])
+   const restored=csv(await (await fresh.request('/api/coffer/exports/constituents.csv?'+savedSelection)).text())
+   assert.deepEqual(restored.map(row=>[row.id,JSON.parse(row.custom_fields)]),[[volunteerId,{membership:'Volunteer'}]])
+  })
  })
 }
