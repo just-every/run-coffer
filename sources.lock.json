@@ -555,7 +555,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "63c1310424d0959f911317d47ef853e74455506a700ebf3524aaa16d9f825b83",
+      "sha256": "f708c6c5d88f12972dc5fdb088b03e1af408ae74521ae95fe12440078bd46453",
       "executable": false
     },
     "AGENTS.md": {
@@ -571,7 +571,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ff26dfe67e634f9837715ff14000fc66bbb2974502b0fd72fbd78d8525f267fa",
+      "sha256": "96b5c0e0cfcda909835be46b32297de469f39c6e642419e5f3eeb6054928e583",
       "executable": false
     },
     "deploy-demo.json": {
@@ -851,7 +851,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "280b05c53cc9c6ac32cacc1577295dacb61c9eb9474ce147d98d3b3e68f1f787",
+      "sha256": "e0d9f5a32514cdf04ee22dd75e8862815c121ea093d9b00a93ac016e465e4a7e",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -1636,6 +1636,10 @@
     },
     "migrations/core/0194_coffer_shop_refund_holds.sql": {
       "sha256": "f09669fed2b25106c4fe431166b7e5bd34703e599be5e872488224c116e9bdef",
+      "executable": false
+    },
+    "migrations/core/0195_coffer_offline_memberships.sql": {
+      "sha256": "76aabcfa0b4963355281ce1e076ace9098aad4ce1885363a5a163ede944ac458",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -3003,7 +3007,7 @@
       "executable": false
     },
     "src/coffer/acknowledgements.ts": {
-      "sha256": "44f95294979b7a81df147ea39f4a07f4db1f3fe06dd9c0008500c75b6096fb65",
+      "sha256": "1795f14b2752f099a696fa967eab45e4328d149db16d7ae6dfaa41cf19fa3b6e",
       "executable": false
     },
     "src/coffer/acknowledgment-filters.ts": {
@@ -3579,7 +3583,7 @@
       "executable": false
     },
     "src/coffer/donor-merge.ts": {
-      "sha256": "b7451a92d317f30208487ab22970fc056d3d2395cdc4f65496e843369add311a",
+      "sha256": "63c01dcec409a57035b535f2afb64ee85d75b97b0250265ce950b55f55effcf4",
       "executable": false
     },
     "src/coffer/donors.ts": {
@@ -3683,7 +3687,7 @@
       "executable": false
     },
     "src/coffer/gift-list.ts": {
-      "sha256": "801b05c98f6128f0813c2ef04003045a4eced506620a836400799142eea06577",
+      "sha256": "f0027094b2115f31bff9ccad8c6aa4b5fa86a0da3001c75eaf0859c0a6171ac4",
       "executable": false
     },
     "src/coffer/gift-rules.ts": {
@@ -3695,7 +3699,7 @@
       "executable": false
     },
     "src/coffer/gifts.ts": {
-      "sha256": "5d69b6a2b5122d9698005f9d4fa1c8fe0ee828c8b2566fda8f9c82fa92371fce",
+      "sha256": "0f53ca363300a48c04e21b0ec226482554b6ed42f637a312384199b9e8005be0",
       "executable": false
     },
     "src/coffer/giving-summary.ts": {
@@ -3923,7 +3927,7 @@
       "executable": false
     },
     "src/coffer/http.ts": {
-      "sha256": "9e09b8acc0e3f15f9a522157b060868d948403a7f3ab65a0642ffeb325e2e842",
+      "sha256": "537b67bcde019705dc40dca37952a555b049752448fdc24738a60de1920b30e5",
       "executable": false
     },
     "src/coffer/imports/context.ts": {
@@ -4079,15 +4083,19 @@
       "executable": false
     },
     "src/coffer/memberships/http.ts": {
-      "sha256": "99827ae3c2157ceafd2dc48837a51b834954df65521d2be85df808492a2751d6",
+      "sha256": "00f1b657349cdd9e280599ecede97468fc66c91191468c6e78635d10cd28a1a6",
+      "executable": false
+    },
+    "src/coffer/memberships/offline.ts": {
+      "sha256": "9acbc34cc79edfd740fce1d0d39fc15741f0a02872c4f4117d87d940833d80ce",
       "executable": false
     },
     "src/coffer/memberships/service.ts": {
-      "sha256": "ba0f7498377eddffec3699210739e2015de463bc785da3048c52a517b8be51af",
+      "sha256": "cffc4a0f4381fe403a559220ca9517b155ca559f7a31b01c514789379c90ac0c",
       "executable": false
     },
     "src/coffer/memberships/ui.ts": {
-      "sha256": "43b02bce0a6e2ee27bf602c98ccaf4abf2048ca659fd0e92d57dcb397b521889",
+      "sha256": "7399e3e2e68c5a838172e31a5b7243aa35bbe115fda640cd352ef3d4f0ae515d",
       "executable": false
     },
     "src/coffer/merge-facts.ts": {
@@ -4099,7 +4107,7 @@
       "executable": false
     },
     "src/coffer/merge-journal.ts": {
-      "sha256": "ab31ae7fa75be42b25c6f11df00751c42dccce159341532d2bc7996c3d5ec865",
+      "sha256": "2056383b75f12a9c230e51d237380100993c16ab9602305a9372964baa060765",
       "executable": false
     },
     "src/coffer/money.ts": {
@@ -5087,7 +5095,7 @@
       "executable": false
     },
     "src/coffer/ui/letters.ts": {
-      "sha256": "114e0116f7c5eb9edec5833bd0a4aa39c88597de29eefb54203ee34354ebb14b",
+      "sha256": "9d557f2da7611b2d809b09d754756bef6456c60eb1aeb69b93559f7eed8fa18b",
       "executable": false
     },
     "src/coffer/ui/major-gifts.ts": {
@@ -7831,7 +7839,7 @@
       "executable": false
     },
     "tests/giving.test.mjs": {
-      "sha256": "a445d2f459356667377a4e78d92ab25bb6aad73d19f46f309d2d7e92e7da303d",
+      "sha256": "eee2434bcdabc44978efb96d4de1242e8d986400f48c1a68b79d3f9792d2a351",
       "executable": false
     },
     "tests/grants-journey.mjs": {
@@ -7984,6 +7992,10 @@
     },
     "tests/neon-journey.mjs": {
       "sha256": "a607204443ea04ba9054277949e38d9a571db763341f03ca2d1f38de0dc3eb38",
+      "executable": false
+    },
+    "tests/offline-memberships-journey.mjs": {
+      "sha256": "5b524db09914b334d6fcfb1fd9af16736af3a28ec98f10a2174a16415c192a79",
       "executable": false
     },
     "tests/opportunity-journey.mjs": {
@@ -8511,7 +8523,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "ac60934e8e8c6cfe7902cf969dcd4d3961ab0c5b7d1440924fa83dc1a56cd34e",
+      "sha256": "871ee21c726b8260a5132d12cda06c7699adc9aefd769ac975d06900fb00dcc3",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {

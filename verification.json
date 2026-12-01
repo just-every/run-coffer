@@ -16,7 +16,7 @@
         "pnpm run check --profile first-party",
         "node --test tests/ci-shards.test.mjs",
         "node --test scripts/ci/shards.test.mjs",
-        "node scripts/contract-docs.mjs check REPORT-004 DATA-004 MOVE-004 MOVE-010 MOVE-012",
+        "node scripts/contract-docs.mjs check REPORT-004 DATA-004 MOVE-004 MOVE-010 MOVE-012 CAMP-004",
         "node --test --test-name-pattern=\"^MOVE-010: Bloomerang\" tests/move-in.test.mjs"
       ]
     },
@@ -99,7 +99,7 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "COFFER_PEER_BROWSER=.cache/peer COFFER_AUCTION_BROWSER=.cache/auction-results node --test --test-skip-pattern='^(CAMP-001|CAMP-004|GIFT-011|GIVE-003|CAMP-002)' tests/giving.test.mjs"
+        "COFFER_PEER_BROWSER=.cache/peer COFFER_AUCTION_BROWSER=.cache/auction-results node --test --test-skip-pattern='^(CAMP-001|CAMP-004:|GIFT-011|GIVE-003|CAMP-002)' tests/giving.test.mjs"
       ]
     },
     {
@@ -247,7 +247,7 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "COFFER_MEMBERSHIP_BROWSER=.cache/memberships COFFER_PLANS_BROWSER=.cache/recurring-plans COFFER_CAMPAIGN_BROWSER=.cache/campaign COFFER_CAMPAIGN_PAGE_BROWSER=.cache/campaign-page node --test --test-name-pattern='CAMP-001|CAMP-004|GIVE-003' tests/giving.test.mjs"
+        "COFFER_MEMBERSHIP_BROWSER=.cache/memberships COFFER_PLANS_BROWSER=.cache/recurring-plans COFFER_CAMPAIGN_BROWSER=.cache/campaign COFFER_CAMPAIGN_PAGE_BROWSER=.cache/campaign-page node --test --test-name-pattern='CAMP-001|CAMP-004:|GIVE-003' tests/giving.test.mjs"
       ]
     },
     {

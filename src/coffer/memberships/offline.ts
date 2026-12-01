@@ -79,9 +79,9 @@ export async function recordOfflineMembership(c: Context, p: Row, action: 'join'
    ] : [
     guard('NOT EXISTS(SELECT 1 FROM cf_offline_memberships WHERE donor_id=? AND level_id=?)',
      'ALREADY_JOINED', 'This constituent already has an offline membership at this level. Record a renewal instead.', donorId, levelId),
-    sql('INSERT INTO cf_offline_memberships(id,donor_id,level_id,created_at) VALUES(?,?,?,?)', membershipId, donorId, levelId, c.now),
    ]),
    ...gift.statements,
+   ...(previous ? [] : [sql('INSERT INTO cf_offline_memberships(id,donor_id,level_id,created_at) VALUES(?,?,?,?)', membershipId, donorId, levelId, c.now)]),
    sql(`INSERT INTO cf_offline_membership_payments(gift_id,membership_id,sequence,starts_on,expires_on,request_id,request_hash)
     VALUES(?,?,?,?,?,?,?)`, giftId, membershipId, (previous?.sequence ?? 0) + 1, starts, expires, requestId, hash),
    event(c, 'membership.'+action, 'membership', membershipId, donorId, { giftId, levelId, startsOn: starts, expiresOn: expires }),
@@ -97,6 +97,7 @@ export async function recordOfflineMembership(c: Context, p: Row, action: 'join'
 }
 
 export async function offlinePayment(c: Context, giftId: string) {
+ membershipStaff(c)
  const s = await settings(c)
  const payment = await one(c, `
   SELECT p.starts_on,p.expires_on,g.id,g.donor_id,g.amount_cents,g.goods_cents,g.goods_description,g.received_on,g.method,g.reference,
@@ -108,5 +109,6 @@ export async function offlinePayment(c: Context, giftId: string) {
   WHERE p.gift_id=? AND d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=d.id)`,
   s.threshold_cents, id(giftId, 'Membership payment'))
  if (!payment) fail('NOT_FOUND', 'That membership payment is unavailable.', 404)
+ await commit(c, [])
  return { ...payment, receipt_settings_reviewed: Boolean(s.reviewed_at) }
 }

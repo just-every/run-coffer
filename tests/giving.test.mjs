@@ -298,6 +298,11 @@ test('CAMP-004: paid memberships renew once, disclose benefits, reconcile campai
  const {membershipsJourney}=await import('./memberships-journey.mjs');await membershipsJourney()
 })
 
+test('CAMP-004 offline: staff record dues and receipts once per fixed membership term', async()=>{
+ const {offlineMembershipsJourney}=await import('./offline-memberships-journey.mjs')
+ await offlineMembershipsJourney()
+})
+
 test('GIVE-004: hosted ACH stays pending, settles once with actual fees, and returns with owned non-ask follow-up', {timeout:600000}, async()=>{
  const {achCheckoutJourney}=await import('./ach-checkout-journey.mjs');await achCheckoutJourney()
 })

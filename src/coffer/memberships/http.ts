@@ -45,11 +45,12 @@ export async function membershipResponse(request:Request,c:Context,read:()=>Prom
   return api?Response.json(result,{headers:{'cache-control':'no-store'}}):givingRedirect(config?'/app/settings/memberships':membershipsPath)
  }
  if(request.method!=='GET')fail('METHOD','Use the membership form.',405)
+ const paymentId=url.searchParams.get('payment')
+ if(!api&&!config&&paymentId)return page('Membership payment',offlinePaymentPanel(await offlinePayment(c,paymentId)),c.actor,200,membershipsPath)
  const state=await membershipState(c)
  if(api)return Response.json(state,{headers:{'cache-control':'no-store'}})
  if(config)return page('Membership settings',membershipSettings(state,await campaigns(c,true)),c.actor,200,'/app/settings')
- const paymentId=url.searchParams.get('payment'),renewId=url.searchParams.get('renew')
- if(paymentId)return page('Membership payment',offlinePaymentPanel(await offlinePayment(c,paymentId)),c.actor,200,membershipsPath)
+ const renewId=url.searchParams.get('renew')
  const levels=state.levels.filter(l=>l.active&&l.campaign_active)
  if(renewId){
   const membership=state.memberships.find(m=>m.id===renewId&&!m.subscription_id)
