@@ -4,7 +4,7 @@ import { csv } from './csv'
 import { personNames } from './person-names'
 import { reportGiftRecords } from './exports-report'
 import { exportSelection } from './exports-selection'
-import { EXPORT_TYPES, exportRecords, recordJson, type ExportType } from './exports-records'
+import { dashboardGiftRecords, EXPORT_TYPES, exportRecords, recordJson, type ExportType } from './exports-records'
 
 export { EXPORT_TYPES }
 export type { ExportType }
@@ -15,6 +15,32 @@ export function exportType(value: string): ExportType {
  return value as ExportType
 }
 
+/** D1 counts every expansion of a view toward its statement limit. Group the
+ * dashboard ledger once, then count and size the projected rows with windows. */
+function dashboardGiftSnapshot(ledger:string,calendarCurrent:string) {
+ return `WITH gifts AS MATERIALIZED (${dashboardGiftRecords(ledger)}),
+  records AS (
+   SELECT g.donor_id,g.amount_cents,g.identified,
+    CASE WHEN g.identified THEN json_array(${exportRecords.gifts.columns.map(k=>'g.'+k).join(',')}) END AS data,
+    ROW_NUMBER() OVER (PARTITION BY g.donor_id ORDER BY g.id) AS donor_position,
+    ROW_NUMBER() OVER (ORDER BY g.donor_id,g.id) AS output_position
+   FROM gifts g
+  ), metadata AS (
+   SELECT r.data,r.output_position,c.timezone,c.name_defaults,? AS as_of,c.timezone=? AS calendar_current,
+    ${calendarCurrent} AS selection_current,0 AS gift_filtered,NULL AS list_version,NULL AS list_name,NULL AS report_totals,
+    COUNT(r.data) OVER () AS row_count,COALESCE(SUM(length(CAST(r.data AS BLOB))) OVER (),0) AS byte_count,
+    COALESCE(SUM(r.amount_cents) OVER (),0) AS report_cents,
+    SUM(CASE WHEN r.identified=0 THEN r.amount_cents ELSE 0 END) OVER () AS report_excluded_cents,
+    SUM(CASE WHEN r.identified AND r.donor_position=1 THEN 1 ELSE 0 END) OVER () AS member_count,
+    SUM(CASE WHEN r.identified AND r.donor_position=1 THEN
+     (SELECT COUNT(*) FROM cf_donor_notes n WHERE n.donor_id=r.donor_id AND n.confidential=1) ELSE 0 END) OVER () AS withheld
+   FROM cf_settings c LEFT JOIN records r ON 1 WHERE c.id=1
+  ), bounded AS (SELECT *,row_count<=? AND byte_count<=? AS fits FROM metadata)
+  SELECT as_of,timezone,name_defaults,calendar_current,selection_current,gift_filtered,list_version,list_name,report_totals,
+   row_count,byte_count,report_cents,report_excluded_cents,member_count,withheld,CASE WHEN fits THEN data END AS data FROM bounded
+  WHERE COALESCE(output_position,1)=1 OR (fits AND data IS NOT NULL) ORDER BY output_position`
+}
+
 /** There is one data read: membership, records, counts and withheld notes all
  * come from this statement's snapshot, including a saved definition's version.
  * Oversize reads return metadata only, never a silently shortened file. */
@@ -23,7 +49,8 @@ export async function exportSnapshot(c: Context, type: ExportType, url: URL) {
  const s = await exportSelection(c,url), spec = exportRecords[type]
  const reportGifts=s.reportType==='gifts'&&type==='gifts'
  const recordQuery=s.reportType===type&&s.reportRecordQuery?s.reportRecordQuery:reportGifts?reportGiftRecords(spec.query,'report' in s.selection&&s.selection.report==='honor-roll'):s.reportType===type&&type!=='constituents'?`SELECT * FROM (${spec.query}) WHERE id IN(SELECT id FROM report_entries)`:s.giftSelection&&type==='gifts'?`SELECT * FROM (${spec.query}) WHERE (SELECT filtered FROM gift_selection)=0 OR id IN(SELECT id FROM selected_gifts)`:spec.query
- const query = `WITH ${s.ctes}, records AS MATERIALIZED (${recordQuery}),
+ const dashboardLedger=type==='gifts'?s.dashboardGiftLedger:undefined
+ const query = dashboardLedger?dashboardGiftSnapshot(dashboardLedger,s.scoreCurrentSql):`WITH ${s.ctes}, records AS MATERIALIZED (${recordQuery}),
  record_json AS MATERIALIZED (SELECT ${recordJson(type)} AS data FROM records r),
  totals AS (SELECT count(*) AS row_count,COALESCE(SUM(length(CAST(data AS BLOB))),0) AS byte_count FROM record_json),
  metadata AS (SELECT t.*,? AS as_of,c.timezone,c.name_defaults,c.timezone=? AS calendar_current,c.selection_current,
@@ -48,7 +75,10 @@ export async function exportSnapshot(c: Context, type: ExportType, url: URL) {
  const metadata = {source:s.source,listId:s.savedId,listName:meta.list_name??null,listVersion:meta.list_version??null,
   type,selection,reportCents:meta.report_cents??null,reportTotals:meta.report_totals?JSON.parse(meta.report_totals):null,reportExcludedCents:meta.report_excluded_cents??null,rowCount:Number(meta.row_count),memberCount:Number(meta.member_count),asOf:meta.as_of,timezone:meta.timezone,withheld}
  if (meta.row_count>MAX_ROWS || meta.byte_count>MAX_BYTES) fail('EXPORT_TOO_LARGE',`This export contains ${meta.row_count} rows and is too large for one request. Narrow the list.`,413,metadata)
- const rows: Row[] = result.filter(r=>r.data!==null).map(r=>JSON.parse(r.data))
+ const rows: Row[] = result.filter(r=>r.data!==null).map(r=>{
+  const record=JSON.parse(r.data)
+  return dashboardLedger?Object.fromEntries(spec.columns.map((key,i)=>[key,record[i]])):record
+ })
  if(type==='constituents') for (const row of rows) {
   const names=personNames({...row,name_defaults:meta.name_defaults})
   row.computed_informal_salutation=names.informal;row.computed_formal_salutation=names.formal;row.computed_envelope_name=names.envelope

@@ -446,8 +446,8 @@ async function dashboardCohortExports(h,{member,admin}){
  const person=await donor(h,'synthetic-coffer-dashboard-cohort')
  const fund='Community Programs & Outreach',otherFund='Youth Fund'
  const gift=(amount,receivedOn,extra={fund})=>command('gift.record',{donorId:person.id,amount,receivedOn,method:'check',goods:'none',...extra})
- const acknowledge=(giftId,method='letter')=>command('gift.acknowledge',{
-  giftId,version:0,acknowledgedOn:'2025-06-30',method,notes:'Thanked the donor for their contribution.',
+ const acknowledge=(giftId,method='letter',acknowledgedOn='2025-06-30')=>command('gift.acknowledge',{
+  giftId,version:0,acknowledgedOn,method,notes:'Thanked the donor for their contribution.',
  })
  const reverse=(giftId,reversedOn)=>command('gift.reverse',{giftId,reversedOn,reason:'Returned contribution'})
  const split=await gift('5.55','2025-06-29',{allocations:[{fund,amountCents:251},{fund:otherFund,amountCents:304}]})
@@ -463,6 +463,8 @@ async function dashboardCohortExports(h,{member,admin}){
  }
  await gift('2.01','2025-06-30')
  await acknowledge((await gift('3.01','2025-06-30')).id,'handwritten note')
+ await acknowledge((await gift('4.01','2025-06-29')).id,'letter','2025-06-29')
+ await acknowledge((await gift('5.01','2025-06-30')).id,'letter','2025-07-01')
  // The donor is retained the following fiscal year through a gift outside both filters.
  await gift('9.01','2025-07-01',{fund:otherFund})
  const cases=[
@@ -473,11 +475,11 @@ async function dashboardCohortExports(h,{member,admin}){
   const filters={ackStatus:'acknowledged',ackMethod:'letter',ackFrom:'2025-06-30',ackThrough:'2025-06-30'}
   const query=new URLSearchParams({...input,dimension:'fund',key:fund,...filters})
   const path='/api/coffer/reports/dashboard/entries?'+query
-  const first=await get(path),second=await get(path+'&page=1')
-  assert.deepEqual([first.entries.length,first.more,second.entries.length,second.more],[50,true,3,false])
+  const first=await get(path),second=await get(path+'&page=1'),pastEnd=await get(path+'&page=2')
+  assert.deepEqual([first,second,pastEnd].map(page=>[page.entries.length,page.more]),[[50,true],[3,false],[0,false]])
   const entries=[...first.entries,...second.entries]
   const total=50*101+251
-  for(const page of [first,second])assert.deepEqual([String(page.year),page.period,page.cohort,page.key,page.filters,page.count,page.totalCents],
+  for(const page of [first,second,pastEnd])assert.deepEqual([String(page.year),page.period,page.cohort,page.key,page.filters,page.count,page.totalCents],
    [input.year,input.period,input.cohort,fund,filters,53,total])
   assert.deepEqual(entries.map(e=>[e.gift_id,e.amount_cents]).sort(),
    [[split.id,251],[reversed.id,177],[reversed.id,-177],...regular.map(id=>[id,101])].sort())
@@ -511,11 +513,32 @@ async function dashboardCohortExports(h,{member,admin}){
   const memberPage=await h.request('/app/reports/dashboard?'+query+'&view=entries',{as:member.cookie,headers})
   assert.equal(memberPage.status,200)
   assert.doesNotMatch(await memberPage.text(),/Download gifts CSV/)
-  Object.assign(input,{filters,fund})
+  Object.assign(input,{filters,fund,expectedCsv:file.body})
  }
  const adjustmentQuery=new URLSearchParams({report:'dashboard-money',year:'2025',cohort:'retained',fund})
  await reverse(split.id,'2025-07-01')
  const adjustment=await download(h,'gifts',adjustmentQuery)
  assert.deepEqual(adjustment.rows.map(r=>[r.id,r.amount_cents]),[[split.id,'-251']])
+ await run(async other=>{
+  const path='/api/coffer/exports/gifts.csv?'+adjustmentQuery
+  await other.get(path,{as:h.owner,headers,status:401})
+  assert.deepEqual((await download(other,'gifts',adjustmentQuery)).rows,[])
+
+  const name='dashboard-gifts.csv',body=cases[0].expectedCsv
+  const columns=Object.entries({id:'giftId',donor_id:'donorId',kind:'type',received_on:'date',method:'method'})
+   .map(([column,field])=>({column,field}))
+  const preview=await other.api('/api/coffer/move-in/preview',{
+   source:'spreadsheet',spreadsheet:{name:'Dashboard gift review',recordType:'gift',columns},
+   files:[{name,base64:Buffer.from(body).toString('base64')}],
+  },{headers})
+  assert.equal(preview.canApply,false)
+  assert.equal(preview.needsAcceptance,true)
+  assert.ok(preview.diagnostics.some(d=>d.code==='AMOUNT'))
+  const rows=parseCsv(body),mapped=new Set(columns.map(c=>c.column))
+  for(const column of Object.keys(rows[0]).filter(key=>!mapped.has(key))){
+   const count=rows.filter(row=>row[column]!=='').length
+   assert.equal(preview.unmapped.filter(c=>c.file===name&&c.column===column).length,count,column)
+  }
+ })
  return cases
 }

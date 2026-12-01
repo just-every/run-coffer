@@ -44,5 +44,6 @@ export async function dashboardExportSelection(c:Context,url:URL) {
   moneyUrl.searchParams.set('key','')
  }
  const source=await dashboardMoneySelection(c,moneyUrl,scope)
- return selectedReport(c,'dashboard','gifts',{...source,timezone:scope.timezone,current,parameters:{...source.parameters,metric}})
+ const output=await selectedReport(c,'dashboard','gifts',{...source,timezone:scope.timezone,current,parameters:{...source.parameters,metric}})
+ return {...output,dashboardGiftLedger:source.query}
 }

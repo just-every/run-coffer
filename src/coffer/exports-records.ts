@@ -20,6 +20,15 @@ const customValues=(kind:string,record:string)=>`(SELECT json_group_object(v.fie
 
 const netGift = `CASE WHEN EXISTS(SELECT 1 FROM cf_gifts r WHERE r.reverses=g.id) THEN 0
  ELSE g.amount_cents+COALESCE((SELECT SUM(p.contribution_cents) FROM cf_payment_entries p WHERE p.gift_id=g.id),0) END`
+const grossGift = 'COALESCE(ir.gross_cents,g.amount_cents)'
+const liveAllocations = `(SELECT json_group_array(json_object('fund',a.fund,'campaign_id',a.campaign_id,'amount_cents',a.amount_cents,
+   'net_cents',COALESCE((SELECT SUM(f.amount_cents) FROM cf_fund_ledger f WHERE f.gift_id=g.id AND f.position=a.position),0)))
+   FROM (SELECT * FROM cf_gift_allocations WHERE gift_id=g.id ORDER BY position) a)`
+const monetaryGiftColumns = (net:string,allocations:string) => `g.id,g.donor_id,'gift' AS kind,g.received_on,${net} AS amount_cents,
+  ${grossGift} AS gross_cents,${net}-${grossGift} AS adjustment_cents,COALESCE(ir.refunded_cents,0) AS refunded_cents,
+  NULL AS stated_value_cents,NULL AS description,NULL AS quantity,g.fund,
+  (SELECT campaign_id FROM cf_campaign_gifts WHERE gift_id=g.id) AS campaign_id,
+  ${allocations} AS allocations,g.method,g.pledge_id,g.created_at,${customValues('gift','g.id')} AS custom_fields`
 const pledgePaid = `COALESCE((SELECT SUM(g.amount_cents-CASE WHEN g.kind='reversal' THEN -1 ELSE 1 END*
  COALESCE((SELECT SUM(a.amount_cents) FROM cf_pledge_active_allocations a WHERE a.gift_id=COALESCE(g.reverses,g.id)),0))
  FROM cf_monetary_contributions g WHERE g.pledge_id=p.id),0)+
@@ -29,15 +38,7 @@ export const exportRecords: Record<ExportType, RecordSpec> = {
  constituents: {columns:[...constituentColumns,'contact_points','custom_fields','tags','solicitation_restrictions','computed_informal_salutation','computed_formal_salutation','computed_envelope_name'],
   query:`SELECT ${constituentColumns.map(k=>`d.${k}`).join(',')},(SELECT json_group_array(json_object('id',p.id,'kind',p.kind,'type',p.type,'value',p.value,'primary',p.is_primary,'starts_on',p.starts_on,'ends_on',p.ends_on,'version',p.version,'source',p.source,'source_on',p.source_on)) FROM cf_contact_points p WHERE p.donor_id=d.id AND p.active=1) AS contact_points,(SELECT json_group_object(v.field_key,json(v.value)) FROM cf_custom_values v JOIN cf_custom_fields f ON f.key=v.field_key WHERE f.kind='constituent' AND v.record_id=d.id) AS custom_fields,(SELECT json_group_array(tag) FROM cf_donor_tags WHERE donor_id=d.id) AS tags,(SELECT json_group_array(json_object('original_donor_id',s.donor_id,'type',s.type,'starts_on',s.starts_on,'ends_on',s.ends_on,'channels',json(s.channels),'max_asks',s.max_asks,'period',s.period,'source',s.source,'source_on',s.source_on,'version',s.version)) FROM cf_solicitation s WHERE s.type<>'none' AND (s.donor_id=d.id OR EXISTS(SELECT 1 FROM cf_donor_merges sm WHERE sm.donor_id=s.donor_id AND sm.into_id=d.id))) AS solicitation_restrictions,NULL AS computed_informal_salutation,NULL AS computed_formal_salutation,NULL AS computed_envelope_name
    FROM cf_donors d JOIN members m ON m.id=d.id`},
- gifts: {columns:giftColumns,query:`SELECT g.id,g.donor_id,'gift' AS kind,g.received_on,${netGift} AS amount_cents,
-  COALESCE(ir.gross_cents,g.amount_cents) AS gross_cents,
-  ${netGift}-COALESCE(ir.gross_cents,g.amount_cents) AS adjustment_cents,COALESCE(ir.refunded_cents,0) AS refunded_cents,
-  NULL AS stated_value_cents,NULL AS description,NULL AS quantity,g.fund,
-  (SELECT campaign_id FROM cf_campaign_gifts WHERE gift_id=g.id) AS campaign_id,
-  (SELECT json_group_array(json_object('fund',a.fund,'campaign_id',a.campaign_id,'amount_cents',a.amount_cents,
-   'net_cents',COALESCE((SELECT SUM(f.amount_cents) FROM cf_fund_ledger f WHERE f.gift_id=g.id AND f.position=a.position),0)))
-   FROM (SELECT * FROM cf_gift_allocations WHERE gift_id=g.id ORDER BY position) a) AS allocations,
-  g.method,g.pledge_id,g.created_at,${customValues('gift','g.id')} AS custom_fields FROM cf_gifts g JOIN members m ON m.id=g.donor_id
+ gifts: {columns:giftColumns,query:`SELECT ${monetaryGiftColumns(netGift,liveAllocations)} FROM cf_gifts g JOIN members m ON m.id=g.donor_id
   LEFT JOIN cf_import_refunds ir ON ir.gift_id=g.id WHERE g.kind='gift'
   UNION ALL SELECT g.id,g.donor_id,'in_kind',g.received_on,0,0,0,0,g.stated_value_cents,g.description,g.quantity,g.fund,
    NULL,'[]','in_kind',NULL,g.created_at,${customValues('gift','g.id')} FROM cf_in_kind_current g JOIN members m ON m.id=g.donor_id`},
@@ -60,8 +61,7 @@ export const exportRecords: Record<ExportType, RecordSpec> = {
 
 export const recordJson = (type: ExportType) => `json_object(${exportRecords[type].columns.flatMap(k=>[`'${k}'`,`r.${k}`]).join(',')})`
 
-const giftQuery=exportRecords.gifts.query
-exportRecords.gifts.query=`SELECT gr.*,
+const withGiftAcknowledgment = (query:string) => `SELECT gr.*,
  COALESCE(ga.status,CASE WHEN EXISTS(SELECT 1 FROM cf_prior_acknowledgements ap WHERE ap.gift_id=gr.id) THEN 'acknowledged' ELSE 'not acknowledged' END) AS acknowledgment_status,
  ga.acknowledged_on,ga.method AS acknowledgment_method,
  CASE WHEN ga.letter_id IS NOT NULL THEN json_object('kind','letter','id',ga.letter_id,'batchId',ga.batch_id)
@@ -69,4 +69,18 @@ exportRecords.gifts.query=`SELECT gr.*,
  WHEN ga.interaction_id IS NOT NULL THEN json_object('kind','interaction','id',ga.interaction_id)
  WHEN ga.note_id IS NOT NULL THEN json_object('kind','note','id',ga.note_id)
  WHEN ga.source_reference IS NOT NULL THEN json_object('kind','source','id',ga.source_reference) ELSE NULL END AS acknowledgment_link
- FROM (${giftQuery}) gr LEFT JOIN cf_gift_acknowledgments ga ON ga.gift_id=gr.id`
+ FROM (${query}) gr LEFT JOIN cf_gift_acknowledgments ga ON ga.gift_id=gr.id`
+
+exportRecords.gifts.query=withGiftAcknowledgment(exportRecords.gifts.query)
+
+export function dashboardGiftRecords(ledgerQuery:string) {
+ return withGiftAcknowledgment(`WITH allocations AS (
+  SELECT gift_id,fund,campaign_id,donor_name IS NOT NULL AS identified,SUM(amount_cents) AS cents
+  FROM (${ledgerQuery}) GROUP BY gift_id,fund,campaign_id,identified ORDER BY fund,campaign_id
+ ), gifts AS (
+  SELECT gift_id,identified,SUM(cents) AS net,
+   json_group_array(json_object('fund',fund,'campaign_id',campaign_id,'amount_cents',cents,'net_cents',cents)) AS allocations
+  FROM allocations GROUP BY gift_id,identified
+ ) SELECT ${monetaryGiftColumns('s.net','s.allocations')},s.identified
+ FROM gifts s JOIN cf_gifts g ON g.id=s.gift_id LEFT JOIN cf_import_refunds ir ON ir.gift_id=g.id`)
+}

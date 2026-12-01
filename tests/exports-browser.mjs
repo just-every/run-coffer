@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {mkdir} from 'node:fs/promises'
+import {mkdir,readFile} from 'node:fs/promises'
 import {withBrowserWorker} from './browser-worker.mjs'
 
 export async function exportsBrowser(h,{listId,headers},directory){
@@ -80,7 +80,7 @@ export async function reportExportsBrowser(h,{headers,query,cohortCases},directo
    const taxFile=await taxPending;assert.match(taxFile.suggestedFilename(),/report-tax.*report-records/);assert.equal(await taxFile.failure(),null)
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    await page.screenshot({path:`${directory}/report-export-selection-${width}.png`,fullPage:true})
-   for(const {year,cohort,period,filters,fund} of cohortCases){
+   for(const {year,cohort,period,filters,fund,expectedCsv} of cohortCases){
     await page.goto(origin+'/app/reports/dashboard?'+new URLSearchParams({year,...filters}))
     await page.locator(`a[href*="cohort=${cohort}"]`).click()
     await page.getByRole('heading',{name:'Dashboard ledger entries',exact:true}).waitFor()
@@ -103,6 +103,7 @@ export async function reportExportsBrowser(h,{headers,query,cohortCases},directo
     const cohortFile=await cohortPending
     assert.match(cohortFile.suggestedFilename(),/report-dashboard.*report-records/)
     assert.equal(await cohortFile.failure(),null)
+    assert.equal(await readFile(await cohortFile.path(),'utf8'),expectedCsv)
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     await page.screenshot({path:`${directory}/DATA-004-dashboard-${cohort}-${width}.png`,fullPage:true})
     await page.getByRole('link',{name:'Previous',exact:true}).click()

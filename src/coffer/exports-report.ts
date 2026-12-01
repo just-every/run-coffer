@@ -36,7 +36,7 @@ export async function reportSelection(c:Context,url:URL):Promise<ExportSelection
     report_allocations AS MATERIALIZED (${report==='custom-fields'?'SELECT f.* FROM cf_fund_ledger f WHERE f.id IN(SELECT id FROM report_entries)':'SELECT * FROM report_entries'}),
     members AS MATERIALIZED (SELECT DISTINCT d.id FROM report_entries r JOIN cf_donors d ON d.id=r.donor_id
      WHERE d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id))`,
-   params:s.params,selection:{source:'report',report,parameters:s.filters},reportType:'gifts' as const}
+   params:s.params,selection:{source:'report',report,parameters:s.filters},reportType:'gifts' as const,dashboardGiftLedger:dashboard?.query}
  }
  fail('INPUT','Choose a supported report export.',400)
 }

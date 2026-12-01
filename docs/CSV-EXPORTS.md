@@ -176,6 +176,14 @@ and the acknowledgment filters from the dashboard. Cohort membership uses
 organization-wide fiscal giving. The selected fund and acknowledgment filters
 apply to the ledger entries. Each gift appears once, with signed net cents and
 allocations from the selected entries, including any refunds and reversals.
+The top-level `fund` and `campaign_id` describe the original gift. Use
+`allocations` for the fund and campaign amounts in the selected period.
+
+Report gift CSVs are for reconciliation. Their signed, integer-cent amounts
+and JSON allocations differ from the spreadsheet importer's positive dollar
+amounts and mapped fields. Spreadsheet preview lists populated columns left out
+of the mapping. To restore Coffer records into another installation, use the
+[installation archive](backup.md).
 
 
 Retention exports accept the native report's period and scopes plus `cohort`:

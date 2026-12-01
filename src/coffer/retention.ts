@@ -19,26 +19,37 @@ const summarize = (rows: Pick<RetentionRow, 'priorCents' | 'currentCents'>[]) =>
  currentCents: rows.reduce((sum, row) => sum + row.currentCents, 0),
 })
 
+type RetentionScope = Awaited<ReturnType<typeof retentionScope>>
+
+function retentionPeriods(scope:RetentionScope) {
+ const {fund,campaignId}=scope
+ // Across all funds, split allocations sum to the signed contribution.
+ const ledger=fund||campaignId?'cf_fund_ledger':'cf_monetary_contributions'
+ const filter=fund||campaignId?'AND (? IS NULL OR fund=?) AND (? IS NULL OR campaign_id=?)':''
+ const filters=fund||campaignId?[fund,fund,campaignId,campaignId]:[]
+ return {query:`SELECT donor_id,SUM(CASE WHEN year=? THEN cents ELSE 0 END) AS currentCents,
+   SUM(CASE WHEN year=? THEN cents ELSE 0 END) AS priorCents,
+   COALESCE(MAX(CASE WHEN year<? THEN cents END),0) AS earlierCents
+  FROM (SELECT donor_id,CAST(substr(received_on,1,4) AS INTEGER)-CASE WHEN substr(received_on,6)<? THEN 1 ELSE 0 END AS year,
+   SUM(amount_cents) AS cents FROM ${ledger} WHERE received_on<=? ${filter} GROUP BY donor_id,year)
+  GROUP BY donor_id HAVING MAX(year)>=?`,params:[scope.year,scope.priorYear,scope.priorYear,scope.monthDay,scope.end,...filters,scope.priorYear]}
+}
+
+export function organizationRetentionCohorts(scope:RetentionScope) {
+ const periods=retentionPeriods(scope)
+ return {query:`SELECT donor_id AS donorId,${retentionKindSql} AS kind FROM (${periods.query})`,params:periods.params}
+}
+
 /** Net contributions are attributed to their ledger dates, including refunds
  * and reversals. Fees and soft credits are not donor contributions. */
-export function retentionRecordSelection(scope:Awaited<ReturnType<typeof retentionScope>>) {
- const {start,priorStart,end,donorSql,donorParams,fund,campaignId}=scope
- const ledgerSql = `(? IS NULL OR fund=?) AND (? IS NULL OR campaign_id=?)`
- const ledgerParams = [fund,fund,campaignId,campaignId]
- return {query:`WITH ledger AS (SELECT * FROM cf_fund_ledger WHERE ${ledgerSql}), annual AS (
-   SELECT donor_id,CAST(substr(received_on,1,4) AS INTEGER)-CASE WHEN substr(received_on,6)<'${scope.monthDay}' THEN 1 ELSE 0 END AS year,SUM(amount_cents) AS cents
-   FROM ledger WHERE received_on<? GROUP BY donor_id,year
-  ), periods AS (
-   SELECT donor_id,SUM(CASE WHEN received_on>=? AND received_on<? THEN amount_cents ELSE 0 END) AS priorCents,
-    SUM(CASE WHEN received_on>=? THEN amount_cents ELSE 0 END) AS currentCents
-   FROM ledger WHERE received_on>=? AND received_on<=? GROUP BY donor_id
-  ), last_gifts AS (
+export function retentionRecordSelection(scope:RetentionScope) {
+ const {end,donorSql,donorParams}=scope, periods=retentionPeriods(scope)
+ return {query:`WITH periods AS (${periods.query}), last_gifts AS (
    SELECT donor_id,MAX(received_on) AS lastGift FROM cf_gift_balances WHERE net_cents>0 AND received_on<=? GROUP BY donor_id
-  ) SELECT d.id AS donorId,d.name,p.priorCents,p.currentCents,g.lastGift,
-   COALESCE((SELECT MAX(cents) FROM annual a WHERE a.donor_id=d.id),0) AS earlierCents
+  ) SELECT d.id AS donorId,d.name,p.priorCents,p.currentCents,g.lastGift,p.earlierCents
   FROM periods p JOIN cf_donors d ON d.id=p.donor_id LEFT JOIN cf_households h ON h.id=d.household_id LEFT JOIN last_gifts g ON g.donor_id=d.id
   WHERE ${donorSql} AND d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id)
-  ORDER BY lower(d.name),d.id`,params:[...ledgerParams,priorStart, priorStart, start, start, priorStart, end, end,...donorParams]}
+  ORDER BY lower(d.name),d.id`,params:[...periods.params,end,...donorParams]}
 }
 
 export function retentionMetricSelection(scope:Awaited<ReturnType<typeof retentionScope>>,metric:'recognition'|'excluded'|'ledger') {
