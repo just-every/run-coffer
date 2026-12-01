@@ -25,13 +25,17 @@ export function automationRecords(c: Context, column: string) {
 export function automationAllows(c: Context, donorId: string) {
  return !automated(c) || c.automation.donor_ids === null || JSON.parse(c.automation.donor_ids).includes(donorId)
 }
-export async function claimAutomation(c: Context, command: string, count = 1, donorId: string | null = null) {
- if (!automated(c)) return
+export async function automationClaim(c: Context, command: string, count = 1, donorId: string | null = null) {
+ if (!automated(c)) return []
  if (!JSON.parse(c.automation.commands).includes(command) || (donorId && !automationAllows(c,donorId))) fail('GRANT_SCOPE','This automation grant does not allow this action.',403)
  const g=c.automation,day=today((await settings(c)).timezone,new Date(c.now))
- await commit(c,[guard('COALESCE((SELECT reserved FROM cf_automation_usage WHERE grant_id=? AND day=?),0)+?<=?','DAILY_LIMIT','The automation grant daily limit is reached.',g.id,day,count,g.daily_limit),
+ return [guard('COALESCE((SELECT reserved FROM cf_automation_usage WHERE grant_id=? AND day=?),0)+?<=?','DAILY_LIMIT','The automation grant daily limit is reached.',g.id,day,count,g.daily_limit),
   sql('INSERT INTO cf_automation_usage VALUES(?,?,?) ON CONFLICT(grant_id,day) DO UPDATE SET reserved=reserved+excluded.reserved',g.id,day,count),
-  event(c,'automation.claim','automation_grant',g.id,donorId,{grantId:'automation:'+g.id,grantVersion:g.version,command,count,day})])
+  event(c,'automation.claim','automation_grant',g.id,donorId,{grantId:'automation:'+g.id,grantVersion:g.version,command,count,day})]
+}
+export async function claimAutomation(c: Context, command: string, count = 1, donorId: string | null = null) {
+ if (!automated(c)) return
+ await commit(c,await automationClaim(c,command,count,donorId))
 }
 export async function automationGrants(c: Context) {
  if(!manager(c.actor))fail('FORBIDDEN','Only an owner or admin manages background grants.',403)

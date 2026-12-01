@@ -1638,6 +1638,10 @@
       "sha256": "f09669fed2b25106c4fe431166b7e5bd34703e599be5e872488224c116e9bdef",
       "executable": false
     },
+    "migrations/core/0195_coffer_annual_progress.sql": {
+      "sha256": "d9847d883cab4fd272aeecaa6162e44d12442d35c7e0554f2bd87529a2f9a228",
+      "executable": false
+    },
     "ONBOARDING.md": {
       "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
       "executable": false
@@ -3227,7 +3231,7 @@
       "executable": false
     },
     "src/coffer/annual-scheduler.ts": {
-      "sha256": "eabdf6598ac9fd17dbae753486a1e869bea90211925036ea9ce8f7390b855966",
+      "sha256": "14af93c5e81c35de5cd193a7ed54bd1f4440945e05961cc2c52ae17deedfe83f",
       "executable": false
     },
     "src/coffer/api/custody.ts": {
@@ -3327,7 +3331,7 @@
       "executable": false
     },
     "src/coffer/automation-grants.ts": {
-      "sha256": "df01f1a799edc3ac92adef221449d777ae50ccc4b3cf675cb50a35f3d8d6145a",
+      "sha256": "e9cce2cbd5254b4c40bdedd7a1bd1a5595f24b5b113fab4db81caeac86550ed7",
       "executable": false
     },
     "src/coffer/calendars/bookings.ts": {
@@ -5295,7 +5299,7 @@
       "executable": false
     },
     "src/coffer/year-end.ts": {
-      "sha256": "e8d1dc82b151ee0b431d2407daecd70d6fcf7a8b5b362b8b38d8c1def7ade651",
+      "sha256": "9a69d907897fb703b3ff098db6d6b59eec0821bae960e1ffa497519427ec2c40",
       "executable": false
     },
     "src/demo.ts": {
