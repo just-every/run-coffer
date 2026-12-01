@@ -1,8 +1,8 @@
-DONOR_ID,FIRST_NAME,MIDDLE_NAME,LAST_NAME,SUFFIX,ORG_REC,EMAIL,HOME_PHONE,ADDRESS,ADDRESS2,CITY,STATE,ZIP,COUNTRY
-00128,María,Isabel,de la Cruz,,N,MARIA@example.test,617-555-0128,42 Maple Street,Unit 2,Boston,MA,02118,United States
-00129,Jo,,Nguyễn,,N,,,42 Maple Street,Unit 2,Boston,MA,02118,United States
-00130,,,"López Foundation, Inc.",,Y,grants@example.test,617-555-0130,42 Maple Street,Unit 2,Boston,MA,02118,United States
-00131,Elias,,O’Neill,Jr.,N,elias@example.test,,17 Spring Way,,Providence,RI,02903,United States
-00132,Rina,,Patel,,N,,,,,,,,
-00133,Avery,,Washington,,N,avery@example.test,,,,,,,
-00129,Jo,,Nguyễn,,N,,,42 Maple Street,Unit 2,Boston,MA,02118,United States
+DONOR_ID,FIRST_NAME,MIDDLE_NAME,LAST_NAME,SUFFIX,ORG_REC,EMAIL,HOME_PHONE,ADDRESS,ADDRESS2,CITY,STATE,ZIP,COUNTRY,NOMAIL,NO_EMAIL
+00128,María,Isabel,de la Cruz,,N,MARIA@example.test,617-555-0128,42 Maple Street,Unit 2,Boston,MA,02118,United States,Y,Y
+00129,Jo,,Nguyễn,,N,,,42 Maple Street,Unit 2,Boston,MA,02118,United States,,
+00130,,,"López Foundation, Inc.",,Y,grants@example.test,617-555-0130,42 Maple Street,Unit 2,Boston,MA,02118,United States,,
+00131,Elias,,O’Neill,Jr.,N,elias@example.test,,17 Spring Way,,Providence,RI,02903,United States,N,N
+00132,Rina,,Patel,,N,,,,,,,,,,
+00133,Avery,,Washington,,N,avery@example.test,,,,,,,,,
+00129,Jo,,Nguyễn,,N,,,42 Maple Street,Unit 2,Boston,MA,02118,United States,,

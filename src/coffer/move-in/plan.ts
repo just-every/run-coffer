@@ -70,6 +70,10 @@ export async function planImport(c: Context, parsed: ParsedImport, { preview = f
   // A donor's household is inferred from the whole file set, so it is not part of the donor's own details.
   const key = await sourceKey(entity.externalId), {location:_,customValues:_custom,sourceObject:_sourceObject,householdKey:_h,householdName:_n,expectedNativeId:_expected,...payload} = entity as typeof entity & {sourceObject?:string;householdKey?:string;householdName?:string;expectedNativeId?:string}
   const hash = await contentHash(payload), previous = existing.get(`${kind}:${key}`)
+  if (source === 'donorperfect' && (kind === 'gift' || kind === 'pledge' || kind === 'softCredit')) {
+   const other = ['gift', 'pledge', 'softCredit'].find(type => type !== kind && existing.has(`${type}:${key}`))
+   if (other) diagnostic(`DonorPerfect Gift ID ${entity.externalId} already belongs to a different transaction type in Coffer. Check its Record Type in DonorPerfect before importing.`, entity.location, 'error', 'DUPLICATE_ID', 'Gift ID')
+  }
   if (previous) {
    // A later file (another year's gifts) finds the donors and households an earlier move-in brought, by the CRM's own ID.
    if (previous.snapshot === null) diagnostic(`${label[kind]} ${entity.externalId} was erased from Coffer after an earlier move-in. Remove this row and rows linked to it from the exports; erased records cannot be restored.`,entity.location)

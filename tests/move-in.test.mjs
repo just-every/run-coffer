@@ -187,13 +187,14 @@ test('DonorPerfect Listings: reviewed CSV history, replay and installation isola
  const textFile = (name,text)=>({name,base64:Buffer.from(text).toString('base64')})
  const withTransactions = text=>({...original,files:[original.files.find(f=>f!==giftFile),textFile(giftFile.name,text)]})
  const input = withTransactions(corrected)
+ const acceptedReason = 'Keep soft-credit details in the source export.'
  const donorList = '/api/coffer/donors'
  const journal = id=>`${endpoint}/journal?id=${id}`
  const page = await h.request('/app/move-in/crm')
  assert.equal(page.status,200)
  const html = await page.text()
  assert.match(html,/<option value="donorperfect">DonorPerfect<\/option>/)
- assert.match(html,/move-in-crm#donorperfect/)
+ assert.match(html,/<summary>Export from DonorPerfect<\/summary>[\s\S]*?<strong>Main\/Bio Data<\/strong>[\s\S]*?<strong>Gift\/Pledge Transactions<\/strong>/)
 
  const member = await h.person('move-in-member@example.test')
  await post(h,'preview',input,{as:member.cookie,status:403})
@@ -209,10 +210,11 @@ test('DonorPerfect Listings: reviewed CSV history, replay and installation isola
   .replace('000905,00128','000905,00999')
   .replace('000910,00128,G,01/19/2026,50.00,,EFT,LIB,WIN26,ACCESS,First pledge payment,000950','000910,00128,G,01/19/2026,50.00,,EFT,LIB,WIN26,ACCESS,First pledge payment,')
   .replace('N,USD,Elias O’Neill','N,CAD,Elias O’Neill')
+  .replace('25.00,N,check-42','25.00,Y,check-42')
   + '000960,00130,M,2/9/2026,500.00,,,,,,,,,,USD,\r\n'
  const blocked = await post(h,'preview',withTransactions(invalid))
  assert.equal(blocked.canApply,false)
- for(const code of ['DATE','NONCASH_GIFT','MISSING_REFERENCE','PLEDGE_ID','CURRENCY','ROW_TYPE']) {
+ for(const code of ['DATE','NONCASH_GIFT','MISSING_REFERENCE','PLEDGE_ID','CURRENCY','ROW_TYPE','EXCLUDED_GIFT']) {
   assert.ok(blocked.diagnostics.some(d=>d.code===code && d.file===giftFile.name && d.row>1),JSON.stringify(blocked.diagnostics))
  }
  assert.ok(blocked.diagnostics.some(d=>d.code==='DUPLICATE_ID' && d.message.includes('000950')))
@@ -228,14 +230,23 @@ test('DonorPerfect Listings: reviewed CSV history, replay and installation isola
  const preview = await post(h,'preview',input)
  assert.equal(reviewUrl,`/app/move-in/crm/review?id=${preview.id}`)
  assert.equal(preview.canApply,true,JSON.stringify(preview.diagnostics))
- assert.equal(preview.needsAcceptance,false,JSON.stringify(preview.unmapped))
+ assert.equal(preview.needsAcceptance,true)
+ assert.ok(preview.unmapped.some(u=>u.file===giftFile.name && u.column==='GIFT_NARRATIVE' && u.value==='Board member led the introduction'))
+ assert.ok(preview.unmapped.some(u=>u.file===giftFile.name && u.column==='GIFT_DATE' && u.row===15))
+ const review = await h.request(reviewUrl)
+ const reviewHtml = await review.text()
+ assert.equal(review.status,200)
+ assert.match(reviewHtml,/Columns left out[\s\S]*Board member led the introduction/)
+ assert.match(reviewHtml,/00128 · mail: withdrawn · source date unknown/)
  assert.deepEqual([preview.counts.donors,preview.counts.gifts,preview.counts.pledges,preview.counts.softCredits],[6,12,1,1])
  assert.equal(preview.sourceTotals.amountCents,229051)
  assert.ok(preview.reconciliation.every(row=>row.matches))
  assert.equal((await h.get(donorList)).total,0)
+ const refusedLoss = await post(h,'apply',{id:preview.id,fingerprint:preview.fingerprint},{status:409})
+ assert.equal(refusedLoss.error,'MOVE_IN_TOTALS')
 
  const applied = await h.request('/app/move-in/crm/apply',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},
-  raw:new URLSearchParams({id:preview.id,fingerprint:preview.fingerprint,confirm:'yes'}).toString()})
+  raw:new URLSearchParams({id:preview.id,fingerprint:preview.fingerprint,confirm:'yes',acceptedReason}).toString()})
  assert.equal(applied.status,303,await applied.text())
  assert.equal(applied.headers.get('location'),`/app/move-in/crm/journal?id=${preview.id}`)
  const appliedJob = (await h.get(journal(preview.id))).job
@@ -248,9 +259,14 @@ test('DonorPerfect Listings: reviewed CSV history, replay and installation isola
  const elias = people.find(d=>d.name==='Elias O’Neill Jr.')
  assert.equal(people.length,6)
  const history = await h.get(`${donorList}/${maria.id}`)
- const gift = history.gifts.find(g=>g.reference==='donorperfect:000901')
+ const gift = history.gifts.find(g=>g.reference==='donorperfect:000901 / check-42')
  assert.deepEqual([maria.email,history.donor.postal_code,history.donor.address_line2],['maria@example.test','02118','Unit 2'])
  assert.deepEqual([gift.received_on,gift.amount_cents,gift.method,gift.fund,gift.appeal],['2025-01-08',125050,'check','LIB','WIN25'])
+ assert.deepEqual([gift.goods,gift.goods_cents],['provided',2500])
+ assert.deepEqual(history.consents.map(c=>[c.channel,c.status,c.method]).sort(),[
+  ['email','withdrawn','donorperfect export'],['mail','withdrawn','donorperfect export'],
+ ])
+ assert.equal((await h.get(`${donorList}?q=00128`)).donors[0].id,maria.id)
  assert.match(gift.note,/Board challenge, marked "library only"\./)
  assert.equal(history.pledges[0].remaining_cents,45000)
  assert.equal((await h.get(`${donorList}/${jo.id}`)).giftDepth.recognitionCents,7500)
@@ -258,7 +274,9 @@ test('DonorPerfect Listings: reviewed CSV history, replay and installation isola
  assert.equal(organization.household.length,0)
  const designations = organization.gifts.filter(g=>g.note?.includes('DonorPerfect split gift ID: 000960'))
  assert.deepEqual(designations.map(g=>[g.fund,g.amount_cents]).sort(),[['FOOD',30000],['LIB',20000]])
- assert.match((await h.get(`${donorList}/${elias.id}`)).gifts.find(g=>g.reference==='donorperfect:000907').note,/First line of the note\nSecond line, with "quotes"\./)
+ const eliasHistory = await h.get(`${donorList}/${elias.id}`)
+ assert.match(eliasHistory.gifts.find(g=>g.reference==='donorperfect:000907').note,/First line of the note\nSecond line, with "quotes"\./)
+ assert.deepEqual(eliasHistory.consents,[])
  assert.equal(people.reduce((sum,d)=>sum+d.total_cents,0),229051)
 
  const replay = await post(h,'preview',input)
@@ -266,10 +284,15 @@ test('DonorPerfect Listings: reviewed CSV history, replay and installation isola
  assert.equal((await moveIn(h,replay)).unchanged,true)
  const resaved = await post(h,'preview',withTransactions(corrected+'\r\n'))
  assert.notEqual(resaved.id,preview.id)
- assert.equal((await moveIn(h,resaved)).state,'completed')
+ assert.equal((await moveIn(h,resaved,{acceptedReason})).state,'completed')
  assert.equal((await h.get(donorList)).donors.reduce((sum,d)=>sum+d.total_cents,0),229051)
  assert.equal((await h.get(`${donorList}/${maria.id}`)).gifts.length,3)
  assert.equal((await h.get(`${donorList}/${jo.id}`)).giftDepth.recognitionCents,7500)
+
+ const changedType = await post(h,'preview',withTransactions(
+  'GIFT_ID,DONOR_ID,RECORD_TYPE,GIFT_DATE,TOTAL\n000901,00128,P,1/8/2025,1250.50\n'))
+ assert.equal(changedType.canApply,false)
+ assert.ok(changedType.diagnostics.some(d=>d.code==='DUPLICATE_ID' && d.column==='Gift ID' && d.row===2))
 
  await run(async other=>{
   await other.get(journal(appliedJob.id),{as:h.owner,status:401})
@@ -286,6 +309,9 @@ test('DonorPerfect Listings: reviewed CSV history, replay and installation isola
   assert.deepEqual(local.map(d=>[d.name,d.total_cents]),[['Jordan Lee',1700]])
   assert.equal((await h.get(`${donorList}/${maria.id}`)).gifts.find(g=>g.reference===gift.reference).amount_cents,125050)
  })
+ await post(h,'undo',{id:resaved.id})
+ await post(h,'undo',{id:preview.id})
+ assert.equal((await h.get(donorList)).total,0)
 }))
 
 // A synthetic Little Green Light export in LGL's own layout, large enough to go in several parts.

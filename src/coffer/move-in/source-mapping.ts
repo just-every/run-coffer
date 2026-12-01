@@ -7,7 +7,7 @@ import { SourceRow } from './source-rows'
 import { acknowledgment } from './acknowledgments'
 import { tribute } from './tributes'
 import { sourceHousehold } from './households'
-import { checkDonorPerfectTransaction, donorPerfectPaymentMethods } from './donorperfect'
+import { checkDonorPerfectTransaction, donorPerfectFlag, donorPerfectPaymentMethods, donorPerfectWithdrawals } from './donorperfect'
 import type { ParsedDonor, ParsedImport, ParseInput } from './types'
 
 const donorFields = ['email', 'phone', 'addressLine1', 'addressLine2', 'city', 'region', 'postalCode', 'country', 'householdKey', 'householdName'] as const
@@ -15,7 +15,8 @@ const provenanceId = (r: SourceRow, kind: string) => `row:${kind}:${r.location.f
 function addDonor(r: SourceRow, out: ParsedImport) {
  const names = ['name', 'organization', 'firstName', 'middleName', 'lastName'].map(key => r.get(key))
  const prefix = r.get('prefix'), suffix = r.get('suffix')
- const organization = /^(yes|true|y|1)$/i.test(r.peek('isOrg')) || normalizeLabel(r.peek('type')) === 'organization' || (!!names[1] && !names[2] && !names[4])
+ const organizationFlag = out.source === 'donorperfect' ? donorPerfectFlag(r, 'isOrg') : /^(yes|true|y|1)$/i.test(r.peek('isOrg'))
+ const organization = organizationFlag || normalizeLabel(r.peek('type')) === 'organization' || (!!names[1] && !names[2] && !names[4])
  const donorPerfectOrg = out.source === 'donorperfect' && organization
  let name = names[0] || names[1] || (donorPerfectOrg ? names[4] : names.slice(2).filter(Boolean).join(' '))
  if (out.source === 'donorperfect' && !name) {
@@ -76,13 +77,14 @@ function relationship(r: SourceRow, out: ParsedImport) {
  if (donorExternalId && relatedDonorExternalId && type) out.relationships.push({ location: r.location, externalId, donorExternalId, relatedDonorExternalId, type })
 }
 function softCredit(r: SourceRow, out: ParsedImport, inline = false) {
- const donorExternalId = r.get('softDonor') || (!inline ? r.required('donorId') : '')
- const giftExternalId = r.get('softGift') || (inline ? r.required('giftId') : r.get('linkedGiftId') || r.get('parentId'))
+ const donorPerfectCredit = out.source === 'donorperfect' && !inline
+ const donorExternalId = donorPerfectCredit ? r.required('donorId') : r.get('softDonor') || (!inline ? r.required('donorId') : '')
+ const giftExternalId = donorPerfectCredit ? r.get('linkedGiftId') : r.get('softGift') || (inline ? r.required('giftId') : r.get('parentId'))
  // A soft credit row repeats the original gift's date, fund, campaign and payment; the original gift keeps them.
- if (!inline) for (const field of ['date', 'fund', 'campaign', 'method', 'type', 'giftNote']) r.get(field)
- const amountCents = r.cents(r.peek('softAmount') ? 'softAmount' : 'amount')
- const externalId = out.source === 'donorperfect' && !inline ? r.required('giftId') : r.get('softId') || (!inline ? r.get('giftId') : '') || provenanceId(r, 'credit')
- const pledgeExternalId = r.get('pledgeId')
+ if (!inline && !donorPerfectCredit) for (const field of ['date', 'fund', 'campaign', 'method', 'type', 'giftNote']) r.get(field)
+ const amountCents = r.cents(!donorPerfectCredit && r.peek('softAmount') ? 'softAmount' : 'amount')
+ const externalId = donorPerfectCredit ? r.required('giftId') : r.get('softId') || (!inline ? r.get('giftId') : '') || provenanceId(r, 'credit')
+ const pledgeExternalId = donorPerfectCredit ? '' : r.get('pledgeId')
  if (!giftExternalId) r.error('SOFT_GIFT', out.source === 'donorperfect' ? 'Export GLink with the original received gift’s ID for this soft credit.' : 'Fill Related Gift ID with the original received gift’s ID. A credited donor name cannot identify the gift.')
  if (!donorExternalId) r.error('SOFT_DONOR', 'Fill Constituent ID with the person being recognized.')
  const specific = out.source === 'donorperfect' ? undefined : acknowledgment(r, true)
@@ -111,7 +113,7 @@ function gift(r: SourceRow, out: ParsedImport, input: ParseInput) {
  const externalId = r.required('giftId'), donorExternalId = r.required('donorId'), amountCents = r.cents('amount'), receivedOn = r.date('date')
  const fund = r.get('fund'), campaign = r.get('campaign'), appeal = r.has('appeal') ? r.get('appeal') : undefined, checkReference = r.get('checkReference') || undefined, payment = method(r), pledgeExternalId = r.get('parentId') || r.get('pledgeId')
  if(r.get('installmentId')&&!pledgeExternalId)r.error('INSTALLMENT_LINK','Supply the payment’s parent pledge when linking an Installment ID.','installmentId')
- const splitGiftId = r.get('linkedGiftId')
+ const splitGiftId = out.source === 'donorperfect' ? r.get('linkedGiftId') : ''
  const note = [r.get('giftNote') || r.get('note'), r.has('appeal') && campaign ? `Campaign: ${campaign}` : '', splitGiftId && `DonorPerfect split gift ID: ${splitGiftId}`].filter(Boolean).join('\n')
  let goodsCents: number | null = null
  const goodsDescription = r.get('goodsDescription')
@@ -130,7 +132,7 @@ function gift(r: SourceRow, out: ParsedImport, input: ParseInput) {
  const giftChannel = channel(r), giftAcknowledgment = acknowledgment(r), giftTribute = tribute(r)
  if (fund.includes(';') || campaign.includes(';')) r.error('SPLIT_GIFT', 'Export one designation per row with a unique gift/designation ID and amount; grouped split funds or campaigns cannot be allocated safely.')
  if (externalId && donorExternalId && amountCents !== null && receivedOn) out.gifts.push({ platform, location: r.location, externalId, donorExternalId, amountCents, receivedOn, fund, campaign, appeal, channel: giftChannel, checkReference, method: payment, note, pledgeExternalId, ...(r.get('installmentId') ? {installmentExternalId:r.get('installmentId')} : {}), noGoodsOrServices: goodsCents === 0, goodsCents, goodsDescription, ...(giftTribute ? { tribute: giftTribute } : {}), ...(giftAcknowledgment ? { acknowledgment: giftAcknowledgment } : {}) })
- if (r.peek('softDonor')) softCredit(r, out, true)
+ if (out.source !== 'donorperfect' && r.peek('softDonor')) softCredit(r, out, true)
 }
 function pledge(r: SourceRow, out: ParsedImport) {
  const externalId = r.get('giftId') || r.get('pledgeId'), donorExternalId = r.required('donorId'), amountCents = r.cents(out.source === 'donorperfect' ? 'pledgeTotal' : 'amount'), pledgedOn = r.date('date'), fund = r.get('fund'), campaign = r.get('campaign'), method = r.get('method')
@@ -166,7 +168,9 @@ export function mapRow(r: SourceRow, out: ParsedImport, input: ParseInput) {
  if (!separateDonorReport || kind === 'donor' || (out.source === 'lgl' && kind === 'control')) addDonor(r, out)
  if (kind === 'control') { note(r, out); return }
  switch (kind) {
-  case 'donor': note(r, out); if (r.peek('relatedDonor')) relationship(r, out); break
+  case 'donor':
+   if (out.source === 'donorperfect') donorPerfectWithdrawals(r, out)
+   note(r, out); if (r.peek('relatedDonor')) relationship(r, out); break
   case 'gift': gift(r, out, input); break
   case 'pledge': pledge(r, out); break
   case 'installment': installment(r, out); break
