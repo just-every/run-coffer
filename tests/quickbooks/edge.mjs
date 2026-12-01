@@ -3,8 +3,8 @@ import {fixedNow} from '../fixed-clock.mjs'
 
 const at=Date.parse(fixedNow)/1000
 const charge=(id,amount,fund,fee)=>({id,object:'charge',paid:true,status:'succeeded',amount,currency:'usd',created:at,metadata:{fund},billing_details:{name:fund+' supporter',email:fund.toLowerCase()+'@example.test'},balance_transaction:'txn_'+id,amount_refunded:0,fee})
-export function quickbooksEdge(){
- const charges=[charge('ch_qbo_reading',10000,'Reading',320),charge('ch_qbo_meals',20000,'Meals',610),charge('ch_qbo_housing',30000,'Housing',900)]
+export function quickbooksEdge({readingChargeId='ch_qbo_reading'}={}){
+ const charges=[charge(readingChargeId,10000,'Reading',320),charge('ch_qbo_meals',20000,'Meals',610),charge('ch_qbo_housing',30000,'Housing',900)]
  const refund={id:'re_qbo_reading',charge:charges[0].id,status:'succeeded',balance_transaction:'txn_qbo_refund'}
  const dispute={id:'dp_qbo_meals',charge:charges[1].id,status:'needs_response',balance_transactions:[{id:'txn_qbo_dispute',type:'adjustment',source:'dp_qbo_meals',amount:-5000,fee:1500,net:-6500,currency:'usd',created:at}]}
  const transactions=[...charges.map(c=>({id:c.balance_transaction,type:'charge',source:c.id,amount:c.amount,fee:c.fee,net:c.amount-c.fee,currency:'usd',created:at})),{id:'txn_qbo_refund',type:'refund',source:refund,amount:-2500,fee:0,net:-2500,currency:'usd',created:at},...dispute.balance_transactions]
@@ -43,7 +43,8 @@ export function quickbooksEdge(){
   if(request.method==='POST'){
    const requestId=u.searchParams.get('requestid'),body=await request.json();assert.ok(requestId)
    state.requests.push({requestId,entity,body})
-   if(state.refuse)return Response.json({Fault:{type:'ValidationFault',Error:[{code:'6210',Message:'Account period closed'}]}},{status:400})
+   const refused=typeof state.refuse==='function'?state.refuse(body):state.refuse
+   if(refused)return Response.json({Fault:{type:'ValidationFault',Error:[{code:'6210',Message:'Account period closed'}]}},{status:400})
    let record=state.records.get(requestId)
    if(record){assert.deepEqual(record.body,body,'A retry retains the original payload')}else{
     const value={...body,Id:String(100+state.records.size),...(entity==='Deposit'?{TotalAmt:body.Line.reduce((n,l)=>n+l.Amount,0)}:{})}

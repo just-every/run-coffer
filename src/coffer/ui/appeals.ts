@@ -105,7 +105,7 @@ small{display:block}.money-row th{width:32%}
 }
 `
 
-const closeoutMoney = (cents: bigint | number) => exactUsd(String(cents))
+const closeoutMoney = (cents: bigint | number | string) => exactUsd(String(cents))
 type Comparison = NonNullable<Awaited<ReturnType<typeof appealCloseout>>['comparison']>
 
 function closeoutDonors(comparison: Comparison) {
@@ -134,14 +134,14 @@ function closeoutFunds(c: Context, comparison: Comparison, current: Comparison['
  const trace = funds.map(([fund, row],index) => `<section aria-labelledby="closeout-fund-${index}"><h3 id="closeout-fund-${index}">${e(fund)}</h3>
   <table class="trace"><thead><tr><th scope="col">Appeal and ledger entry</th><th scope="col" class="amount">Net</th><th scope="col">Recorded accounting</th></tr></thead>
   <tbody>${row.entries.map(line => {
-   const source = line.donor_name === null ? 'Erased donor' :
-    `<a href="/app/donors/${e(line.donor_id)}#gift-${e(line.id)}">${e(line.donor_name)}</a>`
+   const source = `<a href="/app/donors/${encodeURIComponent(line.donor_id)}#gift-${encodeURIComponent(line.id)}">${e(line.donor_name ?? 'Erased donor')}</a>`
    const matches = line.matches.map(match => {
-    const item = e(match.source_id)
+    const item = encodeURIComponent(match.source_id)
+    const adjustment = match.adjustment_id ? `#adjustment-${encodeURIComponent(match.adjustment_id)}` : ''
     const href = match.provider === 'QuickBooks Online' && quickbooksAvailable
-     ? `/app/payouts/quickbooks/${match.source}/${item}`
+     ? `/app/payouts/quickbooks/${match.source}/${item}${adjustment}`
      : `/app/payouts/${match.source === 'batch' ? 'batches/' : ''}${item}`
-    return `<a href="${href}">${e(match.provider)} ${e(match.external_id)}</a><small>${e(match.source)} ${item}</small>`
+    return `<a href="${href}">${e(match.provider)} ${e(match.external_id)}</a><small>${match.adjustment_id ? 'Adjustment ' + e(match.adjustment_id) : e(match.source) + ' ' + e(match.source_id)}</small>`
    }).join('')
    return `<tr><td>${e(line.run.name)} · ${source}<small>${e(line.received_on)} · Entry ${e(line.id)}</small></td>
     <td class="amount">${closeoutMoney(line.amount_cents)}</td><td>${matches || 'Unmatched'}</td></tr>`
@@ -167,7 +167,7 @@ export async function appealCloseoutPage(c: Context, appealId: string, earlierId
   <nav aria-label="Report controls"><p><a href="${appealUrl}">Back to appeal</a></p>${picker}</nav>
   <main><header><h1>Appeal closeout report</h1><p>${e(organisation)}</p><p>${e(current.name)} · ${e(current.code)}${comparison ? ` compared with ${e(comparison.earlier.name)} · ${e(comparison.earlier.code)}` : ''}</p>
   <p>Report as of ${longDay(today(timezone,new Date(c.now)))}</p></header>${content}</main></body></html>`,{ headers: {
-  'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'strict-origin',
+  'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer',
   'x-content-type-options':'nosniff',
   'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
  } })

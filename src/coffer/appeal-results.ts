@@ -1,5 +1,5 @@
 import { manager } from './auth'
-import { all, fail, one, type Context, type Row } from './db'
+import { all, fail, one, sql, type Context, type Row } from './db'
 
 const attributedLedger = `FROM cf_fund_ledger l
  JOIN cf_gift_appeals ga ON ga.gift_id=l.gift_id
@@ -48,17 +48,30 @@ export async function appealResults(c: { db: D1Database }, appealId: string) {
  return {bound:true as const,...await summarize(current!),comparison:await Promise.all(earlier.map(summarize))}
 }
 
-// A provider-only email run can finish without the manual "Record as sent"
-// step. Require a final outcome for every frozen recipient and evidence of a send.
-const completed = `(a.status='sent' OR (a.channel='email' AND a.status IN ('approved','exported')
- AND EXISTS(SELECT 1 FROM cf_appeal_recipients ar JOIN cf_communications m
-  ON m.message_key='appeal:'||ar.appeal_id||':'||ar.donor_id
-  WHERE ar.appeal_id=a.id AND m.remote_status IN ('sent','delivered','bounced'))
- AND NOT EXISTS(SELECT 1 FROM cf_appeal_recipients ar
-  LEFT JOIN cf_communications m ON m.message_key='appeal:'||ar.appeal_id||':'||ar.donor_id
-  WHERE ar.appeal_id=a.id AND NOT (COALESCE(m.remote_status,'') IN
-   ('sent','delivered','bounced','not_sent','suppressed','unsubscribe','unsubscribed','complaint')
-   OR COALESCE(m.status,'') IN ('suppressed','rejected')))))`
+const sendEvidence = "m.remote_status IN ('sent','delivered','bounced')"
+// Each original send has a unique message key. The frozen recipient count still
+// applies if current donor IDs change during a merge.
+const completedByProvider = `EXISTS(SELECT COUNT(*) FROM cf_communications m
+ WHERE m.source_kind='appeal' AND m.source_id=a.id
+  AND m.message_key>='appeal:'||a.id||':' AND m.message_key<'appeal:'||a.id||';'
+ HAVING COUNT(*)=a.recipients AND SUM(CASE WHEN ${sendEvidence} THEN 1 ELSE 0 END)>0
+  AND SUM(CASE WHEN ${sendEvidence}
+   OR m.remote_status IN ('not_sent','suppressed','unsubscribe','unsubscribed','complaint')
+   OR m.status IN ('suppressed','rejected') THEN 1 ELSE 0 END)=a.recipients)`
+const providerRun = "a.channel='email' AND a.status IN ('approved','exported')"
+const savedCompletion = `EXISTS(SELECT 1 FROM cf_events e
+ WHERE e.subject_kind='appeal' AND e.subject_id=a.id AND e.action='appeal.providerCompletionRetained')`
+const completed = `(a.status='sent' OR (${providerRun} AND (${savedCompletion} OR ${completedByProvider})))`
+
+/** Keep the run-level fact in the erasure transaction before its messages disappear. */
+export function retainAppealCompletion(c: Context, donorId: string) {
+ return sql(`INSERT INTO cf_events(at,actor_id,actor_name,actor_role,action,subject_kind,subject_id,detail)
+  SELECT ?,?,?,?,'appeal.providerCompletionRetained','appeal',a.id,'{}'
+  FROM cf_appeals a JOIN cf_appeal_runs r ON r.appeal_id=a.id
+  WHERE a.id IN (SELECT source_id FROM cf_communications WHERE donor_id=? AND source_kind='appeal')
+   AND ${providerRun} AND NOT ${savedCompletion} AND ${completedByProvider}`,
+ c.now,c.actor.id,c.actor.name,c.actor.role,donorId)
+}
 
 export async function hasAppealCloseout(c: Context, appealId: string) {
  return manager(c.actor) && Boolean(await one(c,`SELECT 1 FROM cf_appeals a
@@ -66,10 +79,13 @@ export async function hasAppealCloseout(c: Context, appealId: string) {
 }
 
 type CloseoutRun = { id: string; name: string; code: string; prepared_at: string; cost_cents: number }
-type AccountingMatch = { provider: 'Pantry' | 'QuickBooks Online'; source: 'batch' | 'payout'; source_id: string; external_id: string }
+type AccountingMatch = {
+ provider: 'Pantry' | 'QuickBooks Online'; source: 'batch' | 'payout'; source_id: string
+ external_id: string; adjustment_id: string | null
+}
 type CloseoutLine = {
  appeal_id: string; id: string; gift_id: string; donor_id: string; donor_name: string | null
- fund: string; received_on: string; amount_cents: number; postings: string
+ fund: string; received_on: string; amount_cents: string; postings: string
 }
 
 async function closeoutLines(c: Context, earlierId: string, currentId: string) {
@@ -90,23 +106,23 @@ async function closeoutLines(c: Context, earlierId: string, currentId: string) {
   SELECT DISTINCT s.id,b.batch_id
   FROM entries s JOIN cf_batch_entries b ON b.gift_id=s.id WHERE s.id=s.gift_id
  ), matches AS (
-  SELECT b.id,'Pantry' AS provider,'batch' AS source,b.batch_id AS source_id,o.external_id
+  SELECT b.id,'Pantry' AS provider,'batch' AS source,b.batch_id AS source_id,o.external_id,NULL AS adjustment_id
   FROM batches b JOIN cf_batch_postings o ON o.batch_id=b.batch_id AND o.state='posted'
   UNION ALL
-  SELECT b.id,'QuickBooks Online','batch',b.batch_id,o.external_id
+  SELECT b.id,'QuickBooks Online','batch',b.batch_id,o.external_id,NULL
   FROM batches b JOIN cf_qbo_postings o ON o.kind='batch' AND o.source_id=b.batch_id AND o.state='posted'
   UNION ALL
-  SELECT p.id,'Pantry','payout',p.payout_id,o.external_id
+  SELECT p.id,'Pantry','payout',p.payout_id,o.external_id,NULL
   FROM payments p JOIN cf_payout_postings o ON o.payout_id=p.payout_id AND o.state='posted'
   UNION ALL
-  SELECT p.id,'QuickBooks Online','payout',p.payout_id,o.external_id
+  SELECT p.id,'QuickBooks Online','payout',p.payout_id,o.external_id,CASE WHEN p.is_adjustment THEN p.payment_id END
   FROM payments p JOIN cf_qbo_postings o ON o.state='posted'
    AND ((NOT p.is_adjustment AND o.kind='payout' AND o.source_id=p.payout_id)
     OR (p.is_adjustment AND o.kind='adjustment' AND o.source_id=p.payment_id))
  )
- SELECT s.appeal_id,s.id,s.gift_id,s.donor_id,s.fund,s.received_on,s.amount_cents,d.name AS donor_name,
-  (SELECT json_group_array(json_object('provider',provider,'source',source,'source_id',source_id,'external_id',external_id))
-   FROM (SELECT DISTINCT provider,source,source_id,external_id FROM matches
+ SELECT s.appeal_id,s.id,s.gift_id,s.donor_id,s.fund,s.received_on,CAST(s.amount_cents AS TEXT) AS amount_cents,d.name AS donor_name,
+  (SELECT json_group_array(json_object('provider',provider,'source',source,'source_id',source_id,'external_id',external_id,'adjustment_id',adjustment_id))
+   FROM (SELECT DISTINCT provider,source,source_id,external_id,adjustment_id FROM matches
     WHERE id=s.id AND external_id IS NOT NULL ORDER BY provider,source,source_id,external_id)) AS postings
  FROM entries s LEFT JOIN cf_donors d ON d.id=s.donor_id AND d.erased_at IS NULL
  ORDER BY s.fund,s.received_on,s.id,s.position`,earlierId,currentId)

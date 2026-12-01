@@ -5,7 +5,7 @@ import { quickbooksEdge } from './quickbooks/edge.mjs'
 import { connectQuickbooks } from './quickbooks/journey.mjs'
 
 export async function appealCloseoutJourney() {
- const edge = quickbooksEdge()
+ const edge = quickbooksEdge({readingChargeId:'ch_CofferReadingCloseout'})
  await run(async h => {
   const renewed = await donor(h,'Avery Chen')
   const lapsed = await donor(h,'Blair Ortiz')
@@ -51,12 +51,18 @@ export async function appealCloseoutJourney() {
   assert.equal(response.status,303,await response.text())
   const qbo = '/api/coffer/payments/quickbooks'
   await h.api(qbo+'/mapping',{version:0,bank:'checking',stripe:'stripe',fees:'fees',
-   funds:{Reading:{accountId:'reading',classId:'reading-class'},Meals:{accountId:'meals',classId:'meals-class'}}})
+   funds:{Reading:{accountId:'reading',classId:'reading-class'},Meals:{accountId:'meals',classId:'meals-class'},
+    Housing:{accountId:'housing',classId:'housing-class'}}})
   const { postings } = await h.api(qbo+'/batch/'+batch.id+'/post',{confirm:'yes'})
   assert.equal(postings[0].state,'posted')
   const externalId = postings[0].external_id
   const member = await h.person('closeout-member@example.test')
   assert.equal((await h.request(path,{as:member.cookie})).status,403)
+  const admin = await h.person('closeout-admin@example.test','admin')
+  const adminReport = await h.request(path,{as:admin.cookie})
+  assert.equal(adminReport.status,200)
+  assert.ok((await adminReport.text()).includes(`href="/app/payouts/batches/${batch.id}">QuickBooks Online ${externalId}`))
+  assert.equal((await h.request('/app/payouts/batches/'+batch.id,{as:admin.cookie})).status,200)
   const signedOut = await h.request(path,{as:''})
   assert.equal(signedOut.status,303)
   assert.match(signedOut.headers.get('location'),/^\/signin/)
@@ -128,7 +134,45 @@ export async function appealCloseoutJourney() {
    await assertReport()
    const pdf = await page.pdf({preferCSSPageSize:true,displayHeaderFooter:false})
    assert.equal(pdf.subarray(0,5).toString(),'%PDF-')
+   assert.equal(edge.requests.length,1,'Reading and printing the report submits no accounting changes')
+
+   // Move in one attributed charge, then sync the real payout and refund paths.
+   const charge = edge.charges[0]
+   const customer = {id:'cus_ReadingCloseout',object:'customer',created:charge.created,
+    name:charge.billing_details.name,email:charge.billing_details.email}
+   const input = {customers:[{object:'list',data:[customer],has_more:false}],charges:[{object:'list',data:[{
+    ...charge,customer:customer.id,
+    metadata:{...charge.metadata,appeal:current.code},
+   }],has_more:false}],noGoodsOrServices:true}
+   const imports = '/api/coffer/imports/'
+   const plan = await h.api(imports+'preview',input)
+   let job = await h.api(imports+'apply',{...input,fingerprint:plan.fingerprint})
+   while (job.state !== 'completed') job = await h.api(imports+'resume',{id:job.id})
+   const payoutId = edge.payout.id, payout = qbo+'/payout/'+payoutId
+   await h.api('/api/coffer/payments/sync',{payoutId})
+   const refundRow = trace('Reading').getByRole('row').filter({hasText:'txn_qbo_refund'})
+   edge.refuse = body => body.PrivateNote.startsWith('Coffer refund ')
+   const failed = await h.api(payout+'/post',{confirm:'yes'})
+   assert.equal(failed.postings.find(p=>p.source_id==='txn_qbo_refund').state,'failed')
+   await page.reload()
+   assert.deepEqual((await refundRow.getByRole('cell').allTextContents()).slice(1),['-$25.00','Unmatched'])
+   edge.refuse = false
+   const posted = await h.api(payout+'/post',{confirm:'yes'})
+   const journal = posted.postings.find(p=>p.source_id==='txn_qbo_refund')
+   const deposit = posted.postings.find(p=>p.source_id===payoutId)
+   assert.equal(journal.state,'posted')
+   assert.equal(deposit.state,'posted')
+   const requests = edge.requests.length
+   await page.reload()
+   assert.deepEqual(await cells(table,'Reading'),['$100.01','$112.01'])
+   assert.deepEqual(await cells(table,'Total net gifts'),['$120.03','$146.02'])
+   assert.equal(await trace('Reading').getByRole('link',{name:'QuickBooks Online '+deposit.external_id}).count(),1)
+   const journalLink = refundRow.getByRole('link',{name:'QuickBooks Online '+journal.external_id})
+   assert.equal(await journalLink.getAttribute('href'),'/app/payouts/quickbooks/payout/'+payoutId+'#adjustment-txn_qbo_refund')
+   await journalLink.click()
+   await page.locator('#adjustment-txn_qbo_refund').getByText('posted · QuickBooks entry '+journal.external_id).waitFor()
+   assert.equal(edge.requests.length,requests,'Following the saved journal link submits no accounting changes')
   })
-  assert.equal(edge.requests.length,1,'Reading the report submits no accounting changes')
- },{bindings:{QBO_CLIENT_ID:'synthetic-coffer-1701',QBO_CLIENT_SECRET:'synthetic-coffer-1702',QBO_SANDBOX:'true'},outbound:edge.outbound})
+ },{bindings:{QBO_CLIENT_ID:'synthetic-coffer-1701',QBO_CLIENT_SECRET:'synthetic-coffer-1702',QBO_SANDBOX:'true',
+  STRIPE_SECRET_KEY:'synthetic-coffer-1704'},outbound:edge.outbound})
 }

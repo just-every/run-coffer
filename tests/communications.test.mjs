@@ -329,6 +329,8 @@ test('COMM-008: email appeal results match signed ledger and sender outcomes wit
   const sent=await h.command('appeal.send',{appealId:frozen.id,version:2})
   assert.equal(sent.submitted,1)
   assert.ok(calls.includes('POST /3.0/campaigns/fixture-campaign/actions/send'))
+  const closeout='/app/appeals/'+frozen.id+'/closeout'
+  assert.equal((await h.request(closeout)).status,404,'Provider submission alone does not complete the appeal')
   await h.command('marketing.refresh')
   const detail=await h.get(`/api/coffer/appeals/${frozen.id}`)
   assert.equal(detail.messages[0].remote_status,'sent')
@@ -358,8 +360,21 @@ test('COMM-008: email appeal results match signed ledger and sender outcomes wit
   await h.command('appeal.prepare',{name:'Invalid cost',channel:'mail',cost:'0.001'},{status:400})
   const lines=await archive(h),fresh=await installation()
   try{
+   assert.equal((await fresh.request(closeout)).status,404,'An owner in another installation cannot read this appeal')
    await restore(fresh,lines)
    assert.deepEqual((await fresh.get('/api/coffer/appeals/'+mail.id)).results,results,'COMM-008 code, cost, signed ledger and comparison survive public archive/restore')
+   const mailCloseout='/app/appeals/'+mail.id+'/closeout'
+   assert.match(await (await fresh.request(mailCloseout)).text(),/Renewed \(1\)/)
+   const erased=await fresh.command('donor.erase',{donorId:d.id,confirm:'ERASE'})
+   assert.equal((await fresh.get('/api/coffer/appeals/'+frozen.id)).messages.length,0)
+   assert.equal((await fresh.request(closeout)).status,200,'The provider-only completion survives erasure of its only recipient')
+   const afterErase=await fresh.request(mailCloseout)
+   assert.equal(afterErase.status,200)
+   const erasedReport=await afterErase.text()
+   assert.match(erasedReport,/Renewed \(0\)/)
+   assert.match(erasedReport,/\$100\.00[\s\S]*\$100\.01/)
+   assert.match(erasedReport,new RegExp('/app/donors/'+erased.donorId+'#gift-'))
+   assert.doesNotMatch(erasedReport,/Avery Chen/)
   }finally{await fresh.close()}
   // A valid portable fixture with an unbound historical run, as produced before
   // this additive feature. No SQL or private domain function is used.
