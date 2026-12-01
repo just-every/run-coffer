@@ -7,6 +7,7 @@ import { SourceRow } from './source-rows'
 import { acknowledgment } from './acknowledgments'
 import { tribute } from './tributes'
 import { sourceHousehold } from './households'
+import { checkDonorPerfectTransaction, donorPerfectPaymentMethods } from './donorperfect'
 import type { ParsedDonor, ParsedImport, ParseInput } from './types'
 
 const donorFields = ['email', 'phone', 'addressLine1', 'addressLine2', 'city', 'region', 'postalCode', 'country', 'householdKey', 'householdName'] as const
@@ -14,15 +15,19 @@ const provenanceId = (r: SourceRow, kind: string) => `row:${kind}:${r.location.f
 function addDonor(r: SourceRow, out: ParsedImport) {
  const names = ['name', 'organization', 'firstName', 'middleName', 'lastName'].map(key => r.get(key))
  const prefix = r.get('prefix'), suffix = r.get('suffix')
- let name = names[0] || names[1] || names.slice(2).filter(Boolean).join(' ')
- if (!names[1]) {
+ const organization = /^(yes|true|y|1)$/i.test(r.get('isOrg')) || normalizeLabel(r.peek('type')) === 'organization' || (!!names[1] && !names[2] && !names[4])
+ const donorPerfectOrg = out.source === 'donorperfect' && organization
+ let name = names[0] || names[1] || (donorPerfectOrg ? names[4] : names.slice(2).filter(Boolean).join(' '))
+ if (out.source === 'donorperfect' && !name) {
+  r.error('REQUIRED', 'Export the person’s name or the organization name for this DonorPerfect donor.', 'lastName')
+  return
+ }
+ if (!names[1] && !donorPerfectOrg) {
   if (prefix && !name.toLowerCase().startsWith(prefix.toLowerCase()+' ')) name = `${prefix} ${name}`
   if (suffix && !name.toLowerCase().endsWith(' '+suffix.toLowerCase())) name = `${name} ${suffix}`
  }
  if (!name) return
  const externalId = r.required('donorId'); if (!externalId) return
- // An organization keeps no household: LGL's Is Org, a Bloomerang Organization type, or an organization name alone.
- const organization = /^(yes|true|y|1)$/i.test(r.get('isOrg')) || normalizeLabel(r.peek('type')) === 'organization' || (!!names[1] && !names[2] && !names[4])
  const donor: ParsedDonor = { location: r.location, externalId, name, firstName: names[2], middleName: names[3], lastName: names[4], prefix, suffix, nickname:r.get('nickname'), recognitionName:r.get('recognitionName'), constituentStatus:sourceStatus(r), deceasedOn:r.peek('deceasedOn')?r.date('deceasedOn'):'', statusReason:r.get('statusReason'), informalName:['neon','re-nxt'].includes(out.source)?r.verbatim('informalName'):r.get('informalName'), formalName:['neon','re-nxt'].includes(out.source)?r.verbatim('formalName'):r.get('formalName'), envelopeName:['neon','re-nxt'].includes(out.source)?r.verbatim('envelopeName'):r.get('envelopeName'), organization, ...Object.fromEntries(donorFields.map(key => [key, r.get(key)])) } as ParsedDonor
  sourceContacts(r,donor)
  donor.email = donor.email.toLowerCase()
@@ -71,22 +76,24 @@ function relationship(r: SourceRow, out: ParsedImport) {
 }
 function softCredit(r: SourceRow, out: ParsedImport, inline = false) {
  const donorExternalId = r.get('softDonor') || (!inline ? r.required('donorId') : '')
- const giftExternalId = r.get('softGift') || (inline ? r.required('giftId') : r.get('parentId'))
+ const giftExternalId = r.get('softGift') || (inline ? r.required('giftId') : r.get('linkedGiftId') || r.get('parentId'))
  // A soft credit row repeats the original gift's date, fund, campaign and payment; the original gift keeps them.
  if (!inline) for (const field of ['date', 'fund', 'campaign', 'method', 'type', 'giftNote']) r.get(field)
  const amountCents = r.cents(r.peek('softAmount') ? 'softAmount' : 'amount')
- const externalId = r.get('softId') || (!inline ? r.get('giftId') : '') || provenanceId(r, 'credit'), pledgeExternalId = r.get('pledgeId')
- if (!giftExternalId) r.error('SOFT_GIFT', 'Fill Related Gift ID with the original received gift’s ID. A credited donor name cannot identify the gift.')
+ const externalId = out.source === 'donorperfect' && !inline ? r.required('giftId') : r.get('softId') || (!inline ? r.get('giftId') : '') || provenanceId(r, 'credit')
+ const pledgeExternalId = r.get('pledgeId')
+ if (!giftExternalId) r.error('SOFT_GIFT', out.source === 'donorperfect' ? 'Export GLink with the original received gift’s ID for this soft credit.' : 'Fill Related Gift ID with the original received gift’s ID. A credited donor name cannot identify the gift.')
  if (!donorExternalId) r.error('SOFT_DONOR', 'Fill Constituent ID with the person being recognized.')
- const specific = acknowledgment(r, true), shared = inline ? undefined : acknowledgment(r)
+ const specific = out.source === 'donorperfect' ? undefined : acknowledgment(r, true)
+ const shared = inline || out.source === 'donorperfect' ? undefined : acknowledgment(r)
  if (specific && shared && JSON.stringify(specific) !== JSON.stringify(shared)) r.error('ACKNOWLEDGMENT_CONFLICT', 'The soft-credit acknowledgment columns disagree. Export one consistent acknowledgment history for this credit.')
  const creditAcknowledgment = specific ?? shared
- if (giftExternalId && donorExternalId && amountCents !== null) out.softCredits.push({ location: r.location, externalId, donorExternalId, giftExternalId, amountCents, pledgeExternalId, ...(creditAcknowledgment ? { acknowledgment: creditAcknowledgment } : {}) })
+ if (externalId && giftExternalId && donorExternalId && amountCents !== null) out.softCredits.push({ location: r.location, externalId, donorExternalId, giftExternalId, amountCents, pledgeExternalId, ...(creditAcknowledgment ? { acknowledgment: creditAcknowledgment } : {}) })
 }
 function method(r: SourceRow) {
  const raw = r.get('method'), key = normalizeLabel(raw)
  const methods: Record<string, string> = { check: 'check', cheque: 'check', creditcard: 'card', debitcard: 'card', card: 'card', online: 'online', paypal: 'online', cash: 'cash', banktransfer: 'bank transfer', directdebit: 'bank transfer', ach: 'bank transfer', eft: 'bank transfer', other: 'other' }
- const mapped = Object.hasOwn(methods,key) ? methods[key] : undefined
+ const mapped = (r.result.source === 'donorperfect' ? donorPerfectPaymentMethods.get(key) : undefined) ?? (Object.hasOwn(methods,key) ? methods[key] : undefined)
  if (!mapped) r.result.diagnostics.push({ ...r.location, severity: 'warning', code: 'PAYMENT_METHOD', message: raw ? `Source payment method preserved as ${raw}.` : 'No source payment method; marked imported.' })
  return mapped || raw || 'imported'
 }
@@ -103,7 +110,8 @@ function gift(r: SourceRow, out: ParsedImport, input: ParseInput) {
  const externalId = r.required('giftId'), donorExternalId = r.required('donorId'), amountCents = r.cents('amount'), receivedOn = r.date('date')
  const fund = r.get('fund'), campaign = r.get('campaign'), appeal = r.has('appeal') ? r.get('appeal') : undefined, checkReference = r.get('checkReference') || undefined, payment = method(r), pledgeExternalId = r.get('parentId') || r.get('pledgeId')
  if(r.get('installmentId')&&!pledgeExternalId)r.error('INSTALLMENT_LINK','Supply the payment’s parent pledge when linking an Installment ID.','installmentId')
- const note = [r.get('giftNote') || r.get('note'), r.has('appeal') && campaign ? `Campaign: ${campaign}` : ''].filter(Boolean).join('\n')
+ const splitGiftId = r.get('linkedGiftId')
+ const note = [r.get('giftNote') || r.get('note'), r.has('appeal') && campaign ? `Campaign: ${campaign}` : '', splitGiftId && `DonorPerfect split gift ID: ${splitGiftId}`].filter(Boolean).join('\n')
  let goodsCents: number | null = null
  const goodsDescription = r.get('goodsDescription')
  if (r.peek('goodsAmount')) goodsCents = r.cents('goodsAmount', true)
@@ -124,7 +132,7 @@ function gift(r: SourceRow, out: ParsedImport, input: ParseInput) {
  if (r.peek('softDonor')) softCredit(r, out, true)
 }
 function pledge(r: SourceRow, out: ParsedImport) {
- const externalId = r.get('giftId') || r.get('pledgeId'), donorExternalId = r.required('donorId'), amountCents = r.cents('amount'), pledgedOn = r.date('date'), fund = r.get('fund'), campaign = r.get('campaign'), method = r.get('method')
+ const externalId = r.get('giftId') || r.get('pledgeId'), donorExternalId = r.required('donorId'), amountCents = r.cents(out.source === 'donorperfect' ? 'pledgeTotal' : 'amount'), pledgedOn = r.date('date'), fund = r.get('fund'), campaign = r.get('campaign'), method = r.get('method')
  // A pledge keeps its campaign and stated payment method as part of its note.
  const appeal = r.get('appeal'), checkReference = r.get('checkReference')
  const note = [r.get('giftNote') || r.get('note'), campaign && `Campaign: ${campaign}`, appeal && `Appeal: ${appeal}`, checkReference && `Check/reference: ${checkReference}`, method && `Payment method: ${method}`].filter(Boolean).join('\n')
@@ -141,14 +149,20 @@ export function mapRow(r: SourceRow, out: ParsedImport, input: ParseInput) {
  const kind = r.kind(); r.get('type')
  if(r.peek('communicationRestrictions'))sourceRestrictions(r,out,input)
  if(['spreadsheet','givebutter','zeffy','neon','re-nxt'].includes(out.source))spreadsheetPreferences(r,out)
- // LGL repeats display names in gift and relationship reports. Only constituent
- // records define donors: labels on referenced records cannot create or rename one.
- if (out.source === 'lgl') {
+ // Only constituent rows define donors for these exports. Transaction labels
+ // cannot create or rename a donor.
+ const separateDonorReport = out.source === 'lgl' || out.source === 'donorperfect'
+ if (separateDonorReport) {
   r.get('sortName'); r.get('relatedName')
   if (kind !== 'donor' && kind !== 'control') for (const field of ['name', 'organization', 'firstName', 'middleName', 'lastName']) r.get(field)
  }
- if (kind === 'unsupported') { r.error('ROW_TYPE', 'Unrecognized record or transaction type. Include Gift Type/Transaction Type and export unsupported records separately.'); r.finish(); return }
- if (out.source !== 'lgl' || kind === 'donor' || kind === 'control') addDonor(r, out)
+ if (kind === 'unsupported') {
+  if (out.source === 'donorperfect') r.error('ROW_TYPE', 'Export Main/Bio Data with Donor ID, or Gift/Pledge Transactions with Record Type G (gift), P (pledge) or S (soft credit). Leave out M (split gift summaries) and other record types.', 'type')
+  else r.error('ROW_TYPE', 'Unrecognized record or transaction type. Include Gift Type/Transaction Type and export unsupported records separately.')
+  r.finish(); return
+ }
+ if (out.source === 'donorperfect' && ['gift', 'pledge', 'softCredit'].includes(kind)) checkDonorPerfectTransaction(r, kind)
+ if (!separateDonorReport || kind === 'donor' || (out.source === 'lgl' && kind === 'control')) addDonor(r, out)
  if (kind === 'control') { note(r, out); return }
  switch (kind) {
   case 'donor': note(r, out); if (r.peek('relatedDonor')) relationship(r, out); break

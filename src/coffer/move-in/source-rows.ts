@@ -1,4 +1,5 @@
 import { columnFields, normalizeLabel } from './source-columns'
+import { donorPerfectRowKind } from './donorperfect'
 import type { Cell, ParsedImport, SourceLocation, Table } from './types'
 
 export function valueText(value: Cell | undefined): string { return value instanceof Date ? value.toISOString().slice(0, 10) : String(value ?? '').trim() }
@@ -54,6 +55,7 @@ export class SourceRow {
  kind(): RowKind {
   if (['givebutter','zeffy'].includes(this.result.source)&&this.peek('planId')) return 'unsupported'
   if (this.peek('controlCount') || this.peek('controlAmount')) return 'control'
+  if (this.result.source === 'donorperfect') return donorPerfectRowKind(this)
   if (this.peek('relationshipType') && this.peek('relatedDonor') && !this.peek('giftId')) return 'relationship'
   if ((this.peek('installmentId') || this.peek('dueOn')) && !this.peek('giftId')) return 'installment'
   if (this.peek('softGift') && (this.peek('softDonor') || /soft.?credit/i.test(`${this.table.file} ${this.table.sheet}`))) return 'softCredit'

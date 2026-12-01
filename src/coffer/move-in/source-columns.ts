@@ -41,6 +41,17 @@ const common: Record<string, string[]> = {
  controlYear: ['Year', 'Calendar Year'],
 }
 const vendor: Record<ImportSource, Record<string, string[]>> = {
+ donorperfect: {
+  donorId: ['Donor ID'], giftId: ['Gift ID'], type: ['Record Type'],
+  prefix: [...common.prefix, 'Title'], isOrg: [...common.isOrg, 'Org Rec', 'Organization?', 'Organizational Record'],
+  phone: [...common.phone, 'Home Phone'], postalCode: [...common.postalCode, 'Zip/Postal'],
+  date: [...common.date, 'Date of Gift'], amount: ['Amount', 'Gift Amount', 'Amount of Gift'],
+  fund: [...common.fund, 'GL Code', 'General Ledger'], appeal: [...common.appeal, 'Solicit Code', 'Solicitation'],
+  method: [...common.method, 'Gift Type'], giftNote: ['Gift Note', 'Gift Notes', 'Transaction Note', 'Gift Narrative'],
+  pledgeTotal: ['Total', 'Total Pledge', 'Total Pledge Amount', 'Pledge Amount'],
+  parentId: [...common.parentId, 'PLink', 'Parent Pledge ID'], pledgePayment: ['Pledge Payment'],
+  linkedGiftId: ['GLink', 'Gift Link'],
+ },
  neon: {donorId:['Account ID','Constituent ID'],giftId:['Donation ID','Gift ID'],noteId:['Activity ID','Note ID','Interaction ID'],noteType:['Activity Type','Note Type','Interaction Type'],noteDate:['Activity Date','Note Date','Interaction Date'],communicationRestrictions:['Contact Restrictions','Communication Restrictions'],tributeHonoree:['Tribute Honoree'],tributeType:['Tribute Type'],tributeGroup:['Tribute Group'],tributeNotifiedName:['Tribute Recipient Name'],tributeNotifiedEmail:['Tribute Recipient Email'],tributeNotifiedAddress:['Tribute Recipient Address'],emailPreference:['Email Preference'],mailPreference:['Mail Preference'],smsPreference:['SMS Preference'],phonePreference:['Phone Preference'],preferenceDate:['Preference Date']},
  givebutter: {}, zeffy: {},
  spreadsheet: {donorId:['Constituent ID','Donor ID'],giftId:['Gift ID'],communicationRestrictions:['Communication Restrictions'],tributeHonoree:['Tribute Honoree'],tributeType:['Tribute Type'],tributeGroup:['Tribute Group'],tributeNotifiedName:['Tribute Recipient Name'],tributeNotifiedEmail:['Tribute Recipient Email'],tributeNotifiedAddress:['Tribute Recipient Address'],emailPreference:['Email Preference'],mailPreference:['Mail Preference'],smsPreference:['SMS Preference'],phonePreference:['Phone Preference'],preferenceDate:['Preference Date']},

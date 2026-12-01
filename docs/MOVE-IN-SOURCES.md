@@ -73,6 +73,19 @@ Split payments have unique `Transaction Number` values per designation, while sh
 
 The Relationships column can contain names rather than IDs. Such text remains unmapped. For automatic relationships provide a report with `Account Number`, `Related Account Number`, and `Relationship Type`, preserving direction. Household names alone are likewise insufficient; include the source household account number where available. Bloomerang's [archive](https://help.bloomerang.com/en/articles/16193304-bloomerang-crm-release-notes-archive) documents household account numbers, account/transaction numbers, and notes. General notes keep their text and optional date; an absent date remains unknown.
 
+## DonorPerfect
+
+In DonorPerfect open **Reports → Report Center → Listings → Export to File**. Run **Main/Bio Data** and **Gift/Pledge Transactions** separately with **Include No Mail Names** and **Export to Excel (CSV)**. Set the transaction date range to cover the history you're moving. Use an export template with the fields below. Coffer reads both these field names and common display labels such as **Donor ID**, **Date of Gift** and **Gift Type**. [Export walkthrough](https://www.donorperfect.com/learning-center/on-demand-webinars/donorperfect-and-quickbooks/), [main/bio field reference](https://uploads.donorperfect.com/pdf/secrets-mail-merge.pdf#page=16).
+
+| Export | Required fields | Optional fields |
+| --- | --- | --- |
+| Main/Bio Data | `DONOR_ID` and `FIRST_NAME`/`LAST_NAME` (organization name in `LAST_NAME` with `ORG_REC` set to Y) | `TITLE`, `MIDDLE_NAME`, `SUFFIX`, `EMAIL`, `HOME_PHONE`, `ADDRESS`, `ADDRESS2`, `CITY`, `STATE`, `ZIP`, `COUNTRY` |
+| Gift/Pledge Transactions | `DONOR_ID`, `GIFT_ID`, `RECORD_TYPE`, `GIFT_DATE`, `AMOUNT` for G/S, `TOTAL` for P, `PLINK` for a pledge payment and `GLINK` for a soft credit | `GIFT_TYPE` (payment method), `GL_CODE` (fund), `SOLICIT_CODE` (appeal), `CAMPAIGN`, `GIFT_NARRATIVE`, `CURRENCY`, `PLEDGE_PAYMENT` |
+
+Select record types **G** for received gifts, **P** for finite pledges and **S** for linked soft credits. For split gifts, export the individual **G** designations with their own IDs and amounts. Exclude the **M** summary row. Credits linked only to that summary need separate review. Export USD cash transactions and keep noncash gifts and refunds separate. Source consent, historical acknowledgments and billing schedules need separate review. Use the acknowledgment cutoff for gifts you've already thanked. [Record types and links](https://softerware-uploads.s3.amazonaws.com/community/donorperfect/DPO_XML_API_Documentation.pdf#page=24).
+
+In Coffer open **More → Move in from a CRM**, select **DonorPerfect** and upload both CSVs. Preview, fix any flagged rows, compare gift counts and dollars with DonorPerfect, then select **Move these records in**. Keep the original IDs and include the donor row for every referenced donor.
+
 ## Raiser's Edge NXT
 
 Prefer NXT **database-view Export** with separate constituent and gift export types, header inclusion, and one record per row. Blackbaud's [Query & Export Guide](https://webfiles-sc1.blackbaud.com/files/support/guides/re7/query_export.pdf) documents these export types, CSV, IDs, and selecting fields. Its [custom-report tutorial](https://webfiles-sc1.blackbaud.com/files/support/guides/re7ent/crystal_tutorial.pdf) illustrates Gift ID, Gift Amount, Gift Date, and fund descriptions. Configure plain, descriptive column labels; technical abbreviations from older saved export definitions remain unmapped until correctly identified.

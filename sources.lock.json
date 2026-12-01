@@ -735,7 +735,7 @@
       "executable": false
     },
     "docs/MOVE-IN-SOURCES.md": {
-      "sha256": "721e8285e831cf68231b6be30337d7774687aa32f9d9d95c3c97d1c714e1bcff",
+      "sha256": "8256bb31184dddf6fd8cc0cb73b64cd31b45bc19a40ff39a08a73304003e38da",
       "executable": false
     },
     "docs/MOVE-IN.md": {
@@ -4182,6 +4182,10 @@
       "sha256": "85ad79fa23ef03b48bc63c1295925ee659412172bc3da2dfa0280ef8601434a0",
       "executable": false
     },
+    "src/coffer/move-in/donorperfect.ts": {
+      "sha256": "7f0c57894123c2f78779c85804f27bc2c5f66bf4ad50af2005e68a0e9d224602",
+      "executable": false
+    },
     "src/coffer/move-in/givebutter.ts": {
       "sha256": "1e5f72997b974cddaea7d371f80d5af8ba65d888ce161fe9f5b937a67024261b",
       "executable": false
@@ -4263,7 +4267,7 @@
       "executable": false
     },
     "src/coffer/move-in/source-columns.ts": {
-      "sha256": "bda9322a0a12e94827f5e9aede536cfd2ecd86326dc598fde1c5958e44216aff",
+      "sha256": "888c888e9520acdfebfee089102a5ef8e84d1f460109a77644ea318f5086af85",
       "executable": false
     },
     "src/coffer/move-in/source-custom-reader.ts": {
@@ -4279,11 +4283,11 @@
       "executable": false
     },
     "src/coffer/move-in/source-mapping.ts": {
-      "sha256": "12bc98ec388c98999ee4bf53f64f49c6523907cc94eec39f8f9d6bd932b22148",
+      "sha256": "483a660919285b4d493054b96081cb962d18d05329bbb33cac41c731368f4bd1",
       "executable": false
     },
     "src/coffer/move-in/source-rows.ts": {
-      "sha256": "1eb1e6cb9388278f7ec2eab6660a69cb513ec5141543374ae37422d04d79e08f",
+      "sha256": "06642962d16d460a366c42c7930ced936d1e3cf1e261cea9afa5089f6f62ffea",
       "executable": false
     },
     "src/coffer/move-in/source-totals.ts": {
@@ -4291,7 +4295,7 @@
       "executable": false
     },
     "src/coffer/move-in/sources.ts": {
-      "sha256": "c046fe4b8c6611dbda186eba850dec1f0dcea1851b4ebef13986b94ebea9e405",
+      "sha256": "c00973b62429a5bc898e26719fa31e94d6a08c28b425df90a2e7e3e25173b15e",
       "executable": false
     },
     "src/coffer/move-in/spreadsheet-addresses.ts": {
@@ -4943,7 +4947,7 @@
       "executable": false
     },
     "src/coffer/ui/crm-move-in.ts": {
-      "sha256": "a43de6196cb9cc9a459268054110b833245b956305c8f67a7ac54f6c0fbacfe0",
+      "sha256": "a4b6a126482b7ca938fe574123f5d6dd94157fe2da2966f0f4ca4bc8663c6942",
       "executable": false
     },
     "src/coffer/ui/cultivation.ts": {
@@ -7700,6 +7704,14 @@
     },
     "tests/fixtures/move-in/bloomerang/totals.csv": {
       "sha256": "23abd0a9d44dfb36fcd02db6a476d4872b3fd47c7b8d23e40cac8d93b463ad66",
+      "executable": false
+    },
+    "tests/fixtures/move-in/donorperfect/gift-pledge-transactions.csv": {
+      "sha256": "0afdb8fe2c14359a1dc0a5eead9aa85ac04c32b7c7a26ef98a07055e65956800",
+      "executable": false
+    },
+    "tests/fixtures/move-in/donorperfect/main-bio.csv": {
+      "sha256": "f83a96a5ed5247482739a1f6f2314c882b47bffc14d547338740a5f8e2a1c67d",
       "executable": false
     },
     "tests/fixtures/move-in/lgl/constituents.csv": {
