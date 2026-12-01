@@ -16,7 +16,7 @@
         "pnpm run check --profile first-party",
         "node --test tests/ci-shards.test.mjs",
         "node --test scripts/ci/shards.test.mjs",
-        "node scripts/contract-docs.mjs check REPORT-004 DATA-004 MOVE-004 MOVE-010 MOVE-012",
+        "node scripts/contract-docs.mjs check REPORT-004 DATA-004 MOVE-004 MOVE-010 MOVE-012 COMM-007",
         "node --test --test-name-pattern=\"^MOVE-010: Bloomerang\" tests/move-in.test.mjs"
       ]
     },
@@ -107,7 +107,7 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "COFFER_ACK_FILTER_BROWSER=.cache/acknowledgment-filters node --test --test-skip-pattern='^(RCPT-003|RCPT-012):' tests/receipts.test.mjs"
+        "COFFER_ACK_FILTER_BROWSER=.cache/acknowledgment-filters COFFER_MAIL_APPEALS_BROWSER=.cache/mail-appeals node --test --test-skip-pattern='^(RCPT-003|RCPT-012):' tests/receipts.test.mjs"
       ]
     },
     {

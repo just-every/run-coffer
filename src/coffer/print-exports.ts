@@ -44,19 +44,19 @@ function drawLines(page: PDFPage, lines: string[], font: PDFFont, size: number, 
  return y
 }
 
-function validateFont(letters: Row[], organisation: string, font: PDFFont, format:PrintFormat) {
+function validateFont(letters: Row[], organisation: string, font: PDFFont, format: PrintFormat, appeal: boolean) {
  const supported = new Set(font.getCharacterSet())
  const text = [organisation, ...letters.flatMap(letter => [...postalLines(letter), ...(format==='letters'?[String(letter.subject ?? ''),receiptText(letter)]:[])])].join('\n')
  const missing = [...new Set([...text].filter(char => !/[\n\r\t]/.test(char) && !supported.has(char.codePointAt(0)!)))]
- if (missing.length) fail('PDF_FONT_UNSUPPORTED', 'The PDF font cannot print every character in this mailing. Use the Word package or browser print to preserve the original text.', 422,
+ if (missing.length) fail('PDF_FONT_UNSUPPORTED', appeal ? 'The PDF font cannot print every character in this mailing. Use the mail-house CSV to preserve the original text.' : 'The PDF font cannot print every character in this mailing. Use the Word package or browser print to preserve the original text.', 422,
   { characters: missing.map(char => `U+${char.codePointAt(0)!.toString(16).toUpperCase()}`) })
 }
 
-function letterPages(pdf: PDFDocument, letters: Row[], organisation: string, font: PDFFont) {
+function letterPages(pdf: PDFDocument, letters: Row[], organisation: string, font: PDFFont, appeal: boolean) {
  for (const letter of letters) {
   let page = pdf.addPage([...LETTER])
   const heading = wrap(organisation, font, 12, RIGHT - LEFT)
-  if (heading.length > 5) fail('LETTERHEAD_TOO_LONG', 'The organisation name needs more than the letterhead area. Use the Word package or browser print.', 422)
+  if (heading.length > 5) fail('LETTERHEAD_TOO_LONG', appeal ? 'The organisation name needs more than the letterhead area. Use the mail-house CSV.' : 'The organisation name needs more than the letterhead area. Use the Word package or browser print.', 422)
   drawLines(page, heading, font, 12, LEFT, 738, 15)
   // Address starts two inches below the top, within the folded #10 window.
   const address = postalLines(letter).flatMap(line => wrap(line, font, 10, 288))
@@ -67,6 +67,7 @@ function letterPages(pdf: PDFDocument, letters: Row[], organisation: string, fon
   const lines = [...subject, '', ...body]
   // The first page keeps the addressee with the start of its own letter.
   if (y < BOTTOM + LINE_HEIGHT * 3) fail('ADDRESS_TOO_LONG', 'This address exceeds the letter window area. Review its postal lines before printing.', 422)
+  if (appeal && y - (lines.length - 1) * LINE_HEIGHT < BOTTOM) fail('LETTER_TOO_LONG', 'A postal appeal letter exceeds one page. Use the mail-house CSV for this mailing.', 422)
   for (const line of lines) {
    if (y < BOTTOM) {
     page = pdf.addPage([...LETTER])
@@ -106,16 +107,17 @@ function envelopePages(pdf: PDFDocument, letters: Row[], organisation: string, f
 }
 
 /** A real downloadable PDF; long letters continue without sharing recipients. */
-export async function lettersPdfResponse(letters: Row[], organisation: string, filename = 'letters.pdf', format: PrintFormat = 'letters'): Promise<Response> {
+export async function lettersPdfResponse(letters: Row[], organisation: string, filename = 'letters.pdf', format: PrintFormat = 'letters', kind: 'acknowledgment' | 'appeal' = 'acknowledgment'): Promise<Response> {
  if (!letters.length) fail('NO_PRINTABLE_LETTERS', 'There are no letters in this selection.', 409)
  const pdf = await PDFDocument.create()
  pdf.registerFontkit(fontkit)
  const font = await pdf.embedFont(printFontBytes(), { subset: true })
- validateFont(letters, organisation, font, format)
- pdf.setTitle(format === 'labels' ? 'Avery 5160 mailing labels' : format === 'envelopes' ? '#10 envelopes' : 'Acknowledgment letters')
+ const appeal = kind === 'appeal'
+ validateFont(letters, organisation, font, format, appeal)
+ pdf.setTitle(format === 'labels' ? 'Avery 5160 mailing labels' : format === 'envelopes' ? '#10 envelopes' : appeal ? 'Postal appeal letters' : 'Acknowledgment letters')
  pdf.setAuthor(organisation)
  if (format === 'labels') labelPages(pdf, letters, font)
  else if (format === 'envelopes') envelopePages(pdf, letters, organisation, font)
- else letterPages(pdf, letters, organisation, font)
+ else letterPages(pdf, letters, organisation, font, appeal)
  return download(await pdf.save(), 'application/pdf', filename)
 }

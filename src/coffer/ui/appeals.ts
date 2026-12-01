@@ -11,6 +11,8 @@ import { mangoMessage } from '../communications/mango-message'
 import { manager } from '../auth'
 import { all, today, type Context, type Row } from '../db'
 import { appealDetail, appeals } from '../appeals'
+import { printableAppealPiece } from '../mail-pieces'
+import { postalLines } from '../print-address'
 import { settings } from '../settings'
 import { area, box, chip, details, e, empty, field, form, longDay, money, select, status, when } from './common'
 import { ledgerCard } from './ledger'
@@ -33,7 +35,10 @@ const audienceRule = (segment: { givenSince?: string | null; minTotalCents?: num
 
 export async function appealPage(c: Context, appealId: string) {
  const {connection:conn}=await emailConnection(c), label=conn?providerTitle(conn.provider):''
- const { appeal: a, recipients, approval, consentChanged:consentChangedCount, restrictionChanged, addressChanged,mailPieces,pieceCount,mergeReview, emailSource, message, messages, results, inclusions } = await appealDetail(c, appealId), boss = manager(c.actor), tz = (await settings(c)).timezone, day = today(tz, new Date(c.now))
+ const { appeal: a, recipients, approval, consentChanged:consentChangedCount, restrictionChanged, addressChanged,mailPieces,pieceCount,mergeReview, emailSource, message, messages, results, inclusions } = await appealDetail(c, appealId)
+ const { organisation, timezone: tz } = await settings(c), boss = manager(c.actor), day = today(tz, new Date(c.now))
+ const segment = JSON.parse(a.segment), postal = a.channel === 'mail', appealPath = `/app/appeals/${e(a.id)}`
+ const hasLetters = postal && mailPieces.length > 0 && mailPieces.every(piece => piece.response_code)
  const consentChanged=consentChangedCount+restrictionChanged+Number(addressChanged)
  const v = { appealId: a.id, version: a.version }, excluded = Object.entries(JSON.parse(a.excluded) as Record<string, number>).filter(([, n]) => n > 0)
  const lastAskDates=Object.entries(JSON.parse(a.segment).lastAskDates??{}).map(([day,n])=>`<li>${e(n)} at solicitation limit · Last ask ${e(day)}</li>`).join('')
@@ -49,15 +54,31 @@ export async function appealPage(c: Context, appealId: string) {
  const progress=messages.length?box('Email submissions',`<ul class="list">${messages.map(m=>`<li><a href="/app/donors/${e(m.donor_id)}">${e(m.name)}</a> ${chip(m.remote_status??(m.status==='listed'?'On Mango list':m.status))}<p>${e(m.note)}</p></li>`).join('')}</ul>${boss&&conn?.provider==='mailchimp'?form('marketing.refresh','','Refresh email results'):''}`):''
  const blankReview=mergeReview.length?box('Empty appeal fields',`<p>These frozen recipients contain empty fields. Review them before approval; discard and prepare again to use corrected data or literal defaults.</p><ul>${mergeReview.map(r=>`<li><a href="/app/donors/${e(r.donorId)}">${e(r.recipientName)}</a>: ${r.fields.map((key:string)=>`<code>{{${e(key)}}}</code>`).join(', ')}</li>`).join('')}</ul>`):''
  const preview=message?box(a.status==='prepared'?'Prepared message':a.status==='discarded'?'Saved message':'Approved message',`<h3>${e(message.subject)}</h3><p class="copy" style="white-space:pre-wrap">${e(message.body)}</p>`):''
+ const letterDownload = !hasLetters || mailPieces.length !== segment.pieceCount ? '' : consentChangedCount || restrictionChanged
+  ? '<p class="alert" role="alert">Recipient permission or solicitation choices changed. Prepare a new mailing to download letters.</p>'
+  : `<p><a class="button" href="${appealPath}/letters.pdf">Download letters (PDF)</a></p>`
  const actions = !boss ? '<p class="muted">An owner or admin approves, exports and records appeals.</p>'
   : a.status === 'prepared' ? `<div class="actions">${consentChanged?'':form('appeal.approve', '', 'Approve this audience', v)}${form('appeal.discard', '', 'Discard', v, 'secondary')}</div>`
   : a.status === 'approved' && complete ? `<p>${listed?'Every recipient is on the Mango list. Finish the campaign in Mango below.':'Every recipient has a saved submission. Refresh email results below to check the provider’s progress.'}</p>`
+  : a.status === 'approved' && postal ? `<p>Export the approved mailing to download the letters and the mail-house CSV.</p><div class="actions">${consentChanged?'':form('appeal.export', '', 'Export mailing', v)}${form('appeal.discard', '', 'Discard', v, 'secondary')}</div>`
   : a.status === 'approved' ? `<p>${message?`Send the saved email${label?` through ${e(label)}`:''}, or export`:'Export'} the audience for your mailing tool.</p><div class="actions">${consentChanged?'':form('appeal.export', '', 'Export audience', v)}${messages.length?'':form('appeal.discard', '', 'Discard', v, 'secondary')}</div>`
-  : a.status === 'exported' ? `<p><a class="button" href="/app/appeals/${e(a.id)}/recipients.csv">Download audience (CSV)</a></p>${form('appeal.markSent', field('Sent on', 'sentOn', 'date', day, 'required'), 'Record as sent', v)}`
-  : a.status === 'sent' ? `<p>Sent on ${longDay(a.sent_on)}, recorded by ${e(a.sent_recorded_by)}. Each recipient’s history shows this appeal.</p><p><a href="/app/appeals/${e(a.id)}/recipients.csv">Download audience (CSV)</a></p>` : '<p>This appeal was discarded.</p>'
+  : a.status === 'exported' ? `${letterDownload}<p><a class="button${hasLetters?' secondary':''}" href="${appealPath}/recipients.csv">Download audience (CSV)</a></p>${form('appeal.markSent', field('Sent on', 'sentOn', 'date', day, 'required'), 'Record as sent', v)}`
+  : a.status === 'sent' ? `<p>Sent on ${longDay(a.sent_on)}, recorded by ${e(a.sent_recorded_by)}. Each recipient’s history shows this appeal.</p>${letterDownload}<p><a href="${appealPath}/recipients.csv">Download audience (CSV)</a></p>` : '<p>This appeal was discarded.</p>'
  const inclusionPanel=inclusions.length?box('Deliberate inclusions',`<ul class="list">${inclusions.map(r=>`<li><a href="/app/donors/${e(r.donor_id)}">Open included donor</a> · ${e(r.reason)} · ${e(r.actor_name)}</li>`).join('')}</ul>`):''
  const decided = approval ? `<p>Prepared by ${e(approval.prepared_by_name)} (${e(approval.prepared_by_role)}) · approved by ${e(approval.approved_by_name)} (${e(approval.approved_by_role)}) on ${when(approval.approved_at, tz)}.</p>` : `<p>Prepared by ${e(a.prepared_by_name)} (${e(a.prepared_by_role)}) on ${when(a.prepared_at, tz)}.</p>`
- const grouped=mailPieces.length?box('Mail pieces',`<p>${pieceCount} pieces after grouping · ${a.recipients} consenting constituents. ${JSON.parse(a.segment).postagePerPieceCents===null?'Postage estimate not configured.':'Estimated postage: '+money(pieceCount*JSON.parse(a.segment).postagePerPieceCents)+'.'}</p><ul class="list">${mailPieces.map(p=>{const s=JSON.parse(p.snapshot);return `<li><strong>${e(p.name)}</strong>${s.headStatus==='none'?' · No head selected':s.headStatus==='deceased'?' · Deceased head':''}${s.overridesReview?' · Overrides need review':''}<p>${e(JSON.parse(p.names).informal_salutation)}</p>${p.response_code?`<p>Reply code: <code>${e(p.response_code)}</code> · ${JSON.parse(a.segment).purpose==='newsletter'?'Newsletter · no ask':`Ask: ${p.ask_cents==null?'No prior monetary gift':money(p.ask_cents)}`} </p>`:''}<p>Current members as of ${e(s.asOf)}. ${s.gifts.length} distinct hard-credit gifts.</p></li>`}).join('')}</ul>`):''
+ const grouped = mailPieces.length ? box('Mail pieces', `<p>${pieceCount} pieces after grouping · ${a.recipients} consenting constituents. ${segment.postagePerPieceCents===null?'Postage estimate not configured.':'Estimated postage: '+money(pieceCount*segment.postagePerPieceCents)+'.'}</p>
+  ${hasLetters && a.status === 'prepared' ? '<p>Review the personalized letters before approving this mailing.</p>' : ''}
+  <ul class="list">${mailPieces.map(piece => {
+   const snapshot = JSON.parse(piece.snapshot)
+   const letter = piece.response_code && a.status !== 'discarded' ? printableAppealPiece(piece, segment.isAsk !== false) : null
+   return `<li><strong>${e(piece.name)}</strong>${snapshot.headStatus==='none'?' · No head selected':snapshot.headStatus==='deceased'?' · Deceased head':''}${snapshot.overridesReview?' · Overrides need review':''}
+    <p>${e(JSON.parse(piece.names).informal_salutation)}</p>${piece.response_code?`<p>Reply code: <code>${e(piece.response_code)}</code> · ${segment.purpose==='newsletter'?'Newsletter · no ask':`Ask: ${piece.ask_cents==null?'No prior monetary gift':money(piece.ask_cents)}`}</p>`:''}
+    <p>Current members as of ${e(snapshot.asOf)}. ${snapshot.gifts.length} distinct hard-credit gifts.</p>
+    ${letter ? `<details><summary>Preview letter for ${e(piece.name)}</summary>
+     <p>${e(organisation)}</p><address>${postalLines(letter).map(e).join('<br>')}</address>
+     <h3>${e(letter.subject)}</h3><p class="copy" style="white-space:pre-wrap;overflow-wrap:anywhere">${e(letter.body)}</p>
+    </details>` : ''}</li>`
+  }).join('')}</ul>`) : ''
  return `<p><strong>${e(a.name)}</strong> · ${a.channel === 'email' ? 'Email' : 'Postal mail'} · ${a.channel==='mail'?`${JSON.parse(a.segment).pieceCount??a.recipients} mail pieces`:`${a.recipients} recipients`} ${a.status==='approved'?chip('Approved','info'):status(a.status)}</p>${warning}<div class="grid wide"><div>${ledgerCard(`Recipients (${recipients.length})`, recipientTable(a, recipients, messages))}</div>
  <div>${grouped}${inclusionPanel}${box('Run purpose',JSON.parse(a.segment).purpose==='newsletter'?'Newsletter topic · Not an ask':'Appeal · Asks for money')}${resultsPanel(results)}${box('Decision', decided + send + actions)}${emailSource?box('Donation link',`<p><a href="${e(emailSource.url)}">Open campaign giving page</a></p>${details({'Campaign page':emailSource.slug,Fund:emailSource.fund,'Appeal code':emailSource.code,Channel:'Email'})}<p>This run-wide link records attribution. It identifies no recipient and establishes no consent or delivery.</p>`):''}${finish}${blankReview}${preview}${progress}${box('Left out', (lastAskDates?`<ul class="list">${lastAskDates}</ul>`:'')+(excluded.length ? `<ul class="list">${excluded.map(([reason, n]) => `<li>${chip(n)} ${e(reason)}</li>`).join('')}</ul>` : empty('Nobody in the segment was left out.')))}${details({ 'Appeal ID': a.id, Audience: audienceRule(JSON.parse(a.segment)), 'Content hash': a.content_hash, 'Export hash': a.export_hash ?? '' })}</div></div>`
 }

@@ -4,7 +4,9 @@ import { customAllowed } from './custom-fields'
 import { recipientMergeFields, renderTemplate, templateTokens } from './template-fields'
 import { LETTER, checkTemplate, longDate } from './settings'
 import { mailContactRows } from './mail-contacts'
-import { appealPieces, householdPieceGuard, prepareAppealPieces } from './mail-pieces'
+import { appealPieces, householdPieceGuard, prepareAppealPieces, printableAppealPiece } from './mail-pieces'
+import { lettersPdfResponse } from './print-exports'
+import { manager } from './auth'
 import { listMembers } from './list-members'
 import { mailPreflight, mailEligibility, mailSnapshot, mailRunGuards, mailAddressChanged } from './addresses/mail'
 import { deliberateInclusionGuards, solicitationReasons, solicitationState, prepareSolicitationRun, solicitationRunGuards, solicitationAskStatements } from './solicitation'
@@ -23,6 +25,7 @@ const CONSENT = `(SELECT k.id FROM cf_consents k WHERE k.donor_id=r.donor_id AND
 // Every frozen recipient still has the exact consent answer that admitted them.
 const CHANGED = `(${CONSENT} IS NOT r.consent_id OR (SELECT constituent_status FROM cf_donors WHERE id=r.donor_id)<>'active' OR (r.email_contact_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM cf_contact_points p WHERE p.id=r.email_contact_id AND p.donor_id=r.donor_id AND p.kind='email' AND p.active=1 AND p.version=r.email_contact_version AND p.value=r.email)))`
 const UNCHANGED = `NOT EXISTS(SELECT 1 FROM cf_appeal_recipients r WHERE r.appeal_id=? AND ${CHANGED})`
+const appealConsentGuard = (appeal: Row) => guard(UNCHANGED, 'CONSENT_CHANGED', 'A recipient’s consent or status changed, or their record was erased, since this audience was prepared. Prepare the appeal again.', appeal.id, appeal.channel)
 export const hashOf = (name: string, channel: string, recipients: Row[], message?: Row | null,pieces?:Row[]) => sha256(JSON.stringify([name, channel, recipients.map(r => [r.donor_id, r.consent_id, r.name, r.email, r.address, ...(r.name_fields ? [r.name_fields] : []),...(r.email_contact_id?[r.email_contact_id,r.email_contact_version]:[]),...(r.merge_fields?[r.merge_fields,r.merge_blanks,r.rendered_subject,r.rendered_body]:[]), ...(message ? [r.total_cents,r.gift_count,r.last_gift] : [])]), ...(message ? [message.subject,message.body] : []),...(pieces?.length?[pieces.map(p=>[p.id,p.name,p.address,p.names,p.members,p.household_id,p.household_version,p.snapshot,...(p.response_code?[p.response_code,p.ask_cents]:[])]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))]:[])]))
 const postal = (d: Row) => d.address_line1 && d.city && d.postal_code
 
@@ -118,7 +121,7 @@ export async function appealCommand(c: Context, command: string, p: Row, selecti
  if (!appeal) fail('NOT_FOUND', 'That appeal does not exist.', 404)
  if (appeal.version !== version) fail('VERSION', 'This appeal changed. Refresh before continuing.')
  const at = (statuses: string[]) => guard(`EXISTS(SELECT 1 FROM cf_appeals WHERE id=? AND version=? AND status IN (${statuses.map(() => '?').join(',')}))`, 'VERSION', 'This appeal changed. Refresh before continuing.', appealId, version, ...statuses)
- const consent = guard(UNCHANGED, 'CONSENT_CHANGED', 'A recipient’s consent or status changed, or their record was erased, since this audience was prepared. Discard the appeal and prepare it again.', appealId, appeal.channel)
+ const consent = appealConsentGuard(appeal)
  const bump = (status: string, extra = '', ...params: unknown[]) => sql(`UPDATE cf_appeals SET version=version+1,status=?${extra} WHERE id=?`, status, ...params, appealId)
  if (command === 'appeal.approve') {
   if (appeal.status !== 'prepared') fail('NOT_PREPARED', 'Only a prepared appeal can be approved.')
@@ -151,6 +154,31 @@ export async function appealCommand(c: Context, command: string, p: Row, selecti
 }
 
 export const recipientsOf = (c: { db: D1Database }, appealId: string) => all(c, `SELECT r.*,(SELECT id FROM cf_communications m WHERE m.message_key='appeal:'||r.appeal_id||':'||r.donor_id) AS communication_id FROM cf_appeal_recipients r WHERE appeal_id=? ORDER BY lower(name),donor_id`, appealId)
+
+export async function downloadAppealLetters(c: Context, appealId: string) {
+ if (!manager(c.actor)) fail('manager_required', 'Only the owner or an admin downloads postal appeal letters.', 403)
+ const appeal = await one(c, 'SELECT * FROM cf_appeals WHERE id=? AND channel=\'mail\'', appealId)
+ if (!appeal) fail('NOT_FOUND', 'That postal appeal does not exist.', 404)
+ if (!['exported', 'sent'].includes(appeal.status)) fail('NOT_EXPORTED', 'Approve and export the postal mailing before downloading letters.')
+ const [pieces, recipients, organisation] = await Promise.all([appealPieces(c, appealId), recipientsOf(c, appealId), settings(c).then(s => s.organisation)])
+ if (!pieces.length || pieces.some(piece => !piece.response_code)) fail('NO_PRINTABLE_LETTERS', 'Prepare a new postal appeal to get letters with reply codes.')
+ if (await hashOf(appeal.name, appeal.channel, recipients, null, pieces) !== appeal.content_hash) fail('CONTENT_CHANGED', 'This mailing no longer matches the approved audience. Prepare a new appeal.')
+ const isAsk = JSON.parse(appeal.segment).isAsk !== false
+ const pdf = await lettersPdfResponse(pieces.map(piece => printableAppealPiece(piece, isAsk)), organisation,
+  `coffer-appeal-letters-${appeal.prepared_at.slice(0, 10)}.pdf`, 'letters', 'appeal')
+ // Fence the immutable piece set after rendering. Erasure can remove a piece
+ // while the PDF is being built without advancing the appeal version.
+ await commit(c, [
+  guard(`EXISTS(SELECT 1 FROM cf_appeals a JOIN cf_approvals v ON v.subject_kind='appeal' AND v.subject_id=a.id AND v.content_hash=a.content_hash
+   WHERE a.id=? AND a.version=? AND a.content_hash=?)
+   AND (SELECT COUNT(*) FROM cf_appeal_pieces WHERE appeal_id=?)=?`, 'CONTENT_CHANGED', 'This mailing changed. Prepare a new appeal.',
+  appealId, appeal.version, appeal.content_hash, appealId, pieces.length),
+  appealConsentGuard(appeal),
+  ...await solicitationRunGuards(c, 'appeal', appealId),
+ ])
+ return pdf
+}
+
 export function recipientsCsv(appeal: Row, recipients: Row[],pieces:Row[]=[]) {
  if(pieces.length)recipients=pieces.map(p=>({...p,name_fields:p.names}))
  if (appeal.channel === 'email') return csv(['name', 'email'], recipients.map(r => [r.name, r.email]))

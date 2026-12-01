@@ -3,8 +3,26 @@ import { all, choice, guard, newId, sql, today, type Context, type Row, type Stm
 import { householdState } from './households'
 import { computedHouseholdNames, householdDefaults } from './household-names'
 import { settings } from './settings'
+import { usd } from './money'
 
 export const appealPieces=(c:{db:D1Database},appealId:string)=>all(c,'SELECT * FROM cf_appeal_pieces WHERE appeal_id=? ORDER BY name,id',appealId)
+
+/** Use the same frozen piece for the staff preview and the printed letter. */
+export function printableAppealPiece(piece: Row, isAsk: boolean) {
+ const { informal_salutation } = JSON.parse(piece.names)
+ const greeting = informal_salutation || piece.name
+ const message = !isAsk ? 'Thank you for staying connected with our work.'
+  : piece.ask_cents == null ? 'Would you consider making a gift to support our work?'
+  : `Would you consider a gift of ${usd(piece.ask_cents)} to support our work?`
+ return {
+  recipient_name: piece.name,
+  address: piece.address,
+  subject: isAsk ? 'An invitation to give' : 'A note from our team',
+  body: [`Dear ${greeting},`, message, 'Thank you for being part of our community.',
+   `Please include this reply code with your response: ${piece.response_code}`].join('\n\n'),
+ }
+}
+
 export const householdPieceGuard=(appealId:string)=>guard('NOT EXISTS(SELECT 1 FROM cf_appeal_pieces p WHERE p.appeal_id=? AND p.household_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM cf_households h WHERE h.id=p.household_id AND h.version=p.household_version))','HOUSEHOLD_CHANGED','A household changed after this mailing was prepared. Prepare it again.',appealId)
 const addressKey=(raw:string)=>{const a=JSON.parse(raw);return [a.line1,a.line2,a.city,a.region,a.postalCode,String(a.country??'').replace(/^United States$/i,'US')].map(s=>String(s??'').trim().toLowerCase().replace(/\s+/g,' ')).join('|')}
 export async function prepareAppealPieces(c:Context,appealId:string,recipients:Row[],input:unknown,options:{addressType?:string;isAsk?:boolean}={}){

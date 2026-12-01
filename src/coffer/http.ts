@@ -150,7 +150,7 @@ import { canonicalDonor } from './donor-merge'
 import { execute } from './commands'
 import { listDonors, donorHistory } from './donors'
 import { batchDetail, batches, batchLetters, dueGifts, lettersCsv, currentLetterGiftsCondition } from './acknowledgements'
-import { appealDetail, appeals, recipientsCsv, recipientsOf } from './appeals'
+import { appealDetail, appeals, downloadAppealLetters, recipientsCsv, recipientsOf } from './appeals'
 import { settings } from './settings'
 import * as imports from './imports/index'
 import { readStripe } from './imports/live-stripe'
@@ -711,6 +711,7 @@ async function api(c: Context, url: URL): Promise<Response> {
  if (path === '/api/coffer/appeals') return json({ appeals: await appeals(c) })
  if ((m = match(/^\/api\/coffer\/appeals\/([^/]+)$/))) return json(await appealDetail(c, m[1]))
  if ((m = match(/^\/api\/coffer\/appeals\/([^/]+)\/recipients\.csv$/))) return recipientsFile(c, m[1])
+ if ((m = match(/^\/api\/coffer\/appeals\/([^/]+)\/letters\.pdf$/))) return downloadAppealLetters(c, m[1])
  if (path === '/api/coffer/reports/annual-lapses') return json(await annualLapses(c,url.searchParams.has('year') ? Number(url.searchParams.get('year')) : undefined))
  if (path === '/api/coffer/lapses') return json(await lapses(c))
  if(path==='/api/coffer/task-team')return json(await taskTeam(c))
@@ -847,6 +848,7 @@ async function screen(c: Context, url: URL, request: Request): Promise<Response>
  if (path === '/app/appeals/connect') return show('Connect email marketing', await connectPage(c))
  if ((m = path.match(/^\/app\/appeals\/([^/]+)$/))) return show('Appeal', await appealPage(c, m[1]))
  if ((m = path.match(/^\/app\/appeals\/([^/]+)\/recipients\.csv$/))) return recipientsFile(c, m[1])
+ if ((m = path.match(/^\/app\/appeals\/([^/]+)\/letters\.pdf$/))) return downloadAppealLetters(c, m[1])
  if (path === '/app/more') return show('More', morePage(actor))
  if(path==='/app/calendar')return show('Your calendar',await calendarPage(c,url))
  if (path === '/app/settings') return show('Letter settings', await settingsPage(c, url.searchParams.has('saved'))+await constantContactPreferencesPanel(c)+await journeySettingsPanel(c)+await calendarSettingsPanel(c)+await smsRegistrationPanel(c)+shopSettingsPanel)
