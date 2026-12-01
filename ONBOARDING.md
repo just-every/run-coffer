@@ -1,26 +1,14 @@
-# Foundation setup adapter
+# Coffer setup adapter
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
-
-```text
-/app/import
-```
-
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
+Sign in as the owner and use **More → Move in from a CRM** or
+**More → Move in from Stripe**. Upload a supported export, review the plan, and
+approve it to apply. Reconcile the result against Coffer's records and use Undo
+from the same history when needed. See the [move-in guides](docs/MOVE-IN-SOURCES.md).
+Use [installation restore](RUN-LOCALLY.md) for a `.rer` archive.
 
 First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
+run `npx -y @runeditrun/rer setup just-every/run-coffer` (`dev` in place of
+`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-coffer`).
 Inside the checkout, the bare `rer setup` does the same. The public
 command's flags, effects, state handling and exits are defined in
 `SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The

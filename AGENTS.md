@@ -23,6 +23,8 @@ rer dev
 Without `rer` on PATH, install it once with the installer script, which brings its own Node when there is none:
 `curl -fsSL https://runeditrun.com/install.sh | sh`. With Node 22 or later already installed, `npx -y @runeditrun/rer cli install` does the same.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+If automatic runtime downloads fail, follow the [pinned runtime fallback](RUN-LOCALLY.md#when-automatic-runtime-downloads-fail)
+and repeat `rer dev` from this checkout.
 
 ## Run it locally
 
@@ -99,9 +101,11 @@ flags, private state, deployment inputs and remote limitations.
 
 ## Work on this foundation
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and silent development
-mail suppression. It has no product domain or background jobs.
+Choose and verify the edition UX before adding product functionality. Coffer
+already contains a donor and gift ledger, receipts, appeals, import and export,
+and scheduled jobs. Review its existing settings and [custom fields](docs/CUSTOM-FIELDS.md)
+before adding schema or logic. It uses native owner/operator auth, D1 and silent
+development mail suppression.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct
