@@ -6,6 +6,8 @@ import {run,donor,reviewed} from './harness.mjs'
 const gift=(h,donorId,amount,receivedOn='2025-08-10',extra={})=>h.command('gift.record',{donorId,amount,receivedOn,method:'check',goods:'none',...extra})
 
 test('RCPT-001: online gift receipts attach the same approved PDF donors can download privately',async()=>{const {receiptPdfJourney}=await import('./receipt-pdf-journey.mjs');await receiptPdfJourney()})
+test('RCPT-001: managed mail keeps the receipt email and offers the PDF in the portal',async()=>{const {receiptFallbackJourney}=await import('./receipt-pdf-journey.mjs');await receiptFallbackJourney({managed:true})})
+test('RCPT-001: characters outside the PDF font stay intact in the email and printable portal download',async()=>{const {receiptFallbackJourney}=await import('./receipt-pdf-journey.mjs');await receiptFallbackJourney({managed:false})})
 
 test('RCPT-002 RCPT-006: approved receipts survive marketing opt-outs, send once, track delivery and route bounces to print',async()=>{const {receiptDeliveryJourney}=await import('./receipt-delivery-journey.mjs');await receiptDeliveryJourney()})
 

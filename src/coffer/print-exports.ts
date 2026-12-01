@@ -1,6 +1,6 @@
 import { PDFDocument, type PDFFont, type PDFPage } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
-import { fail, type Row } from './db'
+import { CofferError, fail, type Row } from './db'
 import { receiptText } from './receipt-format'
 import { printFontBytes } from './print-font'
 import { download, postalLines, type PrintFormat } from './print-address'
@@ -124,8 +124,13 @@ export async function lettersPdfResponse(letters: Row[], organisation: string, f
  return download(await printPdf(letters, organisation, format), 'application/pdf', filename)
 }
 
-/** The electronic copy uses the frozen receipt text and addressee. Omit the
- * postal block and generation timestamps so email and portal copies match. */
-export function giftReceiptPdf(letter: Row): Promise<Uint8Array> {
- return printPdf([{ ...letter, address: null }], 'Gift receipt', 'receipt')
+/** Keep the frozen addressee and text, with no postal address or timestamps.
+ * If the font cannot represent the text, callers can serve it as HTML. */
+export async function giftReceiptPdf(letter: Row): Promise<Uint8Array | null> {
+ try {
+  return await printPdf([{ ...letter, address: null }], 'Gift receipt', 'receipt')
+ } catch (error) {
+  if (error instanceof CofferError && error.code === 'PDF_FONT_UNSUPPORTED') return null
+  throw error
+ }
 }

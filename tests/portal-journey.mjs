@@ -7,7 +7,7 @@ import {withBrowserWorker} from './browser-worker.mjs'
 export const portalForm=(values,as='')=>({method:'POST',as,headers:{'content-type':'application/x-www-form-urlencoded'},raw:new URLSearchParams(values).toString()})
 const value=(html,name)=>html.match(new RegExp(`name="${name}" value="([^"]*)"`))?.[1]
 const plain=m=>m.text??m.content.find(c=>c.type==='text/plain').value
-const recipient=m=>m.to?.[0]??m.personalizations?.[0].to[0].email
+const recipient=m=>typeof m.to==='string'?m.to:m.to?.[0]??m.personalizations?.[0].to[0].email
 export const portalCookie=r=>r.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ')
 
 /** Only Stripe and SendGrid network edges are faked; all application state

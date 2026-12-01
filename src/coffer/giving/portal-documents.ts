@@ -25,7 +25,7 @@ export async function givingHistory(env:GivingEnv,donor:PortalDonor,saved=false)
  const rows=letters.map(l=>{
   const lastCopy=copies.find(copy=>copy.letter_id===l.id)
   const name=l.kind==='statement'?'statement':'receipt', path=`/giving/portal/document?letter=${encodeURIComponent(l.id)}`
-  return `<article><h3>${e(l.kind==='statement'?`${l.statement_year} giving statement`:`Receipt ${receiptNumber(l)}`)}</h3>${l.void_reason?`<p>Void: ${e(l.void_reason)}. A corrected copy needs the organization’s approval.</p>`:`<p><a href="${path}&view=1">Read ${name}</a> · <a href="${path}" download>Download ${name}${isOnlineGiftReceipt(l)?' PDF':''}</a></p><form method="post" action="/giving/portal/copy">${hidden('letter',l.id)}${hidden('requestId',requestId())}<button>Email me a copy</button></form>`}${lastCopy?`<p>Requested copy ${e(lastCopy.delivery_status!=='pending'?lastCopy.delivery_status:lastCopy.state==='submitted'?'submitted · awaiting delivery':lastCopy.state)}.</p>`:''}</article>`
+  return `<article><h3>${e(l.kind==='statement'?`${l.statement_year} giving statement`:`Receipt ${receiptNumber(l)}`)}</h3>${l.void_reason?`<p>Void: ${e(l.void_reason)}. A corrected copy needs the organization’s approval.</p>`:`<p><a href="${path}&view=1">Read ${name}</a> · <a href="${path}" download>Download ${name}</a></p><form method="post" action="/giving/portal/copy">${hidden('letter',l.id)}${hidden('requestId',requestId())}<button>Email me a copy</button></form>`}${lastCopy?`<p>Requested copy ${e(lastCopy.delivery_status!=='pending'?lastCopy.delivery_status:lastCopy.state==='submitted'?'submitted · awaiting delivery':lastCopy.state)}.</p>`:''}</article>`
  }).join('')
  return portalPage('Your gifts and statements',`${saved?'<p class="notice" role="status">Your copy request was submitted to the email provider. Delivery is not yet confirmed.</p>':''}${box('Receipts and year-end statements',rows||'<p>Approved documents will appear here when the organization prepares them.</p>')}${box('Your gift history',gifts.length?`<ul class="list">${gifts.map(g=>`<li>${e(g.received_on)} · ${money(g.amount_cents)} · ${e(g.fund)} · ${e(g.method)}${g.net_cents!==g.amount_cents?` · remaining after refunds or reversals: ${money(g.net_cents)}`:''}</li>`).join('')}</ul>`:'<p>No gifts are recorded on this account.</p>')}${property}<p><a href="/giving/portal">Back to your giving account</a></p>`)
 }
@@ -36,12 +36,17 @@ async function ownDocument(env:GivingEnv,donor:PortalDonor,letterId:string){
  await commit(c,[currentDocumentGifts(letter.id)])
  return {c,letter}
 }
-/** Online gift downloads use the attached PDF. Inline reads and other
- * documents use the printable HTML snapshot. */
+/** Use the approved PDF when it can represent the receipt. Keep printable
+ * HTML for inline reads, other documents and receipts outside font coverage. */
 export async function downloadDocument(env:GivingEnv,donor:PortalDonor,letterId:string,inline=false){
  const {c,letter}=await ownDocument(env,donor,letterId)
  const pdf=!inline&&isOnlineGiftReceipt(letter)?await giftReceiptPdf(letter):null
- await commit(c,[currentDocumentGifts(letter.id),event(c,'portal.documentDownloaded','acknowledgement',letter.id,donor.id,{kind:letter.kind,receiptNumber:receiptNumber(letter)})])
+ // A merge, erasure or discard during rendering must not expose the old copy.
+ await commit(c,[currentDocumentGifts(letter.id),guard(
+  `EXISTS(${documents} AND a.id=? AND a.recipient_name IS ? AND a.subject IS ? AND a.body IS ?)`,
+  'GIFT_CHANGED','This receipt or statement changed. Open your giving history for the current copy.',
+  donor.id,letter.id,letter.recipient_name,letter.subject,letter.body),
+  event(c,'portal.documentDownloaded','acknowledgement',letter.id,donor.id,{kind:letter.kind,receiptNumber:receiptNumber(letter)})])
  if(pdf){
   const response=download(pdf,'application/pdf',receiptPdfFilename(letter))
   response.headers.set('x-robots-tag','noindex, nofollow')

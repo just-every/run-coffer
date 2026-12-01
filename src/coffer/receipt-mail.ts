@@ -7,6 +7,7 @@ import { donorMailUnavailable, sendDonorMail, DonorMailError } from './outbound-
 // @ts-expect-error Shared JavaScript mail module.
 import { verifyWebhook } from '../modules/mail/src/events/verify.mjs'
 import { CofferError, fail, id, type Row } from './db'
+import { e } from './ui/common'
 
 const MAX_EVENT_BYTES = 1024 * 1024
 
@@ -24,15 +25,19 @@ export async function sendReceipt(env: Bindings, letter: Row): Promise<{ message
  assertReceiptMailAvailable(env)
  const letterId = id(letter.id, 'Receipt letter'), attemptId = id(letter.attempt_id, 'Receipt email attempt')
  if (letter.void_reason) fail('VOID_RECEIPT', 'A voided receipt cannot be sent.')
+ const online = isOnlineGiftReceipt(letter)
+ const attachment = online && env.MAIL_PROVIDER !== 'rer' ? await receiptAttachment(letter) : null
  const body = letter.address&&JSON.parse(letter.address).organization ? `${letter.recipient_name}\n\n${receiptText(letter)}` : receiptText(letter)
- const attachments = isOnlineGiftReceipt(letter) ? [await receiptAttachment(env, letter)] : undefined
+ const portal = online && !attachment ? new URL('/giving/portal', env.AUTH_ORIGIN).href : null
+ const text = portal ? `${body}\n\nOpen your giving account to view or print your approved receipt. ${portal}` : body
+ const portalLink = portal ? `<br><br><a href="${e(portal)}">Open your giving account</a> to view or print your approved receipt.` : ''
  const replyTo = await receiptReplyAddress(env, letter)
  let result
  try {
   result = await sendDonorMail(env, {
     deliveryId: attemptId, from: env.MAIL_FROM!, to: [letter.recipient_email],
-    subject: letter.subject, text: body, html: `<div>${String(body).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!)).replace(/\n/g,'<br>')}</div>`, ...(replyTo ? { replyTo } : {}),
-    attachments, customArgs: { coffer_letter_id: letterId, coffer_attempt_id: attemptId },
+    subject: letter.subject, text, html: `<div>${e(body).replace(/\n/g,'<br>')}${portalLink}</div>`, ...(replyTo ? { replyTo } : {}),
+    ...(attachment ? { attachments: [attachment] } : {}), customArgs: { coffer_letter_id: letterId, coffer_attempt_id: attemptId },
   })
  } catch (error) {
   // Never expose provider bodies, submitted donor data or credentials.
@@ -44,11 +49,10 @@ export async function sendReceipt(env: Bindings, letter: Row): Promise<{ message
  return { messageId: result.providerMessageId }
 }
 
-async function receiptAttachment(env: Bindings, letter: Row) {
- if (env.MAIL_PROVIDER === 'rer') fail('receipt_pdf_unavailable', 'Managed mail cannot send receipt PDF attachments.', 503)
+async function receiptAttachment(letter: Row) {
  try {
   const bytes = await giftReceiptPdf(letter)
-  return { filename: receiptPdfFilename(letter), type: 'application/pdf', content: Buffer.from(bytes).toString('base64') }
+  return bytes ? { filename: receiptPdfFilename(letter), type: 'application/pdf', content: Buffer.from(bytes).toString('base64') } : null
  } catch {
   fail('receipt_pdf_unavailable', 'The receipt PDF could not be generated. Review the approved receipt before sending.', 422)
  }
