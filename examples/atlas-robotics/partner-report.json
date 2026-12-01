@@ -1,0 +1,12 @@
+{
+  "format": "coffer-report",
+  "name": "Equipment sponsors",
+  "definition": {
+    "schemaVersion": 1,
+    "recordType": "constituents",
+    "columns": ["name", "custom.partner_role"],
+    "filters": [
+      { "field": "custom.partner_role", "operator": "eq", "value": "Equipment sponsor" }
+    ]
+  }
+}

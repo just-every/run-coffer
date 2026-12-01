@@ -24,8 +24,9 @@ export async function withBrowserWorker(h,journey,{channel}={}) {
  })
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
  const origin=`http://127.0.0.1:${server.address().port}`
- const browser=await chromium.launch({headless:true,...(process.env.COFFER_CHROMIUM_PATH?{executablePath:process.env.COFFER_CHROMIUM_PATH}:{}),...(channel?{channel}:{}),args:[...(process.env.COFFER_CHROMIUM_PATH?['--no-sandbox']:[]),'--use-mock-keychain','--password-store=basic']})
+ let browser
  try {
+  browser=await chromium.launch({headless:true,...(process.env.COFFER_CHROMIUM_PATH?{executablePath:process.env.COFFER_CHROMIUM_PATH}:{}),...(channel?{channel}:{}),args:[...(process.env.COFFER_CHROMIUM_PATH?['--no-sandbox']:[]),'--use-mock-keychain','--password-store=basic']})
   const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true})
   // Fake only the challenge provider script; the Worker verifies the resulting
   // token against its independently faked provider verification endpoint.
@@ -33,5 +34,8 @@ export async function withBrowserWorker(h,journey,{channel}={}) {
   // Use the actual native session cookie so authentication survives redirects.
   await context.addCookies(h.owner.split('; ').map(value=>{const at=value.indexOf('=');return {name:value.slice(0,at),value:value.slice(at+1),domain:'127.0.0.1',path:'/',httpOnly:true,secure:true,sameSite:'Lax'}}))
   return await journey(context,origin)
- }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
+ }finally{
+  try { await browser?.close() }
+  finally { await new Promise(resolve=>server.close(resolve)) }
+ }
 }

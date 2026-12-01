@@ -21,6 +21,8 @@ export const adapter = lifecycle;
 export const { install } = lifecycle;
 export const commandAdapter = createCommandAdapter(lifecycle, {
  dev: developmentTarget, preview: previewTarget, verify: ['pnpm', ['run', 'verify:app']], deploy: ownerDeploy('deploy.json', lifecycle),
+ // Document previews exercise full Chromium in addition to the headless shell.
+ browser: { headless: false },
  portability: localPortability({ database: 'foundation', buckets: { FILES: 'FILES' }, policyModule: 'src/coffer/archive-policy.mjs', transient: ['local runtime caches and logs'] }),
  // A deploy with MAIL_PROVIDER=none runs with mail off: the owner signs in with this command instead of an emailed link.
  mailOffSignIn: 'rer signin',

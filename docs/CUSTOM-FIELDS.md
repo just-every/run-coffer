@@ -1,11 +1,18 @@
 # Custom fields
 
-The owner or an admin defines fields under **Letter settings → Custom fields**.
+The owner or an admin defines fields under **More → Letter settings → Custom fields**.
 Choose a stable lowercase key, label, record kind, value type and entry method.
-Current record kinds are constituent, gift and interaction. Text, number, USD
-currency, date, year and checkbox values support free-form, pick-one and
-pick-many entry. Pick-list choices are entered one per line. Existing choices
-must remain when editing a definition; changing its label preserves values.
+Record kinds include constituent, gift, pledge, opportunity, interaction and
+note. Text, number, USD currency, date, year and checkbox values support
+free-form, pick-one and pick-many entry. Enter one pick-list choice per line.
+Existing choices must remain when editing a definition. Changing its label
+preserves values.
+
+For a new donor, open **Donors → Add a donor → Custom constituent fields**.
+Filling a field is optional. The app saves the donor and any entered values
+together. For an existing donor, use **Custom record fields** on their page.
+In the signed-in command API, an owner or admin can pass an optional
+`customFields` object to `donor.create`, keyed by the constituent field key.
 
 Open a donor's **Custom record fields** card to choose the constituent, an
 original gift or a logged interaction. Enter its value and source, then save.
@@ -13,6 +20,16 @@ Pick-many fields use a multiple selection. Every write checks the field and valu
 versions, retains its source and history, and refuses a stale form. **Clear value**
 records a new empty version; it does not delete the history. Members and agents
 cannot define, assign or clear custom values.
+
+To list or search constituent values, open the **report builder** link in
+**Custom fields**. Choose **constituents** as the record type. Select the
+constituent name and your field under **Columns**. Under **Record filters**,
+choose your field, **Equals**, and the exact stored choice for a pick-one field.
+Save to see the matching records, then use **Download CSV** or **Download
+Excel**. Custom column headers in the file use the stable `custom.<key>`.
+The ordinary Donors name search uses contact information. To reuse a matching
+audience in appeals, use **Donors → Export this list or save its filters** and
+enter the custom field key and value under **Filter this list**.
 
 A defined field is available as `{{custom.key}}` in the published template
 catalog. Use a literal fallback such as `{{custom.board_term|our board}}` for an

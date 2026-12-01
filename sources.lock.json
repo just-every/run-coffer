@@ -559,7 +559,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "efb69f186d1bda8cf5ee2b73eb6d99d6ef0858019a7f31b645b60963eecfc934",
+      "sha256": "2ffd10dbedd881308cf8b01c014bed2222b16b1bda1d928b35dd9887d0edbbf2",
       "executable": false
     },
     "base-copies.json": {
@@ -631,7 +631,7 @@
       "executable": false
     },
     "docs/CUSTOM-FIELDS.md": {
-      "sha256": "5d793739e6498a2714167b34f8cc608b95ed34b75d8d412d69a4fe46cd4bc9ce",
+      "sha256": "2ba965fa9720cb337304444c7a63a8dceaad332a87fe3eaf5e0b5ae36eb2d885",
       "executable": false
     },
     "docs/data-flows.md": {
@@ -800,6 +800,18 @@
     },
     "edition.json": {
       "sha256": "81a0db748dafc18694250469740cddf474d6d1c7d18aa1629b17013a01f5a3cd",
+      "executable": false
+    },
+    "examples/atlas-robotics/partner-report.json": {
+      "sha256": "3b58aaae2c48b6bde2a479c9b8413fe2ce493a9354d7e70a4b9671364a4e9060",
+      "executable": false
+    },
+    "examples/atlas-robotics/README.md": {
+      "sha256": "265b1429464e9d04e4f82e0ce2ef47aa5927c0f3d4cf340f33f9123a894d39af",
+      "executable": false
+    },
+    "examples/atlas-robotics/setup.json": {
+      "sha256": "7ae327451bc905dcb2e53fe11e61d03f9a1cb2d9c1ec718ff02fc02b385ffdfa",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -1639,7 +1651,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
+      "sha256": "d5cb2617737ec7ca33f43530b99e9cfe8bda3aaa9999d3887aee54c0cf228226",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -1703,7 +1715,7 @@
       "executable": false
     },
     "public/coffer.css": {
-      "sha256": "8c60555516665f1e8d456eeb3d6afcb6b4b96d2d9c744a8dedc217b29e14f23a",
+      "sha256": "abea5401b426127381a10a1feb4814808afe49f07ec8dcb7d6deb80fb044d90f",
       "executable": false
     },
     "public/favicon.ico": {
@@ -1767,7 +1779,7 @@
       "executable": false
     },
     "public/rer-theme.css": {
-      "sha256": "83403a01c2255e5caea89a02e44444984588cd5d359656e64c138746d3743264",
+      "sha256": "f1217200b203790e7bade136fa2247fc1c5c9f6946e4de73422599778ba1dddf",
       "executable": false
     },
     "public/site/closing-1152.avif": {
@@ -2035,7 +2047,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "eb6693bd261d0bb3ab19a3de78d1a04c005dcd408e0ccea331eb9352f63411d8",
+      "sha256": "70f180ae8e0303e31c1ecdb4f4922af874237dc6ed59f303250657d84a85d7f0",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -2059,7 +2071,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "2e548aa580051a585928bc703cddcb9c5bb02819479efa61b3c0a55d2ba41a80",
+      "sha256": "e6872d88e3c377523f59bd6ef8c1096bbfc0c76c75ec19ebc2c86531d88615f4",
       "executable": false
     },
     "scripts/backup-hosted.mjs": {
@@ -2799,7 +2811,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "4b935fbd397959dea633f977f1c68d836b409f76663aad11d805ef8249dc87e7",
+      "sha256": "6ad2ee27e7be93dc08bc58ef9f13b096963e3240d251177881a9ad0f06d29620",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -3583,7 +3595,7 @@
       "executable": false
     },
     "src/coffer/donors.ts": {
-      "sha256": "ad34a9a403988813c6668269c667090bce85b802bc93fb64c917ad7f0cb80f6f",
+      "sha256": "e94dfe96221472b39970d97ac59d05d326915e787b3e312a5fd616b90986697a",
       "executable": false
     },
     "src/coffer/duplicates.ts": {
@@ -4955,7 +4967,7 @@
       "executable": false
     },
     "src/coffer/ui/custom-fields.ts": {
-      "sha256": "31bc519c33ef11ad446d440c76d05e88127e10a70b31e268b214ab50364f564c",
+      "sha256": "35cfe7f68aecd3ca013ddda2656e7e8fa1b20c0f69386b128d59500f07f4f2cc",
       "executable": false
     },
     "src/coffer/ui/custom-import-review.ts": {
@@ -4987,7 +4999,7 @@
       "executable": false
     },
     "src/coffer/ui/donors.ts": {
-      "sha256": "e1387f4e26d2538d91cb64d01f881be42d57c1de359d6350b27af6c3b38adffc",
+      "sha256": "d86ea04659c67d57b1844f02e5e4d7d9da2d767abded5f68e088b1a0e6cdb821",
       "executable": false
     },
     "src/coffer/ui/duplicates.ts": {
@@ -5175,7 +5187,7 @@
       "executable": false
     },
     "src/coffer/ui/report-builder.ts": {
-      "sha256": "71d68801413fb3a0ac75874d4f480b97a5453f2d60b890eabbb64dbdb69709bd",
+      "sha256": "4e10bdd8462c033ad77c8415508135b18f71bdd28600d030320fdc7b592df0b9",
       "executable": false
     },
     "src/coffer/ui/report-exports.ts": {
@@ -7407,7 +7419,7 @@
       "executable": false
     },
     "tests/browser-worker.mjs": {
-      "sha256": "89e3f68d3ce510b4d244e3ae2b726ec92e1e3a38f17b9de96d4545fcb12e8208",
+      "sha256": "cb0c816d75f446b68df76d833c0204f15a2d917c2b5abb22e0e2582e4fd06146",
       "executable": false
     },
     "tests/calendars-browser.mjs": {
@@ -7499,7 +7511,7 @@
       "executable": false
     },
     "tests/custom-fields-journey.mjs": {
-      "sha256": "3618b54b4bf8fa9862e5de48617819edec3df70c28e02bb5c4e8274e1d31a40a",
+      "sha256": "c16894aa12d439dc11ab8a04a54920f23f82a3fc8d23675d6218717f24f69d40",
       "executable": false
     },
     "tests/custom-import-browser.mjs": {

@@ -31,6 +31,7 @@ import { pledgeHistory } from './pledges'
 import { contactPoints,contactSearchSql } from './contact-points'
 import { subscriptions } from './giving/campaigns'
 import { settings } from './settings'
+import { customEntry } from './custom-entry'
 
 export const CONSENT_METHODS = ['web form', 'paper form', 'verbal', 'email reply', 'event sign-up', 'other'] as const
 const LIVE = 'erased_at IS NULL'
@@ -53,6 +54,7 @@ export async function donorCommand(c: Context, command: string, p: Row, tail: St
   const donorId = newId(), name = text(p.name, 'Donor name'), mail = email(p.email), a = address(p), h = household(optional(p.household, 'Household'), c)
   const org=organizationFields(p)
   if(!['person','organization'].includes(org.kind))fail('INPUT','Choose a constituent type.',400)
+  const custom = await customEntry(c, 'constituent', donorId, donorId, p.customFields, 'donor entry')
   await commit(c,[])
   const checked=await enteredAddress(c,entryRow(donorId,name,org.kind,a)),verified=checked.donor
   const membership=await membershipChange(c,donorId,null,optional(p.household,'Household'),p)
@@ -61,7 +63,7 @@ export async function donorCommand(c: Context, command: string, p: Row, tail: St
     donorId, name, mail, a.phone, a.line1, a.line2, a.city, a.region, a.postal, a.country, ...(h.value === 'NULL' ? [] : [optional(p.household, 'Household')]), c.now),
    sql('UPDATE cf_donors SET constituent_kind=?,organization_type=?,website=?,ein=?,informal_salutation=? WHERE id=?',org.kind,org.organizationType,org.website,org.ein,org.salutation,donorId),
    ...(checked.statements.length?[...stageAddressMove(donorId,await addressMove(c,null),'smarty'),sql('UPDATE cf_donors SET address_line1=?,address_line2=?,city=?,region=?,postal_code=?,country=? WHERE id=?',verified.address_line1,verified.address_line2,verified.city,verified.region,verified.postal_code,verified.country,donorId),sql('DELETE FROM cf_address_moves WHERE donor_id=?',donorId),...checked.statements]:[]),
-   ...membership.after, event(c, 'donor.create', 'donor', donorId, donorId)])
+   ...membership.after, event(c, 'donor.create', 'donor', donorId, donorId), ...custom])
   return { id: donorId, version: 1 }
  }
  if (command === 'donor.update') {

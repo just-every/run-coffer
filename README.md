@@ -26,9 +26,9 @@ Already have a checkout, for example from `git clone` or an agent workspace?
 Run `rer dev` from its root. If `rer` is missing, install the launcher with
 `npx -y @runeditrun/rer cli install` (Node 22 or later) and run
 `export PATH="$HOME/.local/bin:$PATH"` in your shell. Use the shell installer
-above without Node, omitting the arguments after `sh`. If automatic Node or
-pnpm downloads fail, use the [pinned runtime fallback](RUN-LOCALLY.md#when-automatic-runtime-downloads-fail)
-and retry `rer dev` from the same checkout.
+above without Node, omitting the arguments after `sh`. If launch fails, see
+[runtime download and container recovery](RUN-LOCALLY.md#when-automatic-runtime-downloads-fail)
+and retry from the same checkout.
 
 `rer dev` installs dependencies (with the pinned Node 22.20.0 and pnpm 10.12.4), sets up a local owner and starts the real app. The first launch can take a few minutes; if it is interrupted, run `rer dev` again and it picks up where it stopped. When it is ready it prints:
 
@@ -39,6 +39,19 @@ and retry `rer dev` from the same checkout.
 The link takes you to a one-time **Finish setup** page: tick the box and continue. You land on **Today**. Development mail is suppressed, so no mailbox is needed for local use. Stop the app with `rer dev --stop` or Ctrl-C.
 
 To install for a real owner mailbox instead of the automatic local owner, run `npx -y @runeditrun/rer install just-every/run-coffer`, then `rer setup` and answer its prompts from the checkout, then `rer dev`. [RUN-LOCALLY.md](RUN-LOCALLY.md) covers private answers, the Node runtime and recovery; `rer describe` lists every command.
+
+## Adapt the seed for your organization
+
+Use `APP_NAME` and `PRIMARY_COLOR` in [setup answers](ONBOARDING.md#edition-owned-inputs)
+for the installed app. In **More → Letter settings**, review the wording donors
+will receive, your time zone, and your target for sending letters. In the same
+screen, define [custom fields](docs/CUSTOM-FIELDS.md), then use the report
+builder to list, filter and export their values.
+
+The [Atlas Robotics example](examples/atlas-robotics/README.md) walks through
+all three changes in a separate local installation. Coffer uses US gift and
+receipt rules and a USD ledger. If the business needs another jurisdiction or
+currency, plan that as a separate adaptation.
 
 ## Your first week in Coffer
 

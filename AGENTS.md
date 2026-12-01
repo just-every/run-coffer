@@ -65,8 +65,9 @@ readiness is bounded and failure stops the owned processes.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
-for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
+names using `rer setup --answers RELATIVE_PATH --non-interactive` from the
+checkout root. For example, use `{"OWNER_EMAIL":"owner@example.com"}`.
+Keep the file inside the checkout and out of Git. Secret values stay in
 private inputs and never go in command arguments. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
 Conflicting saved identity or origin reports an actionable recovery path.
@@ -106,6 +107,10 @@ already contains a donor and gift ledger, receipts, appeals, import and export,
 and scheduled jobs. Review its existing settings and [custom fields](docs/CUSTOM-FIELDS.md)
 before adding schema or logic. It uses native owner/operator auth, D1 and silent
 development mail suppression.
+
+Start adaptations with the [organization settings and example](README.md#adapt-the-seed-for-your-organization).
+Use a separate checkout for each local installation. Keep its business-specific
+answers, report definitions and choices together in the example.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct

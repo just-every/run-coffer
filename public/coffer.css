@@ -19,7 +19,6 @@
   --cf-body: #454c7c;
   --cf-soft: #646a93;
   --cf-violet: #6840ff;
-  --cf-violet-2: #754cff;
   --cf-violet-ink: #5c28ff;
   --cf-violet-tint: #eeebff;
   --cf-selected: #ece7ff;
@@ -66,8 +65,8 @@
 .rer-themed .cf-find input:not([type=checkbox]):not([type=hidden]) { height: 46px; min-height: 0; padding: 0 14px 0 44px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 10px; background: rgba(255, 255, 255, .08); color: #fff; font-size: 15px; }
 .cf-find input::placeholder { color: #d5d7f3; opacity: 1; }
 .cf-org { margin-left: auto; padding-right: 20px; border-right: 1px solid var(--cf-night-line); font-size: 15px; font-weight: 500; }
-.rer-themed .cf-record { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: 10px; background: linear-gradient(120deg, var(--cf-violet), var(--cf-violet-2)); color: #fff; font-weight: 600; text-decoration: none; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2); }
-.cf-record:hover { background: linear-gradient(120deg, #7b5cff, #9a6cff); }
+.rer-themed .cf-record { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: 10px; background: var(--rer-brand-accent, var(--cf-violet)); color: var(--rer-brand-accent-text, #fff); font-weight: 600; text-decoration: none; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2); }
+.rer-themed .cf-record:hover { box-shadow: inset 0 0 0 2px currentColor; }
 .cf-org + .cf-record { margin-left: 0; }
 .cf-find + .cf-record { margin-left: auto; }
 .cf-who { display: flex; align-items: center; gap: 10px; padding-left: 20px; border-left: 1px solid var(--cf-night-line); }
@@ -159,13 +158,13 @@
 .coffer label:has(input[type=radio]), .coffer label:has(input[type=checkbox]) { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; }
 .coffer fieldset { display: grid; gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--cf-line); border-radius: 10px; }
 .coffer legend { padding: 0 6px; color: var(--rer-text); font-weight: 500; }
-.cf-app button, .coffer a.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; min-height: 40px; padding: 9px 18px; border: 0; border-radius: 9px; background: var(--cf-violet); color: #fff; font: 600 14.5px/1.2 var(--rer-font-body); text-align: center; text-decoration: none; cursor: pointer; }
-.cf-app button:hover, .coffer a.button:hover { background: var(--cf-violet-ink); }
+.cf-app button, .coffer a.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; min-height: 40px; padding: 9px 18px; border: 0; border-radius: 9px; background: var(--rer-brand-accent, var(--cf-violet)); color: var(--rer-brand-accent-text, #fff); font: 600 14.5px/1.2 var(--rer-font-body); text-align: center; text-decoration: none; cursor: pointer; }
+.cf-app button:not(:disabled):hover, .coffer a.button:hover { box-shadow: inset 0 0 0 2px currentColor; }
 .cf-app button:disabled, .cf-app button:disabled:hover { background: var(--cf-plain-tint); color: var(--cf-soft); cursor: not-allowed; }
 .coffer form > button { justify-self: start; }
 .coffer button.secondary, .coffer form.secondary button, .coffer a.button.secondary { border: 1px solid var(--cf-line-strong); background: var(--rer-surface); color: var(--rer-text); }
 .coffer button.secondary:hover, .coffer form.secondary button:hover, .coffer a.button.secondary:hover { border-color: var(--cf-violet); background: var(--cf-violet-tint); }
-.coffer form.danger button { background: var(--cf-alarm); }
+.coffer form.danger button { background: var(--cf-alarm); color: #fff; }
 .coffer form.inline { display: inline-block; margin-left: 8px; }
 .coffer form.inline button { min-height: 32px; padding: 4px 14px; }
 .coffer .actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }

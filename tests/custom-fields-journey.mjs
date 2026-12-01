@@ -11,6 +11,22 @@ export async function customFieldsJourney(){
   await h.command('tag.category',{name:'Engagement'})
   for(const name of ['board','alumni'])await h.command('tag.define',{name,category:'Engagement'})
   await h.command('custom.set',{key:'membership',recordId:a.id,value:'Unlisted'},{status:400})
+  await donor(h,'Invalid custom donor',{customFields:{membership:'Unlisted'}},{status:400})
+  await donor(h,'Forbidden custom donor',{customFields:{membership:'Board'}},{as:member.cookie,status:403})
+  assert.deepEqual((await h.get('/api/coffer/donors?q=custom%20donor')).donors,[])
+  const create = await h.request('/app/actions', {
+   method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'},
+   raw:new URLSearchParams({command:'donor.create',name:'Dana Native Entry','custom.membership':'Volunteer'}).toString(),
+  })
+  assert.equal(create.status,303)
+  const {donors} = await h.get('/api/coffer/donors?q=Dana%20Native%20Entry')
+  const {customValues} = await h.get('/api/coffer/donors/'+donors[0].id)
+  assert.equal(JSON.parse(customValues.find(v=>v.field_key==='membership').value),'Volunteer')
+  const field = 'custom.membership'
+  const report = await h.command('report.save',{name:'Volunteer entry',definition:{recordType:'constituents',columns:['name',field],filters:[{field,operator:'eq',value:'Volunteer'}]}})
+  const reportPath = '/app/reports/builder?id='+report.id
+  assert.match(await (await h.request(reportPath)).text(),/<th>membership<\/th>/)
+  assert.deepEqual(csv(await (await h.request(reportPath+'&download=csv')).text()),[{name:'Dana Native Entry',[field]:'Volunteer'}])
   for(const d of [a,b]){
    await h.command('custom.set',{key:'membership',recordId:d.id,value:'Board'})
    await h.command('custom.set',{key:'interests',recordId:d.id,value:['Books','Music']})

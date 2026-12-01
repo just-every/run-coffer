@@ -17,7 +17,7 @@ It is not a separate first-party setup command.
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+Coffer owns these setup inputs:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -27,12 +27,23 @@ The foundation edition owns:
   the product presentation for setup surfaces;
 - `src/branding.json`, which stores the app's actual name and color.
 
-The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
-may prompt for it or accept the documented owner-email flag. Managed secrets
-are kept private. The branding hook writes application values before the real
-build; the owner-claim step uses the declared owner and setup-token fields.
-Keep setup defaults factual and do not infer owner identity or credentials.
+The branding answers are `APP_NAME` and `PRIMARY_COLOR` (a six-digit hex
+color). The local CLI can prompt for them or read them together with `OWNER_EMAIL`
+from a mode-0600 JSON file inside the checkout via
+`rer setup --answers RELATIVE_PATH --non-interactive`.
+See the [example answers](examples/atlas-robotics/setup.json) for the shape.
+The branding hook writes `src/branding.json` before the build. A branded local
+checkout will show that file as modified, so use a separate checkout for each
+installation and keep the seed's tracked defaults in shared commits.
+
+The name appears on the installed Lobby, sign-in, setup and app pages. The
+color sets primary actions on those pages, including donor checkout. The
+shared run site, logo, typography and status colors have their own assets.
+For wording sent to donors, use **More → Letter settings**. Set acknowledgement
+timing there too. Neither change requires editing the installer or a migration.
+
+The owner email is required. Keep real answers private and leave managed
+secrets to rer. [The setup manifest](rer-setup.json) lists all available inputs.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points
 to the same root manifest and declares the real internal targets: build,

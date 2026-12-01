@@ -24,6 +24,18 @@ npm install --prefix "$runtime_dir" --no-save "node@$node_pin" "pnpm@$pnpm_pin" 
 Keep that PATH for subsequent commands. If `rer setup` or `rer verify` was
 the command that failed, repeat it with its original options in place of `rer dev`.
 
+## When setup fails after claiming the owner in a Linux container
+
+If rer reports `Your application is running locally failed (Error).` after the
+owner was claimed, check whether the container's PID 1 reaps orphaned child
+processes. A defunct `workerd` with parent PID 1 (`ps -eo pid,ppid,stat,comm`)
+can keep rer's setup cleanup from finishing even after the server has exited.
+Run the container with a reaping init, or, if `tini` is installed, retry from
+the same checkout under `tini -s -- rer dev --foreground`. Prefix an explicit
+`rer setup` with `tini -s --` too. The retry keeps the saved owner and port.
+If a defunct process still holds a lease from an interrupted verify, run
+verification from a fresh checkout or Git worktree under the reaping init.
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs
@@ -46,7 +58,13 @@ with exit 3 and a message naming the field.
   a progress line at least every 30 seconds (`progress` events with `--json`).
   If the calling command is killed the launch carries on; run `rer dev` again to
   reattach or to finish an install or setup that stopped. A second `rer dev`
-  reprints the ready lines.
+  reprints the ready lines. Launch can download headless Chromium for the first
+  page render. `rer verify` provisions Chromium and its headless shell for the
+  test suite, including the document-preview checks. To provision the same
+  browsers directly, run `pnpm exec playwright install chromium` with the
+  pinned tools on PATH. If a managed shell exposes a different Playwright
+  through `NODE_PATH`, use `env -u NODE_PATH rer verify` so rer resolves the
+  checkout's Playwright.
 - **Server limit.** Up to 10 dev or preview servers run on one computer. Set
   `RER_SERVER_LIMIT=N` to change it.
 - **Idle timeout.** A server stops after 12 hours (43200 seconds) without
@@ -128,8 +146,9 @@ below their own floor, described next.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
 Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
-for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
+names using `rer setup --answers RELATIVE_PATH --non-interactive` from the
+checkout root. For example, use `{"OWNER_EMAIL":"owner@example.com"}`.
+Keep the private file inside the checkout and out of Git. Secret values stay in
 private inputs and never go in command arguments. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
 Conflicting saved identity or origin reports an actionable recovery path.
