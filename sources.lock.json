@@ -4667,7 +4667,7 @@
       "executable": false
     },
     "src/coffer/receipt-format.ts": {
-      "sha256": "6f2db271ffc3e3c743284c86090aa5c0a3f07f9504bfbfdd6524e6afd917ca51",
+      "sha256": "9eaed17e7da32b5bdc7edc85ce2a9b5bb9079e7675a08db5abef071335576dcb",
       "executable": false
     },
     "src/coffer/receipt-mail.ts": {

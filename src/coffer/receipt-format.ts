@@ -3,8 +3,8 @@ import type { Row } from './db'
 export const receiptNumber = (letter: Row) => letter.receipt_sequence ? `${letter.receipt_year}-${letter.receipt_sequence}` : ''
 
 // Hosted checkout and pledge payments use this immutable ledger ID prefix.
-// Reviewed receipts and approved corrections keep the same gift ID.
-export const isOnlineGiftReceipt = (letter: Row) => typeof letter.gift_id === 'string' && letter.gift_id.startsWith('giving-')
+// Statements can reference an online gift as their first item.
+export const isOnlineGiftReceipt = (letter: Row) => !letter.statement_gifts && typeof letter.gift_id === 'string' && letter.gift_id.startsWith('giving-')
 export const receiptPdfFilename = (letter: Row) => `coffer-receipt-${receiptNumber(letter)}.pdf`
 
 export function receiptText(letter: Row): string {
