@@ -3,7 +3,7 @@ import { postalAddress } from './addresses/state'
 import { manager } from './auth'
 import { communicationReasons } from './communications/preference-rules'
 import { csv } from './csv'
-import { all, choice, commit, date, event, fail, guard, id, one, newId, sha256, sql, text, today, type Context, type Row } from './db'
+import { all, choice, commit, date, event, fail, guard, id, one, newId, sha256, sql, text, today, type Context, type Row, type Stmt } from './db'
 import { mailContactRows } from './mail-contacts'
 import { settings } from './settings'
 import { prepareSolicitationRun, solicitationAskStatements, solicitationReasons, solicitationRunGuards } from './solicitation'
@@ -47,8 +47,24 @@ const donorQuery = `
  LEFT JOIN cf_consents m ON m.id=(SELECT MAX(id) FROM cf_consents WHERE donor_id=d.id AND channel='mail')
  LEFT JOIN cf_consents p ON p.id=(SELECT MAX(id) FROM cf_consents WHERE donor_id=d.id AND channel='phone')
  LEFT JOIN cf_address_checks s ON s.donor_id=d.id
- WHERE d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=d.id)
- ORDER BY d.id LIMIT ${maxDonors + 1}`
+ WHERE d.erased_at IS NULL AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=d.id)`
+
+function reviewGuards(donors: Row[], day: string): Stmt[] {
+ const checks: Stmt[] = []
+ // Keep each bound snapshot small, and cover the gaps between donors so
+ // inserts, erasures and merges cannot change the reviewed population.
+ let after: string | null = null
+ for (let offset = 0; offset < Math.max(1, donors.length); offset += 500) {
+  const group = donors.slice(offset,offset + 500)
+  const through = offset + 500 < donors.length ? group.at(-1)!.id : null
+  checks.push(guard(`(WITH reviewed AS (${donorQuery}
+   AND (? IS NULL OR d.id>?) AND (? IS NULL OR d.id<=?))
+   SELECT json_group_array(json(stamp) ORDER BY id) FROM reviewed)=?`,
+   'ROUTED_APPEAL_CHANGED',stale,day,after,after,through,through,'[' + group.map(d => d.stamp).join(',') + ']'))
+  after = through
+ }
+ return checks
+}
 
 const validPostalPass = `
  FROM cf_ncoa_runs r JOIN cf_address_processing p ON p.id=1 AND p.enabled=1 AND p.version=r.connection_version
@@ -74,13 +90,12 @@ export function callPriorityDate(day: string) {
 async function route(c: Context, appeal: Pick<RoutedAppeal,'id' | 'name' | 'call_before' | 'approved_at'> & {postal_pass_id?: string | null}) {
  const day = today((await settings(c)).timezone,new Date(c.now))
  const [donors, pass] = await Promise.all([
-  all(c,donorQuery,day),
+  all(c,`${donorQuery} ORDER BY d.id LIMIT ${maxDonors + 1}`,day),
   appeal.postal_pass_id === null ? null : one<{id: string}>(c,`SELECT r.id ${validPostalPass}
    AND (? IS NULL OR r.id=?) ORDER BY r.completed_at DESC,r.id DESC LIMIT 1`,
    appeal.approved_at ? appeal.id : null,mailPassCutoff(c),c.now,appeal.postal_pass_id ?? null,appeal.postal_pass_id ?? null),
  ])
  if (donors.length > maxDonors) fail('TOO_MANY',`A routed preview reviews up to ${maxDonors} constituents.`,400)
- const stamp = '[' + donors.map(d => d.stamp).join(',') + ']'
  const candidates = donors.filter(d => d.constituent_status === 'active' && d.last_gift)
  const ids = candidates.map(d => d.id)
  const ownRuns = {kind:runKind,ids:routedChannels.map(channel => runId(appeal.id,channel))}
@@ -148,12 +163,15 @@ async function route(c: Context, appeal: Pick<RoutedAppeal,'id' | 'name' | 'call
   if (Object.keys(reasons).length === routedChannels.length) excluded.push({id:d.id,name:d.name,reason:reasons})
  }
  const postalPassId = pass?.id ?? null
- const hash = await sha256(JSON.stringify([appeal.name,appeal.call_before,stamp,lists,excluded,postalPassId]))
- const baseGuard = guard(`(WITH reviewed AS (${donorQuery}) SELECT json_group_array(json(stamp) ORDER BY id) FROM reviewed)=?`,
-  'ROUTED_APPEAL_CHANGED',stale,day,stamp)
- const postalGuard = postalPassId ? [guard(`EXISTS(SELECT 1 ${validPostalPass} AND r.id=?)`,
-  'ROUTED_APPEAL_CHANGED',stale,appeal.approved_at ? appeal.id : null,mailPassCutoff(c),c.now,postalPassId)] : []
- return {lists,excluded,hash,postalPassId,guards:[baseGuard,...postalGuard]}
+ const byName = (a: {name: string}, b: {name: string}) => a.name.localeCompare(b.name)
+ for (const rows of Object.values(lists)) rows.sort(byName)
+ excluded.sort(byName)
+ const hash = await sha256(JSON.stringify([appeal.name,appeal.call_before,donors.map(d => d.stamp),lists,excluded,postalPassId]))
+ const postalGuard = postalPassId ? [guard(`EXISTS(SELECT 1 ${validPostalPass} AND r.id=?
+  AND r.consumed_routed_appeal_id IS ?)`,
+  'ROUTED_APPEAL_CHANGED',stale,appeal.approved_at ? appeal.id : null,mailPassCutoff(c),c.now,postalPassId,
+  lists.mail.length && appeal.approved_at ? appeal.id : null)] : []
+ return {lists,excluded,hash,postalPassId,guards:[...reviewGuards(donors,day),...postalGuard]}
 }
 
 async function readRoutedAppeal(c: Context, appealId: string) {

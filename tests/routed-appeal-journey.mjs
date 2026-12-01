@@ -90,13 +90,16 @@ export function routedAppealJourney() {
 
   await consent([caller.id],'phone')
   const current = await preview('Autumn appeal, reviewed')
+  const competing = await preview('Other appeal from the same postal pass')
   const approval = await submit('appeal.approveRouted',{appealId:current.id})
   assert.equal(approval.status,303,await approval.text())
   assert.equal(approval.headers.get('location'),current.path)
+  const usedPass = await command('appeal.approveRouted',{appealId:competing.id},{...clock,status:409})
+  assert.equal(usedPass.error,'ROUTED_APPEAL_CHANGED')
   const approvedPage = await (await request(current.path,clock)).text()
   const files = {
    email:['name,email','Recent Email,recent.email@example.org'],
-   mail:['name,address_line1,address_line2,city,state,zip,country,ask_amount','Paper Donor,32 Oak Street,,Springfield,IL,62701,United States,75.00'],
+   mail:['name,address_line1,address_line2,city,state,zip,country,ask_amount','Paper Donor,32 Oak Street,,Springfield,IL,62701,US,75.00'],
    phone:['name,phone,last_gift,ask_amount','Lapsed Caller,2175550133,2025-06-03,100.00'],
   }
   for (const [channel,expected] of Object.entries(files)) {
@@ -105,15 +108,13 @@ export function routedAppealJourney() {
    const output = await request(path,clock)
    assert.equal(output.status,200)
    assert.match(output.headers.get('content-disposition'),/attachment/)
-   const actual = csvRows(await output.text())
-   if (channel === 'mail') actual[1] = actual[1].replace(',US,',',United States,')
-   assert.deepEqual(actual,expected,channel)
+   assert.deepEqual(csvRows(await output.text()),expected,channel)
   }
   await err(current.api+'/email.csv','FORBIDDEN',403,{as:viewer.cookie})
   const duplicate = await command('appeal.approveRouted',{appealId:current.id},{...clock,status:409})
   assert.equal(duplicate.error,'ALREADY_APPROVED')
 
-  await consent([email.id],'email','withdrawn')
+  await consent([email.id],'phone','withdrawn')
   for (const channel of Object.keys(files)) await err(current.api+'/'+channel+'.csv','ROUTED_APPEAL_CHANGED')
  },{verifiedMail:true,entry:'tests/advancing-clock-worker.ts'})
 }

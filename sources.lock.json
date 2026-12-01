@@ -4779,7 +4779,7 @@
       "executable": false
     },
     "src/coffer/routed-appeals.ts": {
-      "sha256": "1bfd31a899540a6959a7f79d57f3323156e1d8ebb1f5afee5b5b28d0ddce5931",
+      "sha256": "c60d4c71601265f5f1b3a6c16861d15c40993dbdfb7bfb799bd70e249c92aea1",
       "executable": false
     },
     "src/coffer/saved-lists.ts": {
@@ -4907,7 +4907,7 @@
       "executable": false
     },
     "src/coffer/ui/appeals.ts": {
-      "sha256": "9487339640d1309dd305869412fc7681bbc81225d992a44906000f6a4017d99b",
+      "sha256": "0ac0940558347fbc2b5334b1f4bb0959bed7182250f7f2c7d744cf588ed118a1",
       "executable": false
     },
     "src/coffer/ui/attribution.ts": {
@@ -8287,7 +8287,7 @@
       "executable": false
     },
     "tests/routed-appeal-journey.mjs": {
-      "sha256": "e61c114a15d6dd15007cbbb257b314c1d8a0ce3d70392a476f92dd902486e56a",
+      "sha256": "5ddddb5e35cde8c618e3b7ca52f15685769e1312587db9440c7b6b2d920abeb3",
       "executable": false
     },
     "tests/runtime.mjs": {

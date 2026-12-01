@@ -44,25 +44,28 @@ async function routedAppealsPanel(c: Context, day: string) {
 }
 
 export async function routedAppealPage(c: Context, appealId: string) {
- const {appeal,changed,lists,excluded} = await routedAppealDetail(c,appealId)
+ const {appeal,lists,excluded} = await routedAppealDetail(c,appealId)
  const back = '<p><a href="/app/appeals">Back to Appeals</a></p>'
  const title = `<h2>${e(appeal.name)}</h2>`
- if (changed) return back + title + '<p class="alert" role="alert">Giving, contact, consent or permission details changed. Return to Appeals and prepare a new preview.</p>'
+ if (!lists) return back + title + '<p class="alert" role="alert">Giving, contact, consent or permission details changed. Return to Appeals and prepare a new preview.</p>'
  const tz = (await settings(c)).timezone
  const reviewed = `<p>Prepared by ${e(appeal.prepared_by_name)} on ${when(appeal.prepared_at,tz)}.${appeal.approved_at ? ` Approved by ${e(appeal.approved_by_name)} on ${when(appeal.approved_at,tz)}.` : ''}</p>`
  const groups = routedChannels.map(channel => {
-  const rows = lists![channel], label = routedLabels[channel]
+  const rows = lists[channel], label = routedLabels[channel]
   const file = appeal.approved_at && rows.length ? `<p><a class="button secondary" href="/app/appeals/routed/${e(appeal.id)}/${channel}.csv">Download ${label.toLowerCase()} (CSV)</a></p>` : ''
   return box(`${label} (${rows.length})`,file + (rows.length ? `<ul class="list">${rows.map(r => `<li><a href="/app/donors/${e(r.id)}">${e(r.name)}</a><br>${e(r.destination.value)}<br><span class="muted">Last gift ${longDay(r.lastGift)} · ${money(r.askCents)}</span></li>`).join('')}</ul>` : empty('No donors assigned.')))
  }).join('')
- const exclusions = excluded.length ? `<details><summary>View exclusion reasons</summary><ul class="list">${excluded.map(d => `<li>
-  <a href="/app/donors/${e(d.id)}">${e(d.name)}</a> · ${typeof d.reason === 'string' ? e(d.reason) :
-   routedChannels.map(channel => `${channelLabels[channel]} (${e((d.reason as Record<string,string>)[channel])})`).join(' · ')}</li>`).join('')}</ul></details>` : empty('Nobody was left out.')
- const approval = !appeal.approved_at && routedChannels.some(channel => lists![channel].length) ?
+ const exclusions = excluded.map(({id,name,reason}) => {
+  const description = typeof reason === 'string' ? e(reason) :
+   routedChannels.map(channel => `${channelLabels[channel]} (${e(reason[channel])})`).join(' · ')
+  return `<li><a href="/app/donors/${e(id)}">${e(name)}</a> · ${description}</li>`
+ })
+ const excludedPanel = exclusions.length ? `<details><summary>View exclusion reasons</summary><ul class="list">${exclusions.join('')}</ul></details>` : empty('Nobody was left out.')
+ const approval = !appeal.approved_at && routedChannels.some(channel => lists[channel].length) ?
   form('appeal.approveRouted','<p>Approval releases these lists for email, postal mail and staff calls. Download the CSVs to use them in your tools.</p>',
    'Approve and release lists',{appealId:appeal.id}) : ''
  return back + title + reviewed + `<p>Call priority for last gifts on or before ${longDay(appeal.call_before)}.</p>` +
-  approval + `<div class="grid wide">${groups}${box(`Left out (${excluded.length})`,exclusions)}</div>`
+  approval + `<div class="grid wide">${groups}${box(`Left out (${excluded.length})`,excludedPanel)}</div>`
 }
 
 /** "Gave since October 18, 2025 · at least $100.00 in that time · any fund": the saved audience rule in words. */
