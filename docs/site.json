@@ -32,6 +32,7 @@
         { "slug": "blackbaud-move-in", "title": "Move in from Raiser's Edge NXT", "file": "blackbaud-move-in.md", "summary": "Review Blackbaud source mappings, historical records and import boundaries before moving into Coffer." },
         { "slug": "neon-move-in", "title": "Move in from Neon CRM", "file": "neon-move-in.md", "summary": "Review supported Neon history, source facts, preferences and totals while keeping unsupported coverage visible." },
         { "slug": "platform-history", "title": "Givebutter and Zeffy history", "file": "platform-history.md", "summary": "Review historical payments, source receipts, campaign totals and recurring migration evidence." },
+        { "slug": "upgrade", "title": "Upgrade an adapted Coffer installation", "file": "upgrade.md", "summary": "Merge a seed release, rehearse with a backup, and check the adapted installation." },
         { "slug": "backup", "title": "Back up, restore and erase", "file": "backup.md", "summary": "Download a backup, restore it into an empty installation, and erase a donor without losing the ledger." },
         { "slug": "deployment", "title": "Coffer deployment details", "file": "deployment.md", "summary": "Coffer mail settings, hosted backups and deployment maintenance." },
         { "slug": "hosting", "title": "Host it on Cloudflare", "file": "hosting.md", "summary": "Run Coffer locally, ask Run Edit Run for help, or put it online in your own Cloudflare account." }

@@ -60,6 +60,10 @@ Invite people in **More → Data & access → People and roles**: enter their em
 
 Create an agent key in **More → Data & access**. It is shown once and expires after 30 days. [docs/AGENT-COMMANDS.md](docs/AGENT-COMMANDS.md) lists every endpoint and command an agent can call.
 
+## Upgrade an adapted copy
+
+[Upgrade an adapted Coffer installation](docs/upgrade.md) walks through a release merge, a local rehearsal with your own data, and recovery if the upgrade fails.
+
 ## Back up, restore and erase
 
 The owner can **Download backup** in **Data & access**, or export from the command line with the app stopped:
