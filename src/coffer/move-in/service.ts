@@ -81,8 +81,9 @@ export async function preview(c: Context,input: ParseInput) {
  // A bad source row must not hide independent conflicts elsewhere in the files.
  if(!prior || ['reviewed','undone'].includes(prior.state)) {
   const seen=new Set(parsed.diagnostics.map(d=>`${d.code}|${d.file}|${d.sheet}|${d.row}|${d.column}|${d.message}`))
+  const communicationWrites=new Map<string,string>()
   for(const part of parts) {
-   const plan=await planImport(c,part,{preview:true})
+   const plan=await planImport(c,part,{preview:true,communicationWrites})
    for(const [key,status] of plan.keptPreferences)keptPreferences.set(key,status)
    for(const key of plan.clearedRestrictions)clearedRestrictions.add(key)
    for(const [externalId,id] of plan.donorIds){nativeDonors.add(id);const donor=part.donors.find(d=>d.externalId===externalId);if(donor)donor.expectedNativeId=id}

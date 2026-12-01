@@ -25,6 +25,20 @@ export function channelPreferenceReconciliation(source:Record<string,number>, cu
  }))
 }
 
+/** Distinct source IDs may resolve to the same donor after a merge. A review
+ * must resolve competing writes before any part can establish a preference. */
+export function checkCommunicationWrites(plan:Plan, planned:Map<string,string>) {
+ for(const effect of plan.effects) {
+  if(!effect.owned||(effect.kind!=='consent'&&effect.kind!=='solicitation'))continue
+  const key=JSON.stringify([effect.donorId,effect.kind,effect.row.channel]), previous=planned.get(key)
+  if(previous&&(effect.kind==='solicitation'||previous!==effect.row.status)) {
+   const preference=effect.kind==='consent'?`${effect.row.channel} preferences`:'solicitation restrictions'
+   plan.diagnostics.push({...effect.location,severity:'error',code:'MERGED_PREFERENCE_CONFLICT',message:`These source records resolve to the same Coffer constituent and would write competing ${preference}. Review and record the current decision on that constituent, then preview these files again.`})
+  }
+  planned.set(key,effect.row.status??'restriction')
+ }
+}
+
 type Add=(kind:Kind,entity:Located&{externalId:string},row:Row,match?:string,donorId?:string|null,relatedId?:string|null)=>Promise<string>
 type Read=(c:Context,plan:Plan,query:string,params?:unknown[])=>Promise<Row[]>
 export async function planSolicitationImports(c:Context,parsed:ParsedImport,plan:Plan,existing:Map<string,Row>,add:Add,read:Read) {

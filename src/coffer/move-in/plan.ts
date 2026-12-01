@@ -3,7 +3,7 @@ import { importedSourceTask } from '../call-tasks'
 import { prepareGiftAllocations } from '../gift-splits'
 import { importedOpportunity } from '../major-gifts'
 import { planCustomValues, type CustomImportWrite } from './custom-fields'
-import { planSolicitationImports } from './solicitation-import'
+import { checkCommunicationWrites, planSolicitationImports } from './solicitation-import'
 import { hasCrmPreferences } from './crm-preferences'
 import { planAcknowledgmentImports } from './acknowledgment-import'
 import { all, fail, guard, sha256, type Context, type Row, type Stmt } from '../db'
@@ -35,7 +35,7 @@ async function readSet(c: Context, plan: Plan, query: string, params: unknown[] 
 const label: Record<Kind,string> = {task:'Source action',opportunity:'Opportunity',giftDesignation:'Gift designation',contact:'Contact point',solicitation:'Solicitation restriction',consent:'Channel preference',recognition:'Recognition name',household:'Household',donor:'Constituent',pledge:'Pledge',installment:'Installment',gift:'Gift',tribute:'Gift tribute',acknowledgment:'Gift acknowledgment',softCreditAcknowledgment:'Soft-credit acknowledgment',campaign:'Gift',channel:'Gift',allocation:'Pledge payment',relationship:'Relationship',softCredit:'Soft credit',note:'Note',interaction:'Note',recurringReference:'Source plan',platformGift:'Source transaction'}
 
 /** Plans one part. A preview plans every part with the same rules, so apply meets no refusal the review did not name. */
-export async function planImport(c: Context, parsed: ParsedImport, { preview = false } = {}): Promise<Plan> {
+export async function planImport(c: Context, parsed: ParsedImport, { preview = false, communicationWrites = new Map<string,string>() } = {}): Promise<Plan> {
  const plan: Plan = {allocationChanges:{replaced:[],origins:[]},sourceProvider:parsed.sourceCoverage?.provider,customDefinitionWrites:[],customWrites:[],effects:[],checks:[],state:[],donorIds:new Map(),giftIds:new Map(),already:0,diagnostics:[],totals:emptyTotals(),householdChanges:[],keptPreferences:new Map(),clearedRestrictions:new Set()}
  const source = parsed.source
  const entities = [...parsed.households,...parsed.donors,...parsed.pledges,...parsed.installments,...parsed.gifts,...parsed.relationships,...parsed.softCredits,...parsed.notes,...(parsed.solicitations??[]),...(parsed.channelWithdrawals??[]),...(parsed.recurringReferences??[]),...(parsed.opportunities??[]),...(parsed.tasks??[])]
@@ -132,6 +132,7 @@ export async function planImport(c: Context, parsed: ParsedImport, { preview = f
   }
  }
  await planSolicitationImports(c,parsed,plan,existing,add,readSet)
+ if(hasCrmPreferences(source))checkCommunicationWrites(plan,communicationWrites)
  // Source headship is set only after all source identities have resolved. A
  // matched donor keeps their own membership; that never licenses moving them.
  for (const [key,householdId] of households) {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {withBrowserWorker} from './browser-worker.mjs'
+import {donor} from './harness.mjs'
 import {prepareVerifiedMail} from './verified-mail-edge.mjs'
 
 const route='/api/coffer/move-in'
@@ -127,6 +128,40 @@ export async function moveInPreferencesJourney(h,source) {
  assert.deepEqual(await group(),donors)
  assert.deepEqual((await detail('email-out')).consents,edited.email)
  await post('undo',{id:ready.id},{status:409})
+
+ // Give two records the legacy references that an older import could have
+ // left before this preference workflow existed. Merge through the native door.
+ const original=await donor(h,'Legacy original',{email:'original@example.test'})
+ const copy=await donor(h,'Legacy duplicate',{email:'duplicate@example.test'})
+ const db=await h.mf.getD1Database('DB')
+ await db.batch([
+  db.prepare('UPDATE cf_donors SET source_ref=? WHERE id=?').bind(source+':original',original.id),
+  db.prepare('UPDATE cf_donors SET source_ref=? WHERE id=?').bind(source+':duplicate',copy.id),
+ ])
+ const compared=await h.get(`/api/coffer/duplicates/compare?source=${copy.id}&target=${original.id}`)
+ await h.command('donor.merge',{sourceDonorId:copy.id,donorId:original.id,sourceVersion:compared.source.version,version:compared.target.version,reason:'duplicate_record'})
+ const legacyInput=(originalAnswer,duplicateAnswer)=>({
+  source,files:[{name:'legacy.csv',base64:Buffer.from([
+   source==='lgl'?'LGL Constituent ID,Name,Email Preference,Communication Tags':'Account Number,Name,Email Preference,Communication Restrictions',
+   'original,Legacy original,'+originalAnswer+',Do Not Solicit',
+   'duplicate,Legacy duplicate,'+duplicateAnswer+',Annual appeal only',
+  ].join('\n')).toString('base64')}],
+ })
+ for(const [first,last] of [['no','yes'],['yes','no']]) {
+  const conflict=await post('preview',legacyInput(first,last))
+  assert.equal(conflict.canApply,false)
+  assert.ok(conflict.diagnostics.some(d=>d.code==='MERGED_PREFERENCE_CONFLICT'&&d.message.includes('email')))
+  assert.ok(conflict.diagnostics.some(d=>d.code==='MERGED_PREFERENCE_CONFLICT'&&d.message.includes('solicitation')))
+  await post('apply',{id:conflict.id,fingerprint:conflict.fingerprint},{status:409})
+ }
+ await h.command('consent.record',{donorId:original.id,channel:'email',status:'withdrawn',method:'paper form',evidence:'Staff confirmed the merged donor’s request',capturedOn:appliedOn})
+ await h.command('solicitation.set',{donorId:original.id,version:0,type:'stop',startsOn:appliedOn})
+ const resolved=await post('preview',legacyInput('no','yes'))
+ assert.equal(resolved.canApply,true,JSON.stringify(resolved.diagnostics))
+ await apply(resolved)
+ const merged=await h.get('/api/coffer/donors/'+original.id)
+ assert.equal(merged.consents.find(row=>row.channel==='email').status,'withdrawn')
+ assert.equal(merged.solicitation.type,'stop')
 }
 
 async function nativeReview(h,source,csv) {
