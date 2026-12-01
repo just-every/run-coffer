@@ -111,12 +111,16 @@ export class AuthStore {
     }
   }
   async preview(hash, now) {
-    return this.first(`SELECT t.kind,t.expires_at AS expiresAt,t.return_to AS returnTo,o.email,o.role,t.issuer_id AS issuerId,t.issuer_version AS issuerVersion,
+    return this.first(`SELECT t.kind,t.expires_at AS expiresAt,t.return_to AS returnTo,o.id AS operatorId,o.email,o.role,t.issuer_id AS issuerId,t.issuer_version AS issuerVersion,
       EXISTS(SELECT 1 FROM oa_dev_credentials d WHERE d.credential='oa_tokens' AND d.id=t.id) AS dev FROM oa_tokens t JOIN oa_operators o ON o.id=t.operator_id
       WHERE t.token_hash=? AND t.consumed_at IS NULL AND t.revoked_at IS NULL AND t.expires_at>? AND t.operator_version=o.version
       AND (o.status='active' OR (o.status='invited' AND t.kind='invite'))`, [hash, now]);
   }
-  async consume(hash, now, session, allowedEmails, issuer, kind = null) {
+  authenticator(operatorId) {
+    return this.first(`SELECT sealed_secret AS sealedSecret,last_used_step AS lastUsedStep FROM oa_authenticators
+      WHERE operator_id=? AND last_used_step IS NOT NULL`, [operatorId]);
+  }
+  async consume(hash, now, session, allowedEmails, issuer, kind = null, totp = null) {
     const allow = allowedEmails === undefined ? { sql: '1', args: [] } : { sql: `o.email IN (${allowedEmails.map(() => '?').join(',') || 'NULL'})`, args: allowedEmails };
     // JS evaluated the configured policy on this issuer snapshot. Bind that
     // approval to the invitation and repeat its authority check in the session
@@ -124,6 +128,12 @@ export class AuthStore {
     const authority = issuer ? { sql: `t.issuer_id=? AND t.issuer_version=? AND EXISTS(
       SELECT 1 FROM oa_operators i WHERE i.id=t.issuer_id AND i.version=t.issuer_version AND i.status='active')`,
     args: [issuer.id, issuer.version] } : { sql: '0', args: [] };
+    // Recheck enrollment and the code's step in the session transaction. A
+    // concurrent enrollment or confirmation can invalidate the JS decision.
+    const factor = totp
+      ? { sql: 'EXISTS(SELECT 1 FROM oa_authenticators a WHERE a.operator_id=o.id AND a.sealed_secret=? AND a.last_used_step<?)',
+        args: [totp.sealedSecret, totp.step] }
+      : { sql: 'NOT EXISTS(SELECT 1 FROM oa_authenticators a WHERE a.operator_id=o.id AND a.last_used_step IS NOT NULL)', args: [] };
     await this.batch([
       [`INSERT INTO oa_sessions(id,token_hash,operator_id,operator_version,kind,source_token_id,created_at,expires_at)
         SELECT ?,?,o.id,o.version+CASE WHEN o.status='invited' THEN 1 ELSE 0 END,
@@ -131,8 +141,10 @@ export class AuthStore {
         FROM oa_tokens t JOIN oa_operators o ON o.id=t.operator_id
         WHERE t.token_hash=? AND t.consumed_at IS NULL AND t.revoked_at IS NULL AND t.expires_at>? AND t.operator_version=o.version
         AND (o.status='active' OR (o.status='invited' AND t.kind='invite')) AND ${allow.sql}
-        AND (t.kind='magic' OR (${authority.sql}))`,
-      [session.id, session.hash, kind, now, session.expiresAt, hash, now, ...allow.args, ...authority.args]],
+        AND (t.kind='magic' OR (${authority.sql})) AND ${factor.sql}`,
+      [session.id, session.hash, kind, now, session.expiresAt, hash, now, ...allow.args, ...authority.args, ...factor.args]],
+      ...(totp ? [[`UPDATE oa_authenticators SET last_used_step=?
+        WHERE operator_id=(SELECT operator_id FROM oa_sessions WHERE id=?)`, [totp.step, session.id]]] : []),
       // Only the session just admitted by the full token/issuer/allow-list
       // predicate witnesses acceptance. Removing its cancellation guard and
       // activating the operator are atomic with that admission; failures roll

@@ -7289,7 +7289,16 @@
       },
       "originFiles": [
         "modules/operator-auth/accounts/store.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/modules/operator-auth/accounts/store.mjs": "114ef7a61f080da053af783c5fbe06f625d692cc"
+      },
+      "acknowledged": {
+        "src/modules/operator-auth/accounts/store.mjs": {
+          "sha256": "3a05186b4c771d48a62109cf43fd8b7ae0237705530b649ee787d20ca03436fb",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/operator-auth/branding.mjs",
@@ -7709,7 +7718,16 @@
       },
       "originFiles": [
         "modules/operator-auth/identity/email-link/index.d.mts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/operator-auth/identity/email-link/index.d.mts": "114ef7a61f080da053af783c5fbe06f625d692cc"
+      },
+      "acknowledged": {
+        "src/modules/operator-auth/identity/email-link/index.d.mts": {
+          "sha256": "bab60ca1b7b55bdb17321136ac4d8162141484a1809bd838aa8964a3949bb7e5",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/operator-auth/identity/email-link/index.mjs",
@@ -7723,7 +7741,16 @@
       },
       "originFiles": [
         "modules/operator-auth/identity/email-link/index.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/modules/operator-auth/identity/email-link/index.mjs": "114ef7a61f080da053af783c5fbe06f625d692cc"
+      },
+      "acknowledged": {
+        "src/modules/operator-auth/identity/email-link/index.mjs": {
+          "sha256": "eaefb23274c2bf72b3ad24109a618e2b5efb0982d97185ea7304aa563fe6f2ad",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/operator-auth/identity/email-link/message.mjs",
@@ -7821,7 +7848,16 @@
       },
       "originFiles": [
         "modules/operator-auth/identity/oidc/config.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/modules/operator-auth/identity/oidc/config.mjs": "114ef7a61f080da053af783c5fbe06f625d692cc"
+      },
+      "acknowledged": {
+        "src/modules/operator-auth/identity/oidc/config.mjs": {
+          "sha256": "585f6572f25c21f06c61898c9dd2060d0b1a235ba9e4105fe4cb750e4e3194c7",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/operator-auth/identity/oidc/crypto.mjs",
@@ -7989,7 +8025,16 @@
       },
       "originFiles": [
         "modules/operator-auth/index.d.mts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/operator-auth/index.d.mts": "114ef7a61f080da053af783c5fbe06f625d692cc"
+      },
+      "acknowledged": {
+        "src/modules/operator-auth/index.d.mts": {
+          "sha256": "08a037e48ece1dde79b09abcbd225bc10d5cf5a95c27ad9a7b9f13169987a714",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/operator-auth/index.mjs",
@@ -8129,7 +8174,16 @@
       },
       "originFiles": [
         "modules/operator-auth/routes.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/modules/operator-auth/routes.mjs": "114ef7a61f080da053af783c5fbe06f625d692cc"
+      },
+      "acknowledged": {
+        "src/modules/operator-auth/routes.mjs": {
+          "sha256": "4918cfa873719ae3ede3de54732e8f045d468dc1f6b85aad56fffc1b6735165d",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/operator-auth/scheduled/definition.mjs",
@@ -8241,7 +8295,16 @@
       },
       "originFiles": [
         "modules/operator-auth/service.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/modules/operator-auth/service.mjs": "114ef7a61f080da053af783c5fbe06f625d692cc"
+      },
+      "acknowledged": {
+        "src/modules/operator-auth/service.mjs": {
+          "sha256": "27cddfc776617cbce4742732623cec32c67dbaedfb2a2910ed26177cd58256a8",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/operator-auth/signin/index.d.mts",

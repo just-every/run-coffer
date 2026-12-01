@@ -9,6 +9,7 @@ import { securityHeaders, requireLoopback } from './http.mjs';
 import { safeReturnTo } from './policy.mjs';
 import { readInput, readParameters } from './input.mjs';
 import { OWNER_SIGNIN_PATH } from './owner-signin-grant.mjs';
+import { AUTHENTICATOR_SETTINGS_PATH, authenticatorConfirmationPage, authenticatorSettingsPage } from './authenticator-page.mjs';
 function json(value, status = 200) { return Response.json(value, { status, headers: securityHeaders() }); }
 function seeOther(location, cookie) { return new Response(null, { status: 303, headers: { ...securityHeaders(), ...(cookie ? { 'Set-Cookie': cookie } : {}), Location: location } }); }
 // A native HTML form (the sign-in page before any script) gets a page back; an
@@ -27,6 +28,7 @@ export function createAuthHandler(auth) {
   const handleAuth = async function(request) {
     const url = new URL(request.url);
     const path = url.pathname;
+    const authenticatorSettings = path === AUTHENTICATOR_SETTINGS_PATH || path === AUTHENTICATOR_SETTINGS_PATH + '/start';
     let form = false;
     try {
       const providerResponse = await oidc?.(request);
@@ -73,8 +75,14 @@ export function createAuthHandler(auth) {
           : request.method === 'HEAD' ? new Response(null, { headers: { ...securityHeaders(), 'content-type': 'application/json' } }) : json(value);
       }
       if (path === '/auth/providers' && request.method === 'GET') return json(await auth.listProviders(request));
+      if (authenticatorSettings && !auth.authenticatorSettings) return json({ error: 'not_found' }, 404);
+      if (path === AUTHENTICATOR_SETTINGS_PATH && ['GET', 'HEAD'].includes(request.method)) {
+        const state = await auth.authenticatorSettings(request);
+        if (representation(request) === 'html') return await authenticatorSettingsPage(auth.presentation, state, { method: request.method });
+        return request.method === 'HEAD' ? new Response(null, { headers: { ...securityHeaders(), 'content-type': 'application/json' } }) : json(state);
+      }
       const posts = new Set(['/auth/bootstrap', '/auth/magic-link', '/auth/confirm', '/auth/signout', '/auth/invite', '/auth/invite/cancel', '/auth/review-session',
-        '/auth/policy/approve', '/auth/policy/revoke', '/auth/operator/status', '/auth/operator/role', '/auth/session/revoke', '/auth/step-up', '/auth/domain-rules', '/auth/providers/unlink', '/auth/providers/relink', '/auth/settings/identity', '/auth/settings/business', '/auth/setup-complete', OWNER_SIGNIN_PATH, '/auth/email', '/auth/display-name']);
+        '/auth/policy/approve', '/auth/policy/revoke', '/auth/operator/status', '/auth/operator/role', '/auth/session/revoke', '/auth/step-up', '/auth/domain-rules', '/auth/providers/unlink', '/auth/providers/relink', '/auth/settings/identity', '/auth/settings/business', '/auth/setup-complete', OWNER_SIGNIN_PATH, '/auth/email', '/auth/display-name', AUTHENTICATOR_SETTINGS_PATH, AUTHENTICATOR_SETTINGS_PATH + '/start']);
       if (!posts.has(path)) return json({ error: 'not_found' }, 404);
       if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
       const query = readParameters(url.searchParams);
@@ -110,7 +118,19 @@ export function createAuthHandler(auth) {
           }
           return form ? seeOther(notice(auth, 'sent', { returnTo: safeReturnTo(input.returnTo) === '/app' ? undefined : safeReturnTo(input.returnTo), provider: result.requiredProvider })) : json(result, 202);
         }
-        case '/auth/confirm': { const value = await auth.confirmLink(request, input); return seeOther(value.returnTo, value.cookie); }
+        case '/auth/confirm': {
+          const value = await auth.confirmLink(request, input);
+          if (!value.authenticatorRequired) return seeOther(value.returnTo, value.cookie);
+          return formPost(request)
+            ? await authenticatorConfirmationPage(auth.presentation, input.token, value.invalidCode)
+            : json({ error: value.invalidCode ? 'invalid_authenticator_code' : 'authenticator_required' }, value.invalidCode ? 400 : 401);
+        }
+        case AUTHENTICATOR_SETTINGS_PATH + '/start':
+          await auth.startAuthenticator(request);
+          return formPost(request) ? seeOther(AUTHENTICATOR_SETTINGS_PATH) : json({ started: true });
+        case AUTHENTICATOR_SETTINGS_PATH:
+          await auth.enableAuthenticator(request, input);
+          return formPost(request) ? seeOther(AUTHENTICATOR_SETTINGS_PATH) : json({ enabled: true });
         case OWNER_SIGNIN_PATH: { const value = await auth.confirmOwnerSignIn(request, input); return seeOther(value.returnTo, value.cookie); }
         case '/auth/email': return json(await auth.changeEmail(request, input));
         case '/auth/display-name': return json(await auth.changeDisplayName(request, input));
@@ -133,9 +153,13 @@ export function createAuthHandler(auth) {
         case '/auth/providers/relink': return json(await auth.relinkProvider(request, input));
       }
     } catch (error) {
-      if (['/auth/settings/identity', '/auth/settings/business'].includes(path) && representation(request) === 'html') {
+      if ((authenticatorSettings || ['/auth/settings/identity', '/auth/settings/business'].includes(path)) && representation(request) === 'html') {
         const code = error instanceof AuthError ? error.code : 'auth_unavailable';
         const status = error instanceof AuthError ? error.status : 503;
+        if (authenticatorSettings && code === 'invalid_authenticator_code') {
+          try { return await authenticatorSettingsPage(auth.presentation, await auth.authenticatorSettings(request), { method: request.method, invalidCode: true }); }
+          catch { return settingsRefusalPage(request, auth.presentation, 'auth_unavailable', 503); }
+        }
         if (code === 'provider_unlinked' || code === 'step_up_required') {
           try { return await identitySettingsPage({ ...await auth.identitySettings(request), ...(auth.businessSettingsInfo ? { business: await auth.businessSettingsInfo(request) } : {}) }, auth.publicPresentation ? await auth.publicPresentation() : auth.presentation, { error: code, status, method: request.method }); }
           catch { return settingsRefusalPage(request, auth.presentation, 'auth_unavailable', 503); }

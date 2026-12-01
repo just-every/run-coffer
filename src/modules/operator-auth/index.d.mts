@@ -10,6 +10,7 @@ export interface AuthPresentation { readonly productName: string; readonly accen
 export interface LinkPreview { kind: 'magic' | 'invite' | 'step_up' | 'owner'; expiresInMinutes: number }
 /** A step-up confirmation proves the session's operator again; it issues no new session. */
 export interface StepUpConfirmed { stepUp: StepUpAction; returnTo: string; cookie?: undefined }
+export interface AuthenticatorRequired { authenticatorRequired: true; invalidCode?: true }
 export type StepUpAction = 'providers:unlink' | 'providers:relink' | 'domains:change' | 'owner:transfer' | 'export' | 'delete' | 'credentials:mint' | 'email:change' | 'business:stop';
 export const STEP_UP_ACTIONS: readonly StepUpAction[];
 export type ProviderPreset = 'auth' | 'google' | 'microsoft' | 'okta' | 'legacy-rs256';
@@ -196,6 +197,9 @@ export interface OperatorAuth<R extends string = Role> {
   completeLocalSetup(request:Request):Promise<{complete:boolean}>;
   identitySettings(request:Request):Promise<{idpSignIn:boolean;providerSetup:{canEnable:boolean;providers:Array<{id:string;label:string;state:'linked'|'configured'|'unlinked'|'needs-relink'}>}}>;
   setIdentitySettings(request:Request,input:{idpSignIn:boolean}):Promise<{idpSignIn:boolean}>;
+  authenticatorSettings?(request: Request): Promise<{ enabled: true } | { enabled: false; setupKey?: string; email?: string }>;
+  startAuthenticator?(request: Request): Promise<void>;
+  enableAuthenticator?(request: Request, input: { code: string }): Promise<void>;
   requireEditorOwner(request:Request):Promise<Session<R>>;
   credentialFence(request:Request):Promise<{personId:string;fence:number;kind:SessionKind}>;
   checkCredentialFence(credential:{personId:string;fence?:number;kind?:SessionKind},request?:Request):Promise<boolean>;
@@ -211,7 +215,7 @@ export interface OperatorAuth<R extends string = Role> {
   /** requiredProvider names the provider the address's domain must use, whoever asks. */
   requestMagicLink(request: Request, input: { email: string; returnTo?: string }): Promise<{ status: 'accepted'; requiredProvider?: string }>;
   previewLink(request: Request, token: string | null): Promise<LinkPreview | null>;
-  confirmLink(request: Request, input: { token: string }): Promise<CompletedSession<R> | StepUpConfirmed>;
+  confirmLink(request: Request, input: { token: string; code?: string }): Promise<CompletedSession<R> | StepUpConfirmed | AuthenticatorRequired>;
   getSession(request: Request): Promise<Session<R> | null>;
   signOut(request: Request): Promise<{ cookie: string }>;
   invite(request: Request, input: { email: string; displayName: string; role?: Role; returnTo?: string }): Promise<{ status: 'accepted' }>;

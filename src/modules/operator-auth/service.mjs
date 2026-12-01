@@ -26,6 +26,8 @@ import { isLocalCli } from './local-cli.mjs';
 import { devAdmitted } from './dev-admission.mjs';
 import { oneClickAccounts } from './accounts/one-click.mjs';
 import { delegatedAdministration } from './accounts/delegated.mjs';
+import { authenticatorSettings } from './accounts/authenticator.mjs';
+import { matchingTotpStep, openTotpSecret } from './identity/totp.mjs';
 
 export { STEP_UP_ACTIONS, STEP_UP_SECONDS } from './identity/email-link/index.mjs';
 export function createOperatorAuth(options) {
@@ -68,10 +70,20 @@ export function createOperatorAuth(options) {
       stepUpChallenge: (...args) => store.stepUpChallenge(...args), steppedUp: (...args) => store.steppedUp(...args),
       revokeLink: (id, now) => store.run('UPDATE oa_tokens SET revoked_at=? WHERE id=?', [now, id]),
       revokeStepUp: id => store.run('UPDATE oa_step_up_challenges SET expires_at=0 WHERE id=?', [id]),
-      async consumeLink({ digest, approval, now }) {
+      async consumeLink({ request, digest, approval, code }) {
         await requireRoute({ email: approval.link.email, role: approval.link.role, status: approval.link.kind === 'invite' ? 'invited' : 'active' });
+        const enrolled = await store.authenticator(approval.link.operatorId);
+        let totp = null;
+        if (enrolled) {
+          if (code === undefined) return { authenticatorRequired: true };
+          await email.limit(request, approval.link.email, 'authenticator-signin');
+          const secret = await openTotpSecret(config.SESSION_SECRET, approval.link.operatorId, enrolled.sealedSecret);
+          const step = await matchingTotpStep(secret, code, clock());
+          if (step === null || step <= enrolled.lastUsedStep) return { authenticatorRequired: true, invalidCode: true };
+          totp = { sealedSecret: enrolled.sealedSecret, step };
+        }
         const session = await newSession();
-        const record = await store.consume(digest, now, session, config.allowList, approval.issuer);
+        const record = await store.consume(digest, clock(), session, config.allowList, approval.issuer, null, totp);
         return completed(session, record, record?.returnTo);
       },
     } });
@@ -90,6 +102,7 @@ export function createOperatorAuth(options) {
     ...ownerSignIn({ config, store, clock, sessions, limit }),
     ...emailChange({ config, store, clock, authenticate, requireFreshProof }),
     ...displayNameChange({ config, store, clock, authenticate }),
+    ...authenticatorSettings({ config, store, clock, authenticate, limit }),
     presentation: config.branding,
     oneClick: oneClickAccounts({ config, store, clock, sessions, authorizedLink, requireRoute, afterConfirm: admission.afterConfirm }),
     emailSignInAvailable: Boolean(mailSender),

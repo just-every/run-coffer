@@ -99,7 +99,7 @@ export function createEmailLinkLifecycle({ config: input, clock = Date.now, mail
       const challenge = await store.stepUpPreview(digest, clock());
       return challenge ? { kind: 'step_up', expiresInMinutes: Math.max(1, Math.ceil((challenge.expiresAt - clock()) / 60000)) } : null;
     },
-    async confirmLink(request, { token }) {
+    async confirmLink(request, { token, code }) {
       requirePost(request, config);
       await limit(request, typeof token === 'string' ? token.slice(0, 128) : '', 'confirmation');
       if (!validToken(token)) deny('invalid_or_expired', 400);
@@ -112,8 +112,9 @@ export function createEmailLinkLifecycle({ config: input, clock = Date.now, mail
         if (!proof) deny('invalid_or_expired', 400);
         return { stepUp: proof.action, returnTo: safeReturnTo(proof.returnTo) };
       }
-      const completed = await store.consumeLink({ request, digest, approval, now: clock() });
+      const completed = await store.consumeLink({ request, digest, approval, code, now: clock() });
       if (!completed) deny('invalid_or_expired', 400);
+      if (completed.authenticatorRequired) return completed;
       const result = await complete(request, { ...completed, returnTo: safeReturnTo(completed.returnTo) }, 'email');
       return { ...result, returnTo: safeReturnTo(result.returnTo) };
     },

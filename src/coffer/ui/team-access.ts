@@ -15,6 +15,7 @@ const fieldNames:Record<string,string>={email:'Email',phone:'Phone',address_line
 export async function readOnlyPage(actor:Actor,resource:ReadResource,result:Row,path:string) {
  const rows=result.data instanceof Array?result.data:[result.data]
  const links=(['donors','gifts','pledges','tasks','opportunities'] as const).map(r=>`<a href="/app/${r}">${labels[r]}</a>`).join(' · ')
+  +' · <a href="/auth/settings/authenticator">Account security</a>'
  const content=rows.map((r:Row)=>`<li><strong><a href="/app/${resource}/${encodeURIComponent(r.id)}">${e(r.name??r.label??r.reason??r.donor_name)}</a></strong>
   ${resource!=='donors'&&r.donor_id?`<p><a href="/app/donors/${encodeURIComponent(r.donor_id)}">${e(r.donor_name)}</a></p>`:''}
   ${Object.entries(r).filter(([k])=>Object.hasOwn(fieldNames,k)).map(([k,v])=>`<div>${fieldNames[k]}: ${e(k.endsWith('_cents')?money(Number(v)):k.endsWith('_on')||k==='due_by'?shortDate(v):v??'—')}</div>`).join('')}</li>`).join('')

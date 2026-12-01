@@ -34,7 +34,8 @@ export function morePage(actor: Actor) {
  <li><a href="/app/settings"><strong>Letter settings</strong><span>Organization name, EIN, threshold and your letter wording.</span></a></li>
   ${boss ? '<li><a href="/app/reports/honor-roll"><strong>Honor roll</strong><span>Recognition names, anonymous gifts and giving levels, with a private CSV export.</span></a></li>' : ''}
   ${boss ? '<li><a href="/app/data"><strong>Data &amp; access</strong><span>Backup and restore, people and roles, agent keys, erasure.</span></a></li>' : ''}
-  <li><a href="/auth/settings/identity"><strong>Sign-in settings</strong><span>Your account and how people sign in.</span></a></li>
+  <li><a href="/auth/settings/authenticator"><strong>Account security</strong><span>Set up authenticator codes for your sign-in.</span></a></li>
+  <li><a href="/auth/settings/identity"><strong>Sign-in settings</strong><span>Manage how people sign in.</span></a></li>
  </ul>`
 }
 

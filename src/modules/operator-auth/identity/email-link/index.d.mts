@@ -1,4 +1,4 @@
-import type { AuthConfig, AuthHooks, CompletedSession, Session, StepUpAction, StepUpConfirmed, LinkPreview, MailSender, OperatorAuth } from '../../index.mjs';
+import type { AuthConfig, AuthHooks, AuthenticatorRequired, CompletedSession, Session, StepUpAction, MailSender, OperatorAuth } from '../../index.mjs';
 import type { NativePerson } from '../../accounts/native.mjs';
 export const STEP_UP_ACTIONS: readonly StepUpAction[];
 export const STEP_UP_SECONDS: number;
@@ -26,7 +26,7 @@ export interface EmailLinkPersistence<R extends string = string> extends Omit<Na
   requiredProvider(email: string): Promise<string | null>;
   byEmail(email: string): Promise<NativePerson<R> | null>;
   authorizedLink(request: Request, digest: string): Promise<{link: NativeLinkPreview; person?: NativePerson<R>} | null>;
-  consumeLink(input: {request: Request; digest: string; approval: {link: NativeLinkPreview; person?: NativePerson<R>}; now: number}): Promise<CompletedSession<R> | null>;
+  consumeLink(input: {request: Request; digest: string; approval: {link: NativeLinkPreview; person?: NativePerson<R>}; code?: string; now: number}): Promise<CompletedSession<R> | AuthenticatorRequired | null>;
 }
 /** A direct veto hook requires revocation authority. A composed callback owns its hooks and revocation; never supply the same hook through both paths. */
 export type EmailLinkCompletion<R extends string> = {
