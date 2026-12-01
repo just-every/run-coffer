@@ -17,7 +17,7 @@ export async function campaignPage(c: Row, env: GivingEnv, organisation: string,
  const config = await getGivingForm({db:env.DB},c)
  const logo = config.logoUrl
   ? `<img src="${e(config.logoUrl)}" alt="${e(name)} logo">`
-  : config.version ? '' : '<img src="/giving/coffer-mark.png" alt="">'
+  : !config.version && name === 'Coffer' ? '<img src="/giving/coffer-mark.png" alt="">' : ''
  const challenge=await givingConnection(env,'turnstile')
  const nonce = newId().replaceAll('-', '')
  const open = available(env) && !!challenge, wall=await campaignWall({db:env.DB},c.id)

@@ -3903,7 +3903,7 @@
       "executable": false
     },
     "src/coffer/giving/ui.ts": {
-      "sha256": "45874b13d85c912fbccbf709f390565da3249058c067ece232e04fcdcc89fadb",
+      "sha256": "f436e935b84ed475b533462b4e822c1de239d101315696917e8b58251e88b35b",
       "executable": false
     },
     "src/coffer/giving/video.ts": {
@@ -7823,7 +7823,7 @@
       "executable": false
     },
     "tests/giving-form-journey.mjs": {
-      "sha256": "8e629757a9e2de717e6bb9d7ddf4cc6a2d29793a7469ad9a6ef49b0be49b66b3",
+      "sha256": "bc5fceb8682444c0c215fa5f30e5756949af218179b4a89ebedbcb450bc3159e",
       "executable": false
     },
     "tests/giving-form-live-browser.mjs": {
