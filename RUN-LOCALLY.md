@@ -56,12 +56,12 @@ npm install --prefix "$HOME/.rer/manual-node-22.20.0" --no-save node@22.20.0
 export PATH="$HOME/.rer/manual-node-22.20.0/node_modules/.bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$HOME/.local/bin:$PATH"
 node --version
 pnpm --version
-rer dev
 ```
 
 The version commands should print `v22.20.0` and `10.12.4`. Keep the same
-PATH for subsequent commands in this checkout. This also gives the setup
-subprocess the exact Node version when setup is started by `rer dev`.
+PATH and repeat the command that failed. If you are setting up a custom owner
+and branding, finish `rer setup` before the first `rer dev` so the launcher
+uses those saved answers.
 
 ### Setup reports failure after claiming the owner
 
