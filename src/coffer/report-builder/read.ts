@@ -1,16 +1,15 @@
 import { all, fail, integer, type Context, type Row } from '../db'
 import { exportRecords, recordJson } from '../exports-records'
-import { reportGiftRecords } from '../exports-report'
 import { personNames } from '../person-names'
 import { savedBuilderRecordSelection } from '../report-builder-selection'
-import { dateField, fieldSql, valueOf } from './definition'
+import { dateField, fieldSql, giftMovementFields, valueOf } from './definition'
 import { savedReport } from './store'
 
 export async function readBuilderReport(c:Context,url:URL) {
  const saved=await savedReport(c,url.searchParams.get('id')||''),d=saved.definition,s=await savedBuilderRecordSelection(c,url),spec=exportRecords[d.recordType]
- const raw=d.recordType==='gifts'?reportGiftRecords(spec.query):`SELECT ${spec.columns.map(key=>'r.'+key).join(',')} FROM builder_records r WHERE id IN(SELECT id FROM report_entries)`
+ const raw=s.reportRecordQuery??`SELECT ${spec.columns.map(key=>'r.'+key).join(',')} FROM builder_records r WHERE id IN(SELECT id FROM report_entries)`
  const base=`WITH ${s.ctes},records AS MATERIALIZED (SELECT base.*,substr(base.${dateField[d.recordType]},1,7) AS month FROM (${raw}) base)`
- const groupKeys=d.groupBy.map((key,i)=>`${d.recordType==='gifts'&&['fund','month','received_on'].includes(key)?'entry.'+key:fieldSql(key)} AS g${i}`)
+ const groupKeys=d.groupBy.map((key,i)=>`${fieldSql(key,d.recordType==='gifts'&&giftMovementFields.has(key)?'entry':'r')} AS g${i}`)
  const perRecord=d.totals.map((key,i)=>`${d.recordType==='gifts'&&key==='amount_cents'?'SUM(entry.amount_cents)':`MAX(CAST(${fieldSql(key)} AS NUMERIC))`} AS v${i}`)
  const keys=d.groupBy.map((_,i)=>'g'+i)
  const groupQuery=`SELECT ${[...keys,...d.totals.map((_,i)=>`SUM(v${i}) AS t${i}`),'COUNT(*) AS record_count'].join(',')} FROM (

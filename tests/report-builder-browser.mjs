@@ -73,3 +73,41 @@ export async function periodBalanceBrowser(h,{includedId,excludedId,giftId,heade
   await page.close()
  })
 }
+
+export async function campaignSplitBrowser(h,{spring,summer,headers},directory){
+ await mkdir(directory,{recursive:true})
+ await withBrowserWorker(h,async(context,origin)=>{
+  await context.setExtraHTTPHeaders(headers)
+  const page=await context.newPage()
+  const campaign=page.getByRole('combobox',{name:'Allocation campaign',exact:true})
+  const groupAmounts=label=>page.getByRole('row').filter({has:page.locator('td[data-label="Allocation campaign"]').filter({hasText:label})}).locator('td[data-label="amount cents"]')
+  for(const width of [1440,390]){
+   await page.setViewportSize({width,height:1000})
+   await page.goto(origin+'/app/reports/builder')
+   const reportName='Campaign splits '+width
+   await page.getByLabel('Report name',{exact:true}).fill(reportName)
+   await page.getByLabel('From',{exact:true}).fill('2024-11-01')
+   await page.getByLabel('Through',{exact:true}).fill('2025-02-28')
+   await campaign.selectOption({label:'Summer reading'})
+   await page.getByText('Grouping and totals',{exact:true}).click()
+   const groups=page.getByRole('group',{name:'Group by',exact:true})
+   await groups.getByRole('checkbox',{name:'Allocation campaign',exact:true}).check()
+   await groups.getByRole('checkbox',{name:'fund',exact:true}).uncheck()
+   await page.getByRole('button',{name:'Create report',exact:true}).click()
+   await page.getByRole('heading',{name:reportName,exact:true}).waitFor()
+   assert.equal(await campaign.inputValue(),summer.id)
+   assert.deepEqual((await groupAmounts('Summer reading').allTextContents()).sort(),['-2344','2344'])
+   assert.equal(await groupAmounts('Spring reading').count(),0)
+   await campaign.selectOption(spring.id)
+   await page.getByRole('button',{name:'Save definition',exact:true}).click()
+   await groupAmounts('Spring reading').first().waitFor()
+   assert.equal(await campaign.inputValue(),spring.id)
+   assert.deepEqual((await groupAmounts('Spring reading').allTextContents()).sort(),['-10001','10704'])
+   assert.equal(await groupAmounts('Summer reading').count(),0)
+   assert.equal(await page.locator('main p strong').filter({hasText:/^703$/}).count(),1)
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+   await page.screenshot({path:`${directory}/builder-campaign-splits-${width}.png`,fullPage:true})
+  }
+  await page.close()
+ })
+}

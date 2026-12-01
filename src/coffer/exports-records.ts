@@ -70,3 +70,20 @@ exportRecords.gifts.query=`SELECT gr.*,
  WHEN ga.note_id IS NOT NULL THEN json_object('kind','note','id',ga.note_id)
  WHEN ga.source_reference IS NOT NULL THEN json_object('kind','source','id',ga.source_reference) ELSE NULL END AS acknowledgment_link
  FROM (${giftQuery}) gr LEFT JOIN cf_gift_acknowledgments ga ON ga.gift_id=gr.id`
+
+/** Amounts follow selected movements; the original gift appears once even when
+ * its payment has several allocations, reversals or provider adjustments. */
+export function reportGiftRecords(query:string,{currentAllocations=false,selectedCampaign=false}={}) {
+ const overrides:Record<string,string>={
+  amount_cents:'(SELECT SUM(amount_cents) FROM report_entries e WHERE e.gift_id=r.id)',
+  adjustment_cents:'(SELECT SUM(amount_cents) FROM report_entries e WHERE e.gift_id=r.id)-r.gross_cents',
+  allocations:`(SELECT json_group_array(json_object('fund',a.fund,'campaign_id',a.campaign_id,'amount_cents',a.cents,'net_cents',a.cents))
+   FROM (SELECT fund,campaign_id,SUM(amount_cents) AS cents FROM report_allocations WHERE gift_id=r.id GROUP BY fund,campaign_id) a)`,
+ }
+ if(currentAllocations)delete overrides.allocations
+ // A single campaign can describe the row only if every selected movement credits it.
+ if(selectedCampaign)overrides.campaign_id=`(SELECT CASE WHEN MIN(campaign_id)=MAX(campaign_id) AND COUNT(campaign_id)=COUNT(*) THEN MIN(campaign_id) END
+  FROM report_entries WHERE gift_id=r.id)`
+ return `SELECT ${exportRecords.gifts.columns.map(k=>overrides[k]?`${overrides[k]} AS ${k}`:`r.${k}`).join(',')}
+  FROM (${query}) r WHERE r.id IN(SELECT gift_id FROM report_entries)`
+}

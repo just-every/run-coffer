@@ -218,8 +218,10 @@ async function formInput(data: FormData) {
  }
  if(input.command==='report.save'){
   const keys=data.getAll('filterField'),operators=data.getAll('filterOperator'),values=data.getAll('filterValue')
+  const filters=keys.flatMap((key,i)=>key?[{field:key,operator:operators[i],value:values[i]}]:[])
+  if(input.recordType==='gifts'&&input.allocationCampaign)filters.unshift({field:'campaign_id',operator:'eq',value:input.allocationCampaign})
   input.definition={recordType:input.recordType,columns:data.getAll('columns'),groupBy:data.getAll('groupBy'),totals:data.getAll('totals'),from:input.from,through:input.through,solicitation:input.solicitation,
-   filters:keys.flatMap((key,i)=>key?[{field:key,operator:operators[i],value:values[i]}]:[]),acknowledgment:Object.fromEntries(['ackStatus','ackFrom','ackThrough','ackMethod','ackLink','giftOver'].map(k=>[k,input[k]??'']))}
+   filters,acknowledgment:Object.fromEntries(['ackStatus','ackFrom','ackThrough','ackMethod','ackLink','giftOver'].map(k=>[k,input[k]??'']))}
  }
  if(input.command==='report.import'){
   const file=data.get('definitionFile')

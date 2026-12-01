@@ -1,10 +1,10 @@
 import { constituentReportNames } from './report-builder/constituent-names'
 import { acknowledgmentPredicate } from './acknowledgment-filters'
 import { one, today, type Context } from './db'
-import { exportRecords } from './exports-records'
+import { exportRecords, reportGiftRecords } from './exports-records'
 import type { ExportSelection } from './exports-selection'
 import { solicitationFilterSql } from './solicitation-filter'
-import { dateField, fieldSql } from './report-builder/definition'
+import { dateField, fieldSql, giftMovementFields } from './report-builder/definition'
 import { savedReport } from './report-builder/store'
 
 export async function savedBuilderRecordSelection(c:Context,url:URL):Promise<ExportSelection> {
@@ -14,9 +14,9 @@ export async function savedBuilderRecordSelection(c:Context,url:URL):Promise<Exp
  const params:unknown[]=[report.id,report.version,...(names?.params??[])],clauses:string[]=[],periodClauses:string[]=[],periodParams:unknown[]=[],recordParams:unknown[]=[]
  const gift=d.recordType==='gifts',donor=d.recordType==='constituents'?'r.id':'r.donor_id'
  // Money predicates use the same selected ledger movements as displayed rows,
- // including fund selection and reversals inside (but never after) the period.
+ // including allocation selection and reversals inside (but never after) the period.
  const periodAmount='(SELECT SUM(amount_cents) FROM builder_period_entries e WHERE e.gift_id=r.id)'
- const expr=(key:string)=>gift&&['fund','received_on','month'].includes(key)?`l.${key}`:gift&&key==='amount_cents'?periodAmount:gift&&key==='adjustment_cents'?`(${periodAmount}-r.gross_cents)`:fieldSql(key)
+ const expr=(key:string)=>gift&&giftMovementFields.has(key)?fieldSql(key,'l'):gift&&key==='amount_cents'?periodAmount:gift&&key==='adjustment_cents'?`(${periodAmount}-r.gross_cents)`:fieldSql(key)
  const dated=gift?'l.received_on':`substr(r.${dateField[d.recordType]},1,10)`
  const dateClauses=gift?periodClauses:clauses,dateParams=gift?periodParams:recordParams
  if(d.from){dateClauses.push(dated+'>=?');dateParams.push(d.from)}
@@ -24,7 +24,7 @@ export async function savedBuilderRecordSelection(c:Context,url:URL):Promise<Exp
  const operators:Record<string,string>={eq:'=',neq:'<>',gt:'>',gte:'>=',lt:'<',lte:'<='}
  for(const f of d.filters){
   const column=expr(f.field)
-  const movement=gift&&['fund','received_on','month'].includes(f.field),target=movement?periodClauses:clauses,values=movement?periodParams:recordParams
+  const movement=gift&&giftMovementFields.has(f.field),target=movement?periodClauses:clauses,values=movement?periodParams:recordParams
   if(f.operator==='empty'||f.operator==='notEmpty')target.push(`COALESCE(${column},'')${f.operator==='empty'?'=':'<>'}''`)
   else if(f.operator==='contains'){target.push(`instr(lower(CAST(${column} AS TEXT)),lower(?))>0`);values.push(f.value)}
   else{target.push(`${typeof f.value==='number'?`CAST(${column} AS NUMERIC)`:column}${operators[f.operator]}?`);values.push(f.value)}
@@ -45,5 +45,6 @@ export async function savedBuilderRecordSelection(c:Context,url:URL):Promise<Exp
    ${gift?'report_allocations AS MATERIALIZED (SELECT * FROM report_entries),':''}
    members AS MATERIALIZED (SELECT DISTINCT donor_id AS id FROM report_entries)`,params,
   selection:{source:'report',report:'builder',parameters:{id:report.id,version:report.version,recordType:d.recordType,from:d.from,through:d.through}},
+  reportRecordQuery:gift?reportGiftRecords(spec.query,{selectedCampaign:true}):undefined,
   reportTotalsSql:gift?"(SELECT json_object('amount_cents',COALESCE(SUM(amount_cents),0),'count',COUNT(DISTINCT gift_id)) FROM report_entries)":undefined}
 }

@@ -10,8 +10,9 @@ export type Definition = {schemaVersion:1;recordType:BuilderType;columns:string[
 export type BuilderField = {key:string;label:string;numeric:boolean}
 const kinds={constituents:'constituent',gifts:'gift',pledges:'pledge',opportunities:'opportunity',interactions:'interaction'}
 export const dateField={constituents:'created_at',gifts:'received_on',pledges:'pledged_on',opportunities:'expected_close_on',interactions:'occurred_on'}
+export const giftMovementFields: ReadonlySet<string> = new Set(['fund','campaign_id','received_on','month'])
 export async function builderFields(c:Context,type:BuilderType):Promise<BuilderField[]> {
- const native=exportRecords[type].columns.map(key=>({key,label:key.replace(/_/g,' '),numeric:/_cents$|_percent$|^version$|^quantity$/.test(key)}))
+ const native=exportRecords[type].columns.map(key=>({key,label:type==='gifts'&&key==='campaign_id'?'Allocation campaign':key.replace(/_/g,' '),numeric:/_cents$|_percent$|^version$|^quantity$/.test(key)}))
  const fields=(await customFields(c)).filter(f=>f.kind===kinds[type]||(type==='interactions'&&f.kind==='note'))
  return [...native,{key:'month',label:'month',numeric:false},...fields.map(f=>({key:'custom.'+f.key,label:f.label,numeric:['number','currency','year'].includes(f.type)}))]
 }

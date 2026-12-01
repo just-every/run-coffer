@@ -12,7 +12,6 @@ import { stateRecordSelection } from './state-report'
 import { fundRecordSelection } from './fund-report'
 import { fail, one, type Context } from './db'
 import type { ExportSelection } from './exports-selection'
-import { exportRecords } from './exports-records'
 
 export async function reportSelection(c:Context,url:URL):Promise<ExportSelection> {
  const report=url.searchParams.get('report')
@@ -39,18 +38,4 @@ export async function reportSelection(c:Context,url:URL):Promise<ExportSelection
    params:s.params,selection:{source:'report',report,parameters:s.filters},reportType:'gifts' as const}
  }
  fail('INPUT','Choose a supported report export.',400)
-}
-
-/** Amounts follow selected movements; the original gift appears once even when
- * its payment has several allocations, reversals or provider adjustments. */
-export function reportGiftRecords(query:string,currentAllocations=false) {
- const overrides:Record<string,string>={
-  amount_cents:'(SELECT SUM(amount_cents) FROM report_entries e WHERE e.gift_id=r.id)',
-  adjustment_cents:'(SELECT SUM(amount_cents) FROM report_entries e WHERE e.gift_id=r.id)-r.gross_cents',
-  allocations:`(SELECT json_group_array(json_object('fund',a.fund,'campaign_id',a.campaign_id,'amount_cents',a.cents,'net_cents',a.cents))
-   FROM (SELECT fund,campaign_id,SUM(amount_cents) AS cents FROM report_allocations WHERE gift_id=r.id GROUP BY fund,campaign_id) a)`,
- }
- if(currentAllocations)delete overrides.allocations
- return `SELECT ${exportRecords.gifts.columns.map(k=>overrides[k]?`${overrides[k]} AS ${k}`:`r.${k}`).join(',')}
-  FROM (${query}) r WHERE r.id IN(SELECT gift_id FROM report_entries)`
 }

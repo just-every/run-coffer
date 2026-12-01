@@ -3,7 +3,7 @@ import readXlsxFile from 'read-excel-file/node'
 import {run,donor,reviewed,archive,restore} from './harness.mjs'
 import {parseCsv as csvRecords} from './exports-journey.mjs'
 const parseCsv=input=>[input.slice(0,input.indexOf('\r\n')).split(','),...csvRecords(input).map(Object.values)]
-import {builderBrowser,periodBalanceBrowser} from './report-builder-browser.mjs'
+import {builderBrowser,campaignSplitBrowser,periodBalanceBrowser} from './report-builder-browser.mjs'
 
 const headers={'x-test-now':'2026-10-18T02:00:00.000Z'},options={headers}
 const definition={recordType:'gifts',columns:['id','received_on','fund','amount_cents'],groupBy:['fund','month'],totals:['amount_cents'],from:'2025-01-01',through:'2025-12-31',filters:[]}
@@ -17,6 +17,66 @@ async function seed(h){
  await h.command('inKind.save',{donorId:d.id,description:'Books',quantity:'2',statedValue:'50',receivedOn:'2025-03-02',goods:'none'},options)
  return {d,a}
 }
+
+async function campaignSplitJourney(h){
+ const d=await donor(h,'Campaign split donor',{email:null})
+ const campaign=(name,slug)=>h.api('/api/coffer/giving/campaigns',{name,slug,fund:'Library',description:'Library support',goal:'1000'},options)
+ const spring=await campaign('Spring reading','spring-reading'),summer=await campaign('Summer reading','summer-reading')
+ const gift=(amount,split)=>h.command('gift.record',{donorId:d.id,amount,receivedOn:'2024-11-10',method:'check',goods:'none',...split},options)
+ const split=await gift('123.45',{allocations:[{campaignId:spring.id,amountCents:10001},{campaignId:summer.id,amountCents:2344}]})
+ const direct=await gift('7.03',{fund:'Library',campaignId:spring.id})
+ const unattributed=await gift('0.29',{fund:'Library'})
+ const columns=['id','campaign_id','amount_cents','allocations']
+ const campaignDefinition={...definition,columns,groupBy:['campaign_id','month'],from:'2024-11-01',through:'2025-02-28'}
+ const save=(name,overrides={})=>h.command('report.save',{name,definition:{...campaignDefinition,...overrides}},options)
+ const grouped=await save('Giving by allocation campaign')
+ const assertReport=async(saved,expectedRows,expectedGroups)=>{
+  const path='/api/coffer/reports/builder?id='+saved.id,data=await h.get(path,options)
+  const byId=(a,b)=>a[0].localeCompare(b[0])
+  const groupKey=g=>JSON.stringify([g[0],g[1]])
+  const byGroup=(a,b)=>groupKey(a).localeCompare(groupKey(b))
+  const cents=expectedRows.reduce((n,row)=>n+row[2],0)
+  assert.equal(data.count,expectedRows.length)
+  assert.equal(data.totals.amount_cents,cents)
+  assert.deepEqual(data.groups.map(g=>[g.campaign_id,g.month,g.count,g.amount_cents]).sort(byGroup),expectedGroups.toSorted(byGroup))
+  assert.equal(data.groups.reduce((n,g)=>n+g.amount_cents,0),cents)
+  const sortedRows=expectedRows.toSorted(byId)
+  assert.deepEqual(data.rows.map(r=>[r.id,r.campaign_id,r.amount_cents]).sort(byId),sortedRows)
+  const csvResponse=await h.request(path+'&download=csv',options);assert.equal(csvResponse.status,200)
+  const csv=parseCsv(await csvResponse.text())
+  assert.deepEqual(csv[0],columns)
+  assert.deepEqual(csv.slice(1),data.rows.map(r=>columns.map(k=>String(r[k]??''))))
+  assert.equal(csv.slice(1).reduce((n,row)=>n+Number(row[2]),0),cents)
+  const excel=await h.request(path+'&download=xlsx',options);assert.equal(excel.status,200)
+  const sheet=(await readXlsxFile(Buffer.from(await excel.arrayBuffer())))[0].data
+  assert.deepEqual(sheet.map(row=>row.map(v=>String(v??''))),csv)
+  assert.equal(sheet.slice(1).reduce((n,row)=>n+row[2],0),cents)
+  const exported=await h.request('/api/coffer/exports/gifts.csv?report=builder&id='+saved.id,options);assert.equal(exported.status,200)
+  const records=csvRecords(await exported.text())
+  assert.deepEqual(records.map(r=>[r.id,r.campaign_id||null,Number(r.amount_cents)]).sort(byId),sortedRows)
+  for(const row of data.rows){
+   const allocations=JSON.parse(row.allocations)
+   assert.equal(allocations.reduce((sum,a)=>sum+a.net_cents,0),row.amount_cents)
+   assert.deepEqual(JSON.parse(records.find(r=>r.id===row.id).allocations),allocations)
+  }
+  return data
+ }
+ const november=[[spring.id,'2024-11',2,10704],[summer.id,'2024-11',1,2344],[null,'2024-11',1,29]]
+ await assertReport(grouped,[[split.id,null,12345],[direct.id,spring.id,703],[unattributed.id,null,29]],november)
+ await h.command('gift.reverse',{giftId:split.id,reason:'Returned split check',reversedOn:'2025-02-01'},options)
+ await assertReport(grouped,[[split.id,null,0],[direct.id,spring.id,703],[unattributed.id,null,29]],
+  [...november,[spring.id,'2025-02',1,-10001],[summer.id,'2025-02',1,-2344]])
+ const springOnly=await save('Spring split amount',{through:'2024-11-30',filters:[
+  {field:'amount_cents',operator:'eq',value:10001},{field:'campaign_id',operator:'eq',value:spring.id},{field:'fund',operator:'eq',value:'Library'},
+ ]})
+ const springData=await assertReport(springOnly,[[split.id,spring.id,10001]],[[spring.id,'2024-11',1,10001]])
+ assert.deepEqual(JSON.parse(springData.rows[0].allocations).map(a=>[a.campaign_id,a.net_cents]),[[spring.id,10001]])
+ const summerOnly=await save('Summer reversal',{from:'2025-02-01',filters:[{field:'campaign_id',operator:'eq',value:summer.id}]})
+ const summerData=await assertReport(summerOnly,[[split.id,summer.id,-2344]],[[summer.id,'2025-02',1,-2344]])
+ assert.deepEqual(JSON.parse(summerData.rows[0].allocations).map(a=>[a.campaign_id,a.net_cents]),[[summer.id,-2344]])
+ await campaignSplitBrowser(h,{spring,summer,headers},process.env.COFFER_REPORT_BUILDER_BROWSER||'.cache/report-builder')
+}
+
 export async function reportBuilderJourney(){
  let document,expected,portable
  await run(async h=>{
@@ -139,5 +199,6 @@ export async function reportBuilderJourney(){
    }
   }
   await periodBalanceBrowser(h,{includedId,excludedId,giftId:gift.id,headers},process.env.COFFER_REPORT_BUILDER_BROWSER||'.cache/report-builder')
+  await campaignSplitJourney(h)
  })
 }
