@@ -1,0 +1,25 @@
+{
+  "giftField": {
+    "key": "fernleaf_crew",
+    "label": "Project crew",
+    "kind": "gift",
+    "type": "text",
+    "entry": "pick-one",
+    "choices": ["North Portland", "East Portland", "West Hills"]
+  },
+  "letterSettings": {
+    "organisation": "Fernleaf Field Services",
+    "timezone": "America/Los_Angeles",
+    "targetDays": 5,
+    "letterSubject": "Thank you for supporting Portland's shared green spaces",
+    "letterTemplate": "{{date}}\n\nDear {{donor_name}},\n\nThank you for your contribution of {{amount}} on {{gift_date}} to the community greening program coordinated by {{organization}}. Your support helps our crews plant and care for shared green spaces in Portland.\n\n{{goods_statement}}\n\nEIN {{ein}}"
+  },
+  "campaign": {
+    "slug": "neighborhood-greening",
+    "name": "Fernleaf Neighborhood Greening",
+    "description": "Help Fernleaf Field Services equip its three Portland crews to plant and care for school gardens and shared neighborhood green spaces.",
+    "fund": "Neighborhood Greening",
+    "goal": "5000.00",
+    "accentColor": "#245b3e"
+  }
+}

@@ -91,7 +91,8 @@
         "node --test --test-concurrency=1 tests/demo.test.mjs",
         "node --test tests/audit.test.mjs",
         "node --test tests/hosted-restore.test.mjs",
-        "node --test tests/portability-http.test.mjs"
+        "node --test tests/portability-http.test.mjs",
+        "node --test tests/fernleaf.test.mjs"
       ]
     },
     {

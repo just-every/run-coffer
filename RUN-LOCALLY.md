@@ -206,8 +206,8 @@ operations and ambiguous or linked state.
 Local export creates a private archive with an integrity receipt and explicit
 exclusions. Import validates the archive and restores into an empty destination.
 After import, run setup to establish the owner and local configuration. Auth,
-private settings and transient runtime state are excluded. Remote
-transfer is unsupported by the maintained references and fails visibly.
+private settings and transient runtime state are excluded. Use the [hosted backup command](docs/backup.md#back-up-and-restore-a-hosted-coffer)
+for a hosted Coffer. For seed source changes, see the [upgrade guide](docs/upgrade.md).
 
 Real deployment uses the owner-account procedure and its private credentials.
 `rer deploy --dry-run` validates and builds locally without a

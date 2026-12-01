@@ -56,37 +56,22 @@ Mistakes are corrected, not edited away: an owner or admin uses **Reverse this g
 - **Only the owner** backs up, restores and erases donors.
 - **Agent keys** read records and prepare letter batches and appeal audiences. A person must approve them; every approval records who prepared and who approved the exact content.
 
-Invite people in **More → Data & access → People and roles**: enter their email, choose **Member** or **Admin** and press **Send invitation**. A hosted Coffer emails them a one-use sign-in link that admits them with that role. Coffer on your computer sends no email; a **Sign in as** link appears next to the invited person instead. See [People and roles](https://run-coffer.com/docs/people).
+Invite people in **More → Data & access → People and roles**: enter their email, choose **Member** or **Admin** and press **Send invitation**. A hosted Coffer emails them a one-use sign-in link that admits them with that role. Coffer on your computer sends no email. Use **Sign in as** in the current browser or `rer dev --as person@example.com` for a private link in another browser profile. The **Team access** link on that page lets an owner or admin make an active member read-only. See [People and roles](https://run-coffer.com/docs/people).
 
 Create an agent key in **More → Data & access**. It is shown once and expires after 30 days. [docs/AGENT-COMMANDS.md](docs/AGENT-COMMANDS.md) lists every endpoint and command an agent can call.
 
 ## Upgrade an adapted copy
 
-[Upgrade an adapted Coffer installation](docs/upgrade.md) walks through a release merge, a local rehearsal with your own data, and recovery if the upgrade fails.
+[Upgrade an adapted Coffer installation](docs/upgrade.md) walks through a release merge, a local rehearsal with your own data, and recovery if the upgrade fails. The [Fernleaf example](examples/fernleaf/README.md) exercises this workflow with an adapted copy.
 
 ## Back up, restore and erase
 
-The owner can **Download backup** in **Data & access**, or export from the command line with the app stopped:
-
-```sh
-rer dev --stop
-rer export --output exports/coffer.rer
-```
-
-The backup holds donors, gifts, consent history, letters, appeals, approvals and the retained Stripe pages. Sign-in accounts, sessions, agent keys and mail settings are left out. Keep it private. To restore on another computer, run `npx -y @runeditrun/rer dev just-every/run-coffer` once to set up a fresh owner. Then, in that Coffer folder, stop it, move the downloaded backup in, make it private (browsers save downloads readable by other accounts, and `rer import` refuses them) and restore it:
-
-```sh
-rer dev --stop
-mkdir -p exports
-mv ~/Downloads/coffer.rer exports/coffer.rer
-chmod 600 exports/coffer.rer
-rer import --input exports/coffer.rer --yes
-rer dev
-```
-
-Restore only goes into an empty installation; a populated one is refused.
-
-For hosted Coffer, use the authenticated hosted backup and restore commands in [Back up, restore and erase](/docs/backup). `rer export` reads only the local installation; it does not back up hosted data.
+Use **More → Export donor records** to download CSVs for another
+application. The owner can **Download backup** under **Data & access** to
+take a restorable archive of the business records. Keep the source revision
+and branding separately. See [Back up, restore and erase](docs/backup.md) for
+local and hosted procedures, archive coverage, and how to reconnect people
+and integrations after restore.
 
 To honor an erasure request, the owner opens the donor, types `ERASE` and presses **Erase donor**. Their name, contact details, consent evidence, letter text, gift notes and the Stripe pages that mention them are removed, and a later move-in will not bring them back. Their gift amounts and dates stay as anonymous ledger lines because they are the charity's financial record. Afterwards save a fresh backup; when restoring an older backup, pass it as the later journal so the erased person does not come back: `rer import --input exports/older.rer --journal exports/after-erasure.rer --yes`.
 

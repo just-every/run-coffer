@@ -5,6 +5,6 @@
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Adopt v0.1.2 using the normal rer upgrade and retain existing configuration, customizations and the migration ledger. Apply pending migrations from earlier releases through rer.",
+  "agentUpdateInstructions": "Merge the exact v0.1.2 tag into your business branch. Follow docs/upgrade.md to rehearse the merge, preserve the existing configuration and migration ledger, and apply any pending local migrations with rer setup.",
   "previousVersion": "0.1.1"
 }

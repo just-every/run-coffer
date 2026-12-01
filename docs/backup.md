@@ -1,5 +1,18 @@
 Your donor records live in your own installation. Back them up regularly and keep each archive private.
 
+## Choose what to take with you
+
+| Need | Where to go |
+| --- | --- |
+| Recover the whole Coffer installation’s business records | **More → Data & access → Download backup** as the owner. For a hosted installation with many records or files, use the hosted command below. |
+| Use records in another application | **More → Export donor records** as an owner or admin. Choose a record type and clear filters for the full available selection. Download the constituents, gifts, pledges, recurring plans, consent, interactions, opportunities and tasks files you need. The files join on Coffer record IDs. Custom values are JSON in the `custom_fields` column where supported. |
+| Take installation access history with you | **More → Audit log → Download filtered CSV** as an owner or admin. Clear filters if you need the full available log. |
+
+Record exports reflect their current selection and withhold confidential staff
+notes, erased identities and credentials. Keep the archive as well if you
+need retained originals, files, history or the ability to restore Coffer.
+The `.rer` file is Coffer’s restore format. Use the CSVs for other applications.
+
 ## Download a local backup
 
 The owner opens **More → Data & access** and presses **Download backup**. Or, from the command line with Coffer stopped:
@@ -9,27 +22,51 @@ rer dev --stop
 rer export --output exports/coffer.rer
 ```
 
+If stopping reports a local lifecycle error, run `rer dev --stop --json` to
+check the result and clear a stale server entry. Confirm the local app has
+stopped before starting the backup.
+
 `rer export` reads the installation on this computer only. It does not connect to or back up a hosted Coffer.
 
-A backup holds donors, gifts, consent history, letters, appeals, approvals and the Stripe pages kept from each move-in. Sign-in accounts, sessions, agent keys, mail settings and installation access activity are left out. Donor-history audit events travel with the records. The destination keeps its own sign-in and access history; export that separately from **More → Audit log → Download filtered CSV**.
+The archive includes the fundraising ledger and histories, campaigns, custom
+field definitions and values, saved lists, portable settings, retained move-in
+originals, and referenced files. Its first line is a manifest with resource
+coverage and exclusions. Keep the archive private. Save the source Git revision
+and any business branding or assets separately.
+
+The destination keeps its own owner, sign-in accounts and access history.
+Re-invite staff and reapply Team access restrictions after restore. Reconfigure
+mail, Stripe, other integrations and new agent or API keys there. The archive
+does not transfer payment credentials or move recurring charges to a different
+processor account. See the tracked `src/coffer/archive-policy.mjs` for the
+technical exclusion policy.
 
 ## Restore a local backup
 
-1. Get the same Coffer version and start it once so it sets up a fresh owner ([Getting started](/docs/getting-started)).
+1. Check out the same source revision in a new directory, including any
+   business branding. Start it once to create a fresh owner and finish setup
+   ([Getting started](/docs/getting-started)). Use the destination’s sign-in
+   link and private configuration.
 2. In that Coffer folder, stop it, move the archive in, make it private and restore it:
 
 ```sh
 rer dev --stop
 mkdir -p exports
-mv ~/Downloads/coffer.rer exports/coffer.rer
-chmod 600 exports/coffer.rer
+install -m 600 ~/Downloads/coffer.rer exports/coffer.rer
 rer import --input exports/coffer.rer --yes
 rer dev
 ```
 
-Browsers save downloads so other accounts on the computer can read them. `chmod 600` makes the file yours alone, which `rer import` requires before it reads a backup. Change `~/Downloads` if your browser saves somewhere else. An archive made with `rer export` is already private.
+The copy has mode 0600, which `rer import` requires. Change `~/Downloads`
+if your browser saves elsewhere. An archive made with `rer export` is already
+private. On systems without `install`, copy into `exports/` and apply
+`chmod 600` before importing.
 
-A restore only goes into an empty installation; Coffer refuses to restore over records you already have.
+A destination with a fresh owner is empty. Sample donors, campaigns, custom
+fields or gifts can make it ineligible. After import, compare the donor and
+gift counts and total, open a known original or attachment, check the custom
+field values and letter settings, and export again from the restored copy.
+Keep the source backup until those checks pass.
 
 ## Back up and restore a hosted Coffer
 

@@ -4,7 +4,8 @@ Everyone signs in with their own account. What they can do depends on their role
 | --- | --- |
 | Owner | Everything an admin can, plus download backups, restore and erase a donor. |
 | Admin | Approve and export letters and appeals, reverse gifts, answer goods-or-services questions, move records in, change letter settings, manage agent keys, and download letter and audience files. |
-| Member | Add and edit donors, and record gifts, pledges and consent. |
+| Member | Add and edit donors, and record ordinary gifts, pledges and consent. An owner or admin defines custom fields and enters custom values. |
+| Read-only member | View ordinary constituents, gifts, pledges, tasks and opportunities and nonconfidential timelines. |
 | Agent key | Read records, and prepare letter batches and appeal audiences for a person to approve. |
 
 **More → Data & access** summarizes the roles and lists everyone with access.
@@ -17,9 +18,40 @@ Everyone signs in with their own account. What they can do depends on their role
 
 On a hosted Coffer, the person gets an email with a one-use sign-in link. Opening it signs them in with the role you chose; after that they sign in with that address from the sign-in page whenever they like. Invitations need the installation's mail settings ([Coffer deployment details](/docs/deployment#mail)).
 
-Coffer on your own computer sends no email. After you invite someone there, a **Sign in as** link appears next to their name: it signs this browser in as them, so you can see Coffer with their role. Open your `RER_OPEN` link again to come back as the owner.
+Coffer on your own computer sends no email. **Sign in as** appears for
+invited accounts and active members and switches the current browser to their
+account. Run
+`rer dev --as person@example.com` from the same checkout to get a private
+`RER_OPEN` link for an invited or active account. Open that link in a
+separate browser profile to keep the owner session. The in-app **Sign in as**
+link needs a browser that already has local access. If the CLI member launch
+fails its browser check, open the owner’s private link in a separate profile
+and use **Sign in as** from that profile. Run `rer dev` for a fresh owner
+link if you switched accounts in the owner’s browser.
 
 The person's role and status show in the list. The owner can invite members and admins; an admin can invite members.
+
+## Limit an existing member to read-only
+
+Once their account is active, an owner or admin opens **More → Data & access →
+People and roles → Team access**, chooses **Read-only** next to their name
+and saves. The restriction applies to their existing session. Choose
+**Native member access** to give that member their normal data-entry access.
+
+A normal invitation initially grants the native Member role. If someone
+should have read-only access from their first use of real records, keep them on a
+rehearsal installation with synthetic data until you can provision their
+working account with the required access. An
+existing read-only restriction is installation-specific. After restoring a
+backup, recreate it in the destination.
+
+Check with the member’s own session. With normal Member access, add a test
+constituent or gift in a rehearsal installation and confirm that settings
+changes, record exports and backups are refused. With read-only access, open
+an ordinary constituent and confirm the edit forms, confidential notes,
+attachments and exports are inaccessible. This role can see ordinary
+records across the installation, so it is suitable when someone can view
+the shared donor list.
 
 ## Agent keys
 
