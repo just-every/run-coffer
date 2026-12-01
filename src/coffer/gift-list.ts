@@ -19,19 +19,19 @@ export const LIVE_GIFT_LIMIT = 25
 /** The strip's figures are the ledger's rows for one campaign, or for one fund in one calendar year. */
 export type GiftScope = { campaign: string } | { fund: string; year: string } | null
 
-const COLUMNS = `SELECT g.id,g.donor_id,g.kind,g.received_on,g.amount_cents,g.method,g.reference,g.fund,g.goods,g.source,g.pledge_id,g.created_at,
+const GIFT_FIELDS = `g.id,g.donor_id,g.kind,g.received_on,g.amount_cents,g.method,g.reference,g.fund,g.goods,g.source,g.pledge_id,g.created_at,
  d.name AS donor_name,d.city,d.region,
- (SELECT b.status FROM cf_bank_checkouts b WHERE g.source='stripe' AND g.method='bank transfer' AND b.payment_intent_id=g.reference) AS bank_status,
  (SELECT r.id FROM cf_gifts r WHERE r.reverses=g.id) AS reversed_by,
  s.id AS plan_id,s.status AS plan_status,s.failed_attempts,s.recovered,
  (SELECT c.name FROM cf_campaign_gifts cg JOIN cf_campaigns c ON c.id=cg.campaign_id WHERE cg.gift_id=g.id) AS campaign,
  (SELECT COUNT(*) FROM cf_gift_allocations a WHERE a.gift_id=g.id) AS parts,
  (SELECT CASE WHEN a.printed_at IS NOT NULL THEN 'printed' ELSE COALESCE(NULLIF(a.delivery_status,'pending'),b.status) END FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id WHERE a.gift_id=g.id AND a.live=1) AS ack_status,
  (SELECT b.sent_on FROM cf_acks a JOIN cf_ack_batches b ON b.id=a.batch_id WHERE a.gift_id=g.id AND a.live=1) AS ack_sent_on,
- (SELECT a.batch_id FROM cf_acks a WHERE a.gift_id=g.id AND a.live=1) AS ack_batch
- FROM cf_gifts g JOIN cf_donors d ON d.id=g.donor_id
+ (SELECT a.batch_id FROM cf_acks a WHERE a.gift_id=g.id AND a.live=1) AS ack_batch`
+const GIFT_JOINS = `JOIN cf_donors d ON d.id=g.donor_id
  LEFT JOIN cf_subscription_gifts x ON x.gift_id=g.id LEFT JOIN cf_subscriptions s ON s.id=x.subscription_id
  WHERE g.kind='gift'`
+const COLUMNS = `SELECT ${GIFT_FIELDS} FROM cf_gifts g ${GIFT_JOINS}`
 const UNREVERSED = 'NOT EXISTS(SELECT 1 FROM cf_gifts r WHERE r.reverses=g.id)'
 /** A person must act: goods or services unanswered, a letter past its target, or a monthly card still failing. */
 const ATTENTION = `(${UNREVERSED} AND (g.goods='unknown' OR (${DUE} AND g.received_on<?) OR (s.failed_attempts>0 AND s.recovered=0)))`
@@ -79,7 +79,10 @@ export async function liveGiftFeed(c: Context) {
  const [s, [giftRows, checkoutRows, totalRows]] = await Promise.all([
   settings(c),
   c.db.batch<Row>([
-   c.db.prepare(`${COLUMNS} AND g.created_at>=? ORDER BY g.created_at DESC,g.id LIMIT ?`).bind(since, LIVE_GIFT_LIMIT),
+   c.db.prepare(`SELECT ${GIFT_FIELDS},g.goods_cents,g.net_cents,a.id AS ack_id,a.void_reason,
+    (SELECT b.status FROM cf_bank_checkouts b WHERE g.source='stripe' AND g.method='bank transfer' AND b.payment_intent_id=g.reference) AS bank_status
+    FROM cf_gift_balances g LEFT JOIN cf_acks a ON a.gift_id=g.id AND a.live=1
+    ${GIFT_JOINS} AND g.created_at>=? ORDER BY g.created_at DESC,g.id LIMIT ?`).bind(since, LIVE_GIFT_LIMIT),
    c.db.prepare(`SELECT i.id,i.name AS donor_name,i.amount_cents,COALESCE(f.fund,c.fund) AS fund,
     'bank transfer' AS method,b.observed_at AS created_at,b.status AS bank_status
     FROM cf_bank_checkouts b JOIN cf_giving_intents i ON i.id=b.intent_id

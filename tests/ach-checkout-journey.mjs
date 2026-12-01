@@ -56,58 +56,64 @@ export async function achCheckoutJourney(){
   assert.equal((await thanks()).status,409,'A mandate for another instrument cannot settle this quote')
   assert.equal((await history()).gifts.length,0)
   item.mandateMethod=null
+  let paid,gift,frozenReceipt
   await achLiveFeedBrowser(h,{
    bankDonor:v.name,
    // A charge can beat both the session and PaymentIntent notifications.
    settle:async()=>{await okay(await achEvent(h,item,'charge.succeeded'))},
+   checkSettlement:async()=>{
+    paid=await history()
+    gift=paid.gifts.find(g=>g.kind==='gift')
+    assert.ok(gift);assert.equal(paid.gifts.length,1);assert.equal(gift.amount_cents,10330);assert.equal(gift.method,'bank transfer');assert.equal(gift.reference,'pi_ach_'+item.n);assert.equal(gift.fund,'Reading')
+    assert.equal(paid.totals.lifetimeCents,10330);assert.equal((await progress()).raisedCents,10330)
+    assert.match(await wall(),/Book Circle<\/strong> · \$103\.30/)
+    assert.equal(paid.letters.length,1);assert.equal(paid.letters[0].amount_cents,10330)
+    const receipt=await h.get('/api/coffer/letters/'+paid.letters[0].batch_id)
+    assert.match(receipt.letters[0].body,/\$103\.30/);assert.match(receipt.letters[0].body,/No goods or services/)
+    frozenReceipt=receipt.letters[0].body
+    const file=await h.api('/api/coffer/donors/'+known.id+'/data-request',{requestedOn:'2026-09-15',method:'email'})
+    const capture=file.records.giving_intents.find(row=>row.id===v.requestId),bank=file.records.bank_checkouts.find(row=>row.intent_id===v.requestId)
+    assert.deepEqual([capture.payment_method,capture.requested_amount_cents,capture.fee_cover_cents,capture.amount_cents],['us_bank_account',10000,330,10330])
+    assert.deepEqual([bank.payment_intent_id,bank.payment_method_id,bank.mandate_id,bank.status],['pi_ach_'+item.n,'pm_ach_'+item.n,'mandate_ach_'+item.n,'succeeded'])
+    const fees=await h.get('/api/coffer/payments/fees')
+    assert.deepEqual(fees.totals,{gross_cents:10330,fee_cents:83,net_cents:10247})
+    for(const group of [fees.byFund,fees.byCampaign,fees.byForm])assert.deepEqual(group.map(r=>[r.gross_cents,r.fee_cents,r.net_cents]),[[10330,83,10247]])
+   },
    replay:async()=>{
     const eventId=randomUUID()
     for(const [type,id] of [['payment_intent.succeeded',eventId],['payment_intent.succeeded',eventId],['checkout.session.async_payment_succeeded',randomUUID()],['payment_intent.processing',randomUUID()],['charge.updated',randomUUID()]])await okay(await achEvent(h,item,type,id))
    },
+   returnPayment:async()=>{
+    assert.equal((await history()).gifts.length,1);assert.equal((await history()).letters.length,1)
+    item.status='processing'
+    assert.equal((await achEvent(h,item,'payment_intent.processing')).status,409,'A regressed provider state cannot replay settlement')
+    assert.equal((await history()).gifts.length,1)
+    item.status='succeeded'
+    // A failed first debit contributes no money, receipt or public recognition.
+    const failedDonor=await donor(h,'Failed Bank',{email:address('failed.bank')})
+    const failed=await start(values('Failed Bank'));assert.equal(failed.status,303,await failed.text())
+    const failure=[...edge.state.sessions.values()].at(-1);await okay(await achEvent(h,failure,'checkout.session.completed'))
+    failure.status='requires_payment_method'
+    await okay(await achEvent(h,failure,'payment_intent.payment_failed'))
+    await okay(await achEvent(h,failure,'checkout.session.async_payment_failed'))
+    const failedHistory=await h.get('/api/coffer/donors/'+failedDonor.id)
+    assert.deepEqual([failedHistory.gifts.length,failedHistory.letters.length,failedHistory.totals.lifetimeCents],[0,0,0])
+    assert.match(await (await h.request('/giving/thanks?session_id='+failure.session.id,{as:''})).text(),/Bank payment failed/)
+    // An interrupted create remains held; recovery is a signed independently read session.
+    edge.state.uncertain=true
+    const uncertainInput=values('Uncertain Bank'),uncertain=await start(uncertainInput)
+    assert.equal(uncertain.status,502)
+    const held=[...edge.state.sessions.values()].at(-1),beforeWrites=writes()
+    assert.equal((await start(uncertainInput)).status,409);assert.equal(writes(),beforeWrites)
+    await okay(await achEvent(h,held,'checkout.session.completed'))
+    assert.equal((await start(uncertainInput)).status,303);assert.equal(writes(),beforeWrites)
+    await achBrowser(h,edge,item,{campaign,known,stage:'settled'})
+    // Stripe's documented post-success insufficient_funds dispute is an R01 return.
+    item.returned=true
+    const returnId=randomUUID()
+    for(const id of [returnId,returnId,randomUUID()])await okay(await achEvent(h,item,'charge.dispute.created',id))
+   },
   })
-  const paid=await history(),gift=paid.gifts.find(g=>g.kind==='gift')
-  assert.ok(gift);assert.equal(paid.gifts.length,1);assert.equal(gift.amount_cents,10330);assert.equal(gift.method,'bank transfer');assert.equal(gift.reference,'pi_ach_'+item.n);assert.equal(gift.fund,'Reading')
-  assert.equal(paid.totals.lifetimeCents,10330);assert.equal((await progress()).raisedCents,10330)
-  assert.match(await wall(),/Book Circle<\/strong> · \$103\.30/)
-  assert.equal(paid.letters.length,1);assert.equal(paid.letters[0].amount_cents,10330)
-  const receipt=await h.get('/api/coffer/letters/'+paid.letters[0].batch_id)
-  assert.match(receipt.letters[0].body,/\$103\.30/);assert.match(receipt.letters[0].body,/No goods or services/)
-  const frozenReceipt=receipt.letters[0].body
-  const file=await h.api('/api/coffer/donors/'+known.id+'/data-request',{requestedOn:'2026-09-15',method:'email'})
-  const capture=file.records.giving_intents.find(row=>row.id===v.requestId),bank=file.records.bank_checkouts.find(row=>row.intent_id===v.requestId)
-  assert.deepEqual([capture.payment_method,capture.requested_amount_cents,capture.fee_cover_cents,capture.amount_cents],['us_bank_account',10000,330,10330])
-  assert.deepEqual([bank.payment_intent_id,bank.payment_method_id,bank.mandate_id,bank.status],['pi_ach_'+item.n,'pm_ach_'+item.n,'mandate_ach_'+item.n,'succeeded'])
-  const fees=await h.get('/api/coffer/payments/fees')
-  assert.deepEqual(fees.totals,{gross_cents:10330,fee_cents:83,net_cents:10247})
-  for(const group of [fees.byFund,fees.byCampaign,fees.byForm])assert.deepEqual(group.map(r=>[r.gross_cents,r.fee_cents,r.net_cents]),[[10330,83,10247]])
-  assert.equal((await history()).gifts.length,1);assert.equal((await history()).letters.length,1)
-  item.status='processing'
-  assert.equal((await achEvent(h,item,'payment_intent.processing')).status,409,'A regressed provider state cannot replay settlement')
-  assert.equal((await history()).gifts.length,1)
-  item.status='succeeded'
-  // A failed first debit contributes no money, receipt or public recognition.
-  const failedDonor=await donor(h,'Failed Bank',{email:address('failed.bank')})
-  const failed=await start(values('Failed Bank'));assert.equal(failed.status,303,await failed.text())
-  const failure=[...edge.state.sessions.values()].at(-1);await okay(await achEvent(h,failure,'checkout.session.completed'))
-  failure.status='requires_payment_method'
-  await okay(await achEvent(h,failure,'payment_intent.payment_failed'))
-  await okay(await achEvent(h,failure,'checkout.session.async_payment_failed'))
-  const failedHistory=await h.get('/api/coffer/donors/'+failedDonor.id)
-  assert.deepEqual([failedHistory.gifts.length,failedHistory.letters.length,failedHistory.totals.lifetimeCents],[0,0,0])
-  assert.match(await (await h.request('/giving/thanks?session_id='+failure.session.id,{as:''})).text(),/Bank payment failed/)
-  // An interrupted create remains held; recovery is a signed independently read session.
-  edge.state.uncertain=true
-  const uncertainInput=values('Uncertain Bank'),uncertain=await start(uncertainInput)
-  assert.equal(uncertain.status,502)
-  const held=[...edge.state.sessions.values()].at(-1),beforeWrites=writes()
-  assert.equal((await start(uncertainInput)).status,409);assert.equal(writes(),beforeWrites)
-  await okay(await achEvent(h,held,'checkout.session.completed'))
-  assert.equal((await start(uncertainInput)).status,303);assert.equal(writes(),beforeWrites)
-  await achBrowser(h,edge,item,{campaign,known,stage:'settled'})
-  // Stripe's documented post-success insufficient_funds dispute is an R01 return.
-  item.returned=true
-  const returnId=randomUUID()
-  for(const id of [returnId,returnId,randomUUID()])await okay(await achEvent(h,item,'charge.dispute.created',id))
   const returned=await history()
   assert.equal(returned.gifts.filter(g=>g.kind==='gift').length,1);assert.equal(returned.gifts.filter(g=>g.kind==='reversal').length,1)
   assert.equal(returned.gifts.find(g=>g.kind==='reversal').amount_cents,-10330)
@@ -159,6 +165,10 @@ export async function achCheckoutJourney(){
   // Restore preserves the returned authorization, reversal, one task and frozen receipt.
   const saved=await archive(h)
   await run(async fresh=>{
+   const separateFeed=await fresh.get('/app/gifts/live?snapshot=1')
+   assert.match(separateFeed.summary,/\$0\.00<\/strong> received across 0 gifts/)
+   assert.doesNotMatch(separateFeed.activity,/Bank Giver|Appeal Night Check/)
+   assert.equal((await fresh.request('/app/gifts/live?snapshot=1',{as:h.owner})).status,303)
    await restore(fresh,saved)
    const restored=await fresh.get('/api/coffer/donors/'+known.id)
    assert.equal(restored.gifts.length,2);assert.equal(restored.gifts.find(g=>g.kind==='gift').method,'bank transfer')
@@ -183,7 +193,10 @@ export async function achCheckoutJourney(){
   const erased=await donor(h,'Erased Pending',{email:address('erased.pending')})
   assert.equal((await start(values('Erased Pending'))).status,303)
   const pendingErased=[...edge.state.sessions.values()].at(-1)
+  await okay(await achEvent(h,pendingErased,'payment_intent.processing'))
+  assert.match((await h.get('/app/gifts/live?snapshot=1')).activity,/Erased Pending/)
   const erasedResult=await h.command('donor.erase',{donorId:erased.id,confirm:'ERASE'})
+  assert.doesNotMatch((await h.get('/app/gifts/live?snapshot=1')).activity,/Erased Pending/)
   pendingErased.status='succeeded'
   assert.equal((await achEvent(h,pendingErased,'payment_intent.succeeded')).status,409)
   assert.equal((await h.get('/api/coffer/donors/'+erasedResult.donorId)).gifts.length,0)

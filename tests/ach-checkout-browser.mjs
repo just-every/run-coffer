@@ -3,7 +3,7 @@ import {mkdir} from 'node:fs/promises'
 import {expect} from '@playwright/test'
 import {withBrowserWorker} from './browser-worker.mjs'
 
-export async function achLiveFeedBrowser(h, { bankDonor, settle, replay }) {
+export async function achLiveFeedBrowser(h, { bankDonor, settle, checkSettlement, replay, returnPayment }) {
  const path = '/app/gifts/live'
  const signedOut = await h.request(path+'?snapshot=1',{as:''})
  assert.equal(signedOut.status,303)
@@ -44,11 +44,17 @@ export async function achLiveFeedBrowser(h, { bankDonor, settle, replay }) {
   await expect(bank).toContainText('Bank payment settled',{timeout:15000})
   await expect(bank.getByRole('link',{name:'Linked letter'})).toBeVisible({timeout:15000})
   await expect(total).toHaveText('$353.30 received across 2 gifts')
+  await checkSettlement()
   await replay()
   await page.waitForResponse(response => response.url()===origin+path+'?snapshot=1' && response.ok())
   await expect(bank).toHaveCount(1)
   await expect(total).toHaveText('$353.30 received across 2 gifts')
   await page.setViewportSize({width:390,height:844})
+  await returnPayment()
+  await expect(bank).toContainText('Bank payment returned',{timeout:15000})
+  await expect(bank.getByRole('link',{name:'Receipt voided'})).toBeVisible()
+  await expect(bank.getByRole('cell',{name:'$0.00 (originally $103.30)'})).toBeVisible()
+  await expect(total).toHaveText('$250.00 received across 1 gift')
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await page.getByRole('button',{name:'Pause live updates'}).click()
   await expect(page.getByRole('status')).toHaveText('Live updates paused.')

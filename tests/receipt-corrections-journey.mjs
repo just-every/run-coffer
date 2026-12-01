@@ -63,6 +63,11 @@ export async function receiptCorrectionsJourney() {
   await event(h,'evt_refund_receipt-original','refund.created','re_receipt-original')
   assert.ok((await detail(h,original.batch.id)).letters[0].void_reason)
   assert.ok((await detail(h,annual.id)).letters[0].void_reason,'A refund invalidates every statement containing that gift')
+  const feed=()=>h.get('/app/gifts/live?snapshot=1')
+  const refundedFeed=await feed()
+  assert.match(refundedFeed.summary,/\$175\.00<\/strong> received across 1 gift/)
+  assert.match(refundedFeed.activity,/\$175\.00 .*\(originally \$350\.00\)/)
+  assert.match(refundedFeed.activity,/Receipt voided/)
   await h.command('ack.send',{batchId:annual.id,version:2},{status:409})
   await h.command('ack.export',{batchId:annual.id,version:2},{status:409})
   const invitation=await h.request('/app/people/invite',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},raw:new URLSearchParams({email:'receipt-clerk@example.test',role:'member',displayName:'Receipt clerk'}).toString()})
@@ -74,6 +79,10 @@ export async function receiptCorrectionsJourney() {
   const member={cookie:confirmed.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ')}
   await h.command('ack.correct',{letterId:old.id},{as:member.cookie,status:403})
   const replacement=await h.command('ack.correct',{letterId:old.id})
+  const correctedFeed=await feed()
+  assert.match(correctedFeed.activity,/Awaiting approval/)
+  assert.ok(correctedFeed.activity.includes(`href="/app/letters/${replacement.id}"`))
+  assert.ok(!correctedFeed.activity.includes(`href="/app/letters/${original.batch.id}"`))
   const correctedBatch=await detail(h,replacement.id)
   assert.deepEqual(correctedBatch.mergeReview.map(r=>({donorId:r.donorId,fields:r.fields})),[{donorId:person.id,fields:['custom.correction_note']}])
   let corrected=correctedBatch.letters[0]

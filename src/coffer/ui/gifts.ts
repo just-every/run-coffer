@@ -35,8 +35,23 @@ function liveGiftStatus(g: Row) {
  if (g.bank_status === 'failed') return chip('Bank payment failed', 'alarm')
  if (g.bank_status === 'returned') return chip('Bank payment returned', 'alarm')
  if (g.reversed_by) return chip('Reversed')
+ if (g.net_cents < g.amount_cents) return chip('Adjusted', 'warn')
  if (g.bank_status === 'succeeded') return g.kind === 'gift' ? chip('Bank payment settled', 'ok') : chip('Recording settled payment', 'warn')
  return giftStatus(g, false)
+}
+
+function liveGiftReceipt(g: Row, thresholdCents: number) {
+ if (g.kind !== 'gift') return '<span class="muted">No receipt</span>'
+ if (g.void_reason) return `<a href="/app/letters/${e(g.ack_batch)}">${chip('Receipt voided', 'alarm')}</a>`
+ const ack = g.acknowledgment
+ if (ack?.letter_id && ack.letter_id !== g.ack_id && g.ack_id) {
+  return giftLetter({ ...g, acknowledgment: null }, thresholdCents, null)
+ }
+ if (ack?.link && !ack.link.href) {
+  const href = `/app/donors/${encodeURIComponent(g.donor_id)}#timeline`
+  return giftLetter({ ...g, acknowledgment: { ...ack, link: { ...ack.link, href } } }, thresholdCents, null)
+ }
+ return giftLetter(g, thresholdCents, null)
 }
 
 export async function liveGiftsSnapshot(c: Context) {
@@ -45,10 +60,12 @@ export async function liveGiftsSnapshot(c: Context) {
  const entries = rows.map(g => {
   const recorded = g.kind === 'gift'
   const name = recorded ? `<a href="/app/gifts?gift=${encodeURIComponent(g.id)}#donor">${e(g.donor_name)}</a>` : e(g.donor_name)
-  const receipt = recorded ? giftLetter(g, s.threshold_cents, null) : '<span class="muted">No receipt</span>'
+  const amount = recorded && g.net_cents !== g.amount_cents
+   ? `${money(g.net_cents)} <small class="muted">(originally ${money(g.amount_cents)})</small>`
+   : money(g.amount_cents)
   return `<tr><td class="lead">${name}</td><td data-label="Activity">${e(moment(g.created_at, s.timezone))}</td>
-   <td data-label="Fund">${g.parts ? `Split · ${g.parts} parts` : e(g.fund)}</td><td data-label="Amount">${money(g.amount_cents)}</td>
-   <td data-label="Paid by">${e(paidBy(g))}</td><td data-label="Status">${liveGiftStatus(g)}</td><td data-label="Receipt">${receipt}</td></tr>`
+   <td data-label="Fund">${g.parts ? `Split · ${g.parts} parts` : e(g.fund)}</td><td data-label="Amount">${amount}</td>
+   <td data-label="Paid by">${e(paidBy(g))}</td><td data-label="Status">${liveGiftStatus(g)}</td><td data-label="Receipt">${liveGiftReceipt(g, s.threshold_cents)}</td></tr>`
  }).join('')
  const activity = entries ? `<table class="stack" aria-label="Latest gift activity"><thead><tr><th scope="col">Donor</th><th scope="col">Activity</th><th scope="col">Fund</th><th scope="col">Amount</th><th scope="col">Paid by</th><th scope="col">Status</th><th scope="col">Receipt</th></tr></thead><tbody>${entries}</tbody></table>` : empty('No recent gift activity.')
  return { summary, activity }
@@ -58,7 +75,7 @@ export async function liveGiftsPage(c: Context) {
  const { summary, activity } = await liveGiftsSnapshot(c)
  return `<p><a href="/app/gifts">Back to Gifts</a></p>
   <section class="card" aria-labelledby="live-gifts-heading">
-   <h2 id="live-gifts-heading">Last 24 hours</h2>
+   <h2 id="live-gifts-heading">Gifts recorded in the last 24 hours</h2>
    <p id="live-gifts-total" aria-live="polite">${summary}</p>
    <p class="muted">Totals reflect recorded gifts after refunds and reversals. Pending bank payments stay outside the total. The feed shows up to ${LIVE_GIFT_LIMIT} recent entries.</p>
    <button type="button" id="live-gifts-toggle" hidden>Pause live updates</button>
