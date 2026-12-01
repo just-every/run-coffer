@@ -1,9 +1,21 @@
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
-import {run, donor, reviewed} from './harness.mjs'
+import {archive, donor, restore, reviewed, run} from './harness.mjs'
 import {form, recognitionEdges, giveRecognition} from './recognition-edge.mjs'
 
 const csv=(name,rows)=>({name,base64:Buffer.from(rows.map(r=>r.join(',')).join('\r\n')).toString('base64')})
+
+async function importHistoricalGift(h) {
+ const input={source:'bloomerang',noGoodsOrServices:true,files:[
+  csv('constituents.csv',[['Account Number','Name'],['synthetic-coffer-309','synthetic-coffer-309']]),
+  csv('gifts.csv',[['Transaction Number','Account Number','Gift Type','Gift Date','Amount','Payment Method'],['synthetic-coffer-310','synthetic-coffer-309','Donation','2025-10-01','1500','Check']]),
+ ]}
+ const preview=await h.api('/api/coffer/move-in/preview',input)
+ assert.equal(preview.canApply,true,JSON.stringify(preview.diagnostics))
+ let imported=await h.api('/api/coffer/move-in/apply',{id:preview.id,fingerprint:preview.fingerprint,acknowledged:'no'})
+ while(imported.state==='applying')imported=await h.api('/api/coffer/move-in/continue',{id:preview.id})
+ assert.equal(imported.state,'completed')
+}
 
 /** Real HTTP writes/reads; only Stripe, mail and the team webhook are faked. */
 export async function giftRulesJourney() {
@@ -37,15 +49,7 @@ export async function giftRulesJourney() {
   assert.ok(task.reason.includes(fired.due_at),'The ordinary call task exposes its exact deadline')
   assert.equal((await h.request('/giving/thanks?session_id='+given.sessionId)).status,200)
   assert.equal((await state()).firings.length,2,'Return-page replay creates no duplicate action')
-  const input={source:'bloomerang',noGoodsOrServices:true,files:[
-   csv('constituents.csv',[['Account Number','Name'],['synthetic-coffer-309','synthetic-coffer-309']]),
-   csv('gifts.csv',[['Transaction Number','Account Number','Gift Type','Gift Date','Amount','Payment Method'],['synthetic-coffer-310','synthetic-coffer-309','Donation','2025-10-01','1500','Check']]),
-  ]}
-  const preview=await h.api('/api/coffer/move-in/preview',input)
-  assert.equal(preview.canApply,true,JSON.stringify(preview.diagnostics))
-  let imported=await h.api('/api/coffer/move-in/apply',{id:preview.id,fingerprint:preview.fingerprint,acknowledged:'no'})
-  while(imported.state==='applying')imported=await h.api('/api/coffer/move-in/continue',{id:preview.id})
-  assert.equal(imported.state,'completed')
+  await importHistoricalGift(h)
   assert.equal((await state()).firings.length,2,'STEW-005: imported historical gifts do not fire')
   assert.equal((await state()).tags.length,1,'Imported first gifts do not add tags')
   // A later gift is below the threshold and is no longer the donor’s first.
@@ -162,12 +166,17 @@ export async function firstGiftWelcomeJourney() {
   assert.equal(firing.action,'first_call')
   assert.equal(firing.task_id,task.id)
   assert.equal(firing.gift_id,task.gift_id)
+  const history=await h.get('/api/coffer/donors/'+first.id)
+  const gift=history.gifts.find(g=>g.id===task.gift_id)
+  assert.equal(Date.parse(firing.due_at)-Date.parse(gift.created_at),48*3600000)
+  assert.ok(task.reason.includes(firing.due_at),'The manager’s task shows the exact deadline')
   const callList=await h.request('/app/calls',{as:manager.cookie})
   assert.equal(callList.status,200)
   const html=await callList.text()
   assert.match(html,/Synthetic First Welcome/)
   assert.match(html,/First-gift welcome call \(stewardship\)/)
   assert.match(html,/Not an ask/)
+  assert.ok(html.includes('First gift: $250.00.')&&html.includes(firing.due_at))
   const others=await h.get('/api/coffer/tasks?owner='+owner)
   assert.equal(others.tasks.length,0)
 
@@ -183,6 +192,12 @@ export async function firstGiftWelcomeJourney() {
   await consent(withdrawn,'granted')
   await record(withdrawn.id)
   assert.deepEqual((await tasks()).map(t=>t.id),[task.id],'Restoring consent does not make the next gift first')
+
+  await importHistoricalGift(h)
+  assert.deepEqual((await tasks()).map(t=>t.id),[task.id],'Historical imports never create welcome calls')
+  const [imported]=(await h.get('/api/coffer/donors?q=synthetic-coffer-309')).donors
+  await record(imported.id)
+  assert.deepEqual((await tasks()).map(t=>t.id),[task.id],'A prior imported gift still counts as giving history')
   assert.equal((await state()).firings.length,1)
 
   const stockDonor=await donor(h,'Synthetic First Stock Welcome')
@@ -192,5 +207,16 @@ export async function firstGiftWelcomeJourney() {
   assert.equal(stockTasks.length,1,'A cash gift after a stock gift creates no new welcome call')
   assert.equal(stockTasks[0].owner_id,owner,'An unassigned donor falls back to the owner')
   assert.equal((await state()).firings.find(f=>f.task_id===stockTasks[0].id).gift_id,stock.id)
+
+  const backup=await archive(h,{maxParts:20})
+  const ruleTables=new Set(['cf_gift_rules','cf_gift_rule_versions','cf_gift_rule_arrivals','cf_gift_rule_firings','cf_call_tasks'])
+  const ruleRows=lines=>lines.filter(line=>line.kind==='part').flatMap(part=>part.items).filter(item=>ruleTables.has(item.table))
+  assert.deepEqual(new Set(ruleRows(backup).map(row=>row.table)),ruleTables)
+  await run(async fresh=>{
+   assert.deepEqual((await fresh.get('/api/coffer/gift-rules')).rules,[],'Another installation has its own rule configuration')
+   assert.deepEqual((await fresh.get('/api/coffer/tasks')).tasks,[])
+   await restore(fresh,backup)
+   assert.deepEqual(ruleRows(await archive(fresh,{maxParts:20})),ruleRows(backup),'All fields of the welcome rule, its claims and tasks survive archive and restore')
+  })
  },{bindings:{STRIPE_SECRET_KEY:'synthetic-welcome-stripe'},outbound:edge.outbound})
 }

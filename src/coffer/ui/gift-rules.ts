@@ -23,7 +23,7 @@ export async function giftRulesPage(c: Context) {
  const state = await giftRulesState(c), canManage = manager(c.actor)
  const rows = state.rules.map(rule => {
   const summary = rule.kind === 'amount_call' ? `${money(rule.minimum_cents)} or more creates a thank-you call for ${state.owners.find(o => o.id === rule.owner_id)?.name ?? 'unavailable staff'}, due within 48 hours of arrival.`
-   : rule.kind === 'first_call' ? 'An active donor’s first recorded gift creates a stewardship call for their relationship manager, due within 48 hours of arrival. Withdrawn phone consent skips the call. Only one welcome call rule can be published at a time.'
+   : rule.kind === 'first_call' ? 'An active donor’s first recorded gift creates a stewardship call due within 48 hours of arrival. It goes to the current portfolio manager, then the opportunity owner, then the installation owner. Withdrawn phone consent skips the call. Only one welcome call rule can be published at a time.'
    : rule.kind === 'first_tag' ? `The donor’s first recorded gift adds “${rule.tag}”.` : `A gift to ${rule.fund} notifies the installation’s configured Slack channel through its incoming webhook.`
   return `<li><h3>${e(rule.name)}</h3><p>${chip(rule.published_at ? 'Published' : 'Unpublished', rule.published_at ? 'ok' : '')} · Version ${e(rule.version)}</p><p>${e(summary)}</p>
    ${canManage ? `<details class="edit"><summary>Edit rule</summary>${editor(rule, state.owners)}</details>${rule.published_at

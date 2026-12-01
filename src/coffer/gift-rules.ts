@@ -1,7 +1,7 @@
 import type { Bindings } from '../auth.server'
 import { requireRole } from './auth'
 import { all, choice, commit, event, fail, guard, id, integer, newId, one, sql, text, today, type Context, type Row, type Stmt } from './db'
-import { amount } from './money'
+import { amount, usd } from './money'
 import { routingOwnerQuery } from './relationship-owner'
 import { settings } from './settings'
 import { phoneNotWithdrawn } from './solicitation-tasks'
@@ -71,16 +71,18 @@ export async function giftRulesCommand(c: Context, command: string, p: Row): Pro
 
 /** Row order within each ledger preserves recording order even for batched
  * gifts. Across ledgers use the recorded instant, with monetary gifts first on a tie. */
-function welcomeCall(c: Context, gift: Row, rule: Row, taskId: string, dueOn: string, owns: string, token: string): Stmt {
+function welcomeCall(c: Context, gift: Row, rule: Row, taskId: string, dueAt: string, timezone: string, owns: string, token: string): Stmt {
+ const contribution = gift.kind === 'gift' ? `First gift: ${usd(gift.amount_cents)}.` : 'First gift: stock.'
+ const reason = `First-gift welcome call (stewardship). ${contribution} Call deadline: ${dueAt}`
  return sql(`INSERT INTO cf_call_tasks(id,donor_id,source_key,source_kind,reason,amount_cents,owner_id,due_on,created_at,is_ask,gift_id)
-  SELECT ?,?,?,'gift','First-gift welcome call (stewardship).',0,owner.id,?,?,0,?
+  SELECT ?,?,?,'gift',?,0,owner.id,?,?,0,?
   FROM (${routingOwnerQuery}) owner
   WHERE ${owns} AND ${publishedVersion} AND ${phoneNotWithdrawn}
   AND NOT EXISTS(SELECT 1 FROM cf_gifts prior WHERE prior.donor_id=? AND prior.kind='gift'
    AND CASE WHEN ?='gift' THEN prior.rowid<(SELECT rowid FROM cf_gifts WHERE id=?) ELSE prior.created_at<=? END)
   AND NOT EXISTS(SELECT 1 FROM cf_in_kind_gifts prior WHERE prior.donor_id=?
    AND CASE WHEN ?='in_kind' THEN prior.rowid<(SELECT rowid FROM cf_in_kind_gifts WHERE id=?) ELSE prior.created_at<? END)
-  ON CONFLICT(source_key) DO NOTHING`, taskId, gift.donor_id, `gift-rule:welcome:${gift.donor_id}`, dueOn, c.now,
+  ON CONFLICT(source_key) DO NOTHING`, taskId, gift.donor_id, `gift-rule:welcome:${gift.donor_id}`, reason, today(timezone, new Date(dueAt)), c.now,
   gift.kind === 'gift' ? gift.id : null, gift.donor_id, gift.donor_id, gift.id, token, rule.id, rule.version, gift.donor_id,
   gift.donor_id, gift.kind, gift.id, gift.created_at, gift.donor_id, gift.kind, gift.id, gift.created_at)
 }
@@ -102,10 +104,13 @@ export async function runGiftRules(env: GiftRulesEnv, giftId: string): Promise<v
   all(c, 'SELECT fund FROM cf_gift_allocations WHERE gift_id=?', gift.id),
  ])
  const token = newId(), owns = 'EXISTS(SELECT 1 FROM cf_gift_rule_arrivals WHERE gift_id=? AND token=?)'
- const writes: Stmt[] = [guard(`EXISTS(SELECT 1 FROM cf_contribution_ledger g JOIN cf_donors d ON d.id=g.donor_id
+ // The gift was already committed. A concurrent donor or gift change can
+ // prevent rule actions without reporting the recorded gift as a failed write.
+ const writes: Stmt[] = [sql(`INSERT OR IGNORE INTO cf_gift_rule_arrivals
+  SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM cf_contribution_ledger g JOIN cf_donors d ON d.id=g.donor_id
   WHERE g.id=? AND d.id=? AND d.erased_at IS NULL AND d.constituent_status='active'
   AND NOT EXISTS(SELECT 1 FROM cf_donor_merges WHERE donor_id=d.id)) AND NOT EXISTS(SELECT 1 FROM cf_gifts WHERE reverses=?)`,
-  'GIFT_CHANGED', 'The gift or donor changed during rule processing.', gift.id, gift.donor_id, gift.id), sql('INSERT OR IGNORE INTO cf_gift_rule_arrivals VALUES(?,?,?)', gift.id, token, c.now)]
+  gift.id, token, c.now, gift.id, gift.donor_id, gift.id)]
  const notices: Row[] = []
  for (const rule of rules) {
   if (rule.kind === 'amount_call' && gift.rule_amount_cents < rule.minimum_cents) continue
@@ -116,7 +121,7 @@ export async function runGiftRules(env: GiftRulesEnv, giftId: string): Promise<v
   const taskId = rule.kind === 'amount_call' || rule.kind === 'first_call' ? newId() : null
   const dueAt = new Date(Date.parse(gift.created_at) + 48 * 3600000).toISOString()
   if (rule.kind === 'first_call') {
-   writes.push(welcomeCall(c, gift, rule, taskId!, today(s.timezone, new Date(dueAt)), owns, token))
+   writes.push(welcomeCall(c, gift, rule, taskId!, dueAt, s.timezone, owns, token))
    ruleOwns += ' AND EXISTS(SELECT 1 FROM cf_call_tasks WHERE id=?)'
    ruleParams.push(taskId!)
   } else {
