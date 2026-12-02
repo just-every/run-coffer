@@ -1,10 +1,10 @@
 {
-  "version": "0.1.2",
-  "date": "2026-11-30",
-  "publicReleaseNotes": "Release carries the site bundle.\n\n- Newly issued public API keys expire 30 days after issuance, measured by the database clock.\n- The hosted demo deploys when a release is published.\n\n### Upgrade\n\nNo database migrations are added in this release.",
+  "version": "0.1.3",
+  "date": "2026-12-01",
+  "publicReleaseNotes": "Use the setup name in browser titles and staff adjustment emails. Long names wrap in the signed-in navigation.",
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Adopt v0.1.2 using the normal rer upgrade and retain existing configuration, customizations and the migration ledger. Apply pending migrations from earlier releases through rer.",
-  "previousVersion": "0.1.1"
+  "agentUpdateInstructions": "Preserve src/branding.json when updating to the tagged source, then rebuild. No database migrations are required.",
+  "previousVersion": "0.1.2"
 }

@@ -132,7 +132,7 @@ export async function paymentAdjustmentsJourney() {
   assert.equal(completed.notices.length,3,'Refund, dispute and win each notify the relationship manager exactly once')
   assert.ok(completed.notices.every(n=>n.owner_id===manager.id&&n.status==='submitted'))
   assert.equal(new Set(completed.notices.map(n=>n.entry_id)).size,3)
-  const notice=messages.find(m=>m.personalizations[0].to[0].email===manager.email&&m.subject==='Coffer: Stripe gift adjustment')
+  const notice=messages.find(m=>m.personalizations[0].to[0].email===manager.email&&m.subject.endsWith(': Stripe gift adjustment'))
   assert.ok(notice.content.some(c=>c.value.includes('/app/donors/'+half.donor.id)||c.value.includes('/app/donors/'+contested.donor.id)),'Manager notices link to a donor record the existing staff role can open')
   assert.equal(messages.filter(m=>m.personalizations[0].to[0].email===manager.email).length,4,'One invitation and three payment notices reach the selected manager')
   const lines=(await h.get('/api/coffer/payments/fees')).lines
