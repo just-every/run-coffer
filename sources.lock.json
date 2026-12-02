@@ -2815,7 +2815,7 @@
       "executable": false
     },
     "scripts/move-in-lgl.mjs": {
-      "sha256": "7478811099a016d90ec3fc784ee758f9f896fb9d38bd3569b960a10c2151d6ad",
+      "sha256": "e1342230a814836326ebf996483296a6fcba7c54b2eca347b033fb06e238b8e0",
       "executable": false
     },
     "scripts/operations-config.mjs": {
@@ -7991,7 +7991,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "79a28efa4f7e75ea697f2cdce77c6cde68a3ceef856ffa75251ad43522dfe2fe",
+      "sha256": "6692c36e3c1741af0b490f06ffd4bedeeb9ecddd434d2fdd9744d9413c278a6f",
       "executable": false
     },
     "tests/names-browser.mjs": {

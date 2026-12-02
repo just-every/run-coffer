@@ -469,3 +469,14 @@ test('MOVE-001: the LGL agent sends private input only over HTTPS or loopback HT
   else assert.deepEqual(JSON.parse(result.stdout), {url: base + '/api/coffer/move-in/preview', method: 'POST'})
  }
 })
+
+test('MOVE-001: a malformed session file cannot appear in LGL agent diagnostics', async () => {
+ const { spawnSync } = await import('node:child_process')
+ // A public, multiline file stands in for malformed private input. No valid credentials are used.
+ const result = spawnSync(process.execPath, ['scripts/move-in-lgl.mjs', 'http://127.0.0.1:1', 'package.json',
+  'tests/fixtures/move-in/lgl-comprehensive/harbor-learning-collective.zip'], { encoding: 'utf8' })
+ assert.equal(result.status, 1)
+ assert.equal(result.stdout, '')
+ assert.ok(result.stderr.trim())
+ assert.ok(!result.stderr.includes('@nonprofit/coffer'))
+})

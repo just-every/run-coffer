@@ -16,6 +16,8 @@ async function run([base, sessionFile, zip, id, fingerprint, acceptedReason, ...
  if (url.protocol !== 'https:' && !localHttp) throw Error('Use HTTPS for a remote Coffer origin.')
  const origin = url.origin
  const cookie = (await readFile(sessionFile, 'utf8')).trim()
+ // Fetch may include invalid header values in its error message.
+ if (!/^[\x20-\x7e]+$/.test(cookie)) throw Error('The private session file must contain one ASCII Cookie header value.')
  const deadline = Date.now() + 180_000
  async function call(action, input) {
   const remaining = deadline - Date.now()
