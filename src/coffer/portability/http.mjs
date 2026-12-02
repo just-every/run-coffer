@@ -20,6 +20,53 @@ async function uploadSchema(db) {
 }
 const json=(value,status=200)=>Response.json(value,{status,headers:{'cache-control':'no-store'}});
 
+// The browser download has no resume step. Release its snapshot after the
+// stream finishes, fails, or is cancelled. The resumable API owns its jobs.
+export async function downloadOneShotBackup(exporter, actor) {
+  const id = await exporter.create(actor);
+  let reader, cleanup;
+  let cancelled = false;
+  const release = cancelSource => cleanup ??= (async () => {
+    try { await cancelSource?.(); }
+    finally {
+      reader?.releaseLock();
+      await exporter.abort(id);
+    }
+  })();
+  const fail = async error => {
+    try { await release(); }
+    catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'Backup failed and its snapshot could not be released.');
+    }
+    throw error;
+  };
+  try {
+    let state = await exporter.advance(id, {maxParts: 1});
+    while (state.phase !== 'complete') {
+      state = await exporter.advance(id, {expectedPart: state.completed, maxParts: 1});
+    }
+    reader = (await exporter.download(id)).getReader();
+  } catch (error) {
+    return fail(error);
+  }
+  return new ReadableStream({
+    async pull(controller) {
+      const {done, value} = await reader.read().catch(fail);
+      if (cancelled) return;
+      if (!done) {
+        controller.enqueue(value);
+        return;
+      }
+      await release();
+      if (!cancelled) controller.close();
+    },
+    cancel(reason) {
+      cancelled = true;
+      return release(() => reader.cancel(reason));
+    },
+  });
+}
+
 /** Keep the pinned archive verifier and atomic importer; own hosted transport. */
 export async function createPortabilityHandler({db,buckets,policy,appOrigin,basePath='/api/portability',authorize,maxBodyBytes=MAX_LINE_BYTES}) {
   insist(typeof authorize==='function' && new URL(appOrigin).origin===appOrigin,'invalid_handler_configuration');

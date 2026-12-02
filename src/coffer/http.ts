@@ -142,7 +142,7 @@ import { majorGiftsPage } from './ui/major-gifts'
 import type { Bindings } from '../auth.server'
 import { runtimeBindings } from '../auth.server'
 import { createPortability } from '@runeditrun/rer/modules/portability'
-import { createPortabilityHandler } from './portability/http.mjs'
+import { createPortabilityHandler, downloadOneShotBackup } from './portability/http.mjs'
 import policy from './archive-policy.mjs'
 import { identity, manager, originGuard, person, requireRole, type Actor, type Authority } from './auth'
 import { all, commit, CofferError, fail, today, type Context, type Row } from './db'
@@ -271,7 +271,14 @@ export async function cofferResponse(request: Request, original: Bindings): Prom
   const env = runtimeBindings(original), captured=responseAuthorities.get(request)
   const auth=captured?null:await identity(request,env)
   try { if(captured)await commit(captured,[]);await recordRequest(captured??{ db:env.DB,actor:auth!.actor,authority:auth!.authority,now:new Date().toISOString(),env },request,response) }
-  catch (error) { if (error instanceof CofferError) return json({error:error.code,message:error.message},error.status); throw error }
+  catch (error) {
+   if (path === '/app/backup' && request.method === 'POST') {
+    try { await response.body?.cancel(error) }
+    catch (cleanupError) { throw new AggregateError([error, cleanupError], 'The backup was refused and its snapshot could not be released.') }
+   }
+   if (error instanceof CofferError) return json({error:error.code,message:error.message},error.status)
+   throw error
+  }
  }
  responseAuthorities.delete(request)
  return response
@@ -465,10 +472,17 @@ async function cofferHandler(request: Request, original: Bindings): Promise<Resp
    if (actor.role !== 'owner') fail('owner_required', 'Only the owner can download a backup.', 403)
    await cleanVideoUploads(c)
    await cleanDocumentUploads(c);await purgeDocuments(c)
-   const service = await createPortability({ db: env.DB, buckets: { FILES: env.FILES }, policy }), id = await service.exports.create(actor.id)
-   let state = await service.exports.advance(id, { maxParts: 1 })
-   while (state.phase !== 'complete') state = await service.exports.advance(id, { expectedPart: state.completed, maxParts: 1 })
-   return new Response(await service.exports.download(id), { headers: { ...headers, 'content-type': 'application/x-ndjson', 'content-disposition': 'attachment; filename="coffer.rer"' } })
+   const service = await createPortability({ db: env.DB, buckets: { FILES: env.FILES }, policy })
+   const body = await downloadOneShotBackup({
+    ...service.exports,
+    async abort(id) {
+     const result = await service.exports.abort(id)
+     // The one-click job has no status or resume link. Discard its manifest too.
+     await env.DB.prepare("DELETE FROM rer_portability_jobs WHERE id=? AND kind='export' AND phase='aborted'").bind(id).run()
+     return result
+    },
+   }, actor.id)
+   return new Response(body, { headers: { ...headers, 'content-type': 'application/x-ndjson', 'content-disposition': 'attachment; filename="coffer.rer"' } })
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') fail('method_not_allowed', 'Use the page’s buttons for changes.', 405)
   return isApi ? await api(c, url) : await screen(c, url, request)

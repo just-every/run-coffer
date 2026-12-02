@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {installation,archive,donor} from './harness.mjs'
 import {makePart} from '@runeditrun/rer/modules/portability'
 import {ArchiveVerifier} from '@runeditrun/rer/modules/portability/format'
+import {downloadOneShotBackup} from '../src/coffer/portability/http.mjs'
 
 // Exercise the deployed HTTP ownership chain, using real D1 staging. The only
 // direct SQL below injects a storage corruption, then restores the exact bytes.
@@ -52,4 +53,116 @@ test('hosted restore preserves gaps, authenticates fragments and retries, and ve
   const staging=await db.prepare("SELECT name FROM sqlite_master WHERE name GLOB 'rer_portability_stage_*'").all()
   assert.equal(staging.results.length,0,'successful finalize releases staging tables')
  }finally{await target.close()}
+})
+
+test('one-click owner downloads release their temporary snapshots', async () => {
+ const h = await installation()
+ try {
+  await donor(h, 'Cedar River Reader')
+  const db = await h.mf.getD1Database('DB')
+  const snapshotCount = async () => (await db.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE name GLOB 'rer_portability_snap_*'").first()).count
+  for (let attempt = 0; attempt < 2; attempt++) {
+   const response = await h.request('/app/backup', {method: 'POST'})
+   assert.equal(response.status, 200)
+   assert.match(response.headers.get('content-disposition'), /attachment; filename="coffer.rer"/)
+   const lines = (await response.text()).trim().split('\n').map(line => JSON.parse(line))
+   const manifest = lines[0], closing = lines.at(-1)
+   assert.equal(manifest.kind, 'manifest')
+   assert.equal(manifest.tables.find(table => table.name === 'cf_donors').count, 1)
+   assert.equal(closing.kind, 'closing')
+   const verifier = new ArchiveVerifier(manifest)
+   for (const part of lines.slice(1, -1)) verifier.add(part)
+   assert.equal(verifier.digest(), closing.archiveHash)
+   assert.equal(await snapshotCount(), 0, 'the completed download released its snapshot tables')
+   assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM rer_portability_jobs WHERE kind='export'").first()).count, 0,
+    'a one-click download does not retain its archive manifest or job')
+  }
+ } finally { await h.close() }
+})
+
+test('one-click backup waits for an in-flight download to stop before discarding its snapshot', async () => {
+ const reading = Promise.withResolvers()
+ const stopped = Promise.withResolvers()
+ let releaseCount = 0
+ const reason = new Error('download cancelled')
+ const backup = await downloadOneShotBackup({
+  async create() { return 'backup' },
+  async advance() { return {phase: 'complete'} },
+  async download() {
+   return new ReadableStream({
+    pull() { reading.resolve() },
+    cancel(value) {
+     assert.equal(value, reason)
+     return stopped.promise
+    },
+   }, {highWaterMark: 0})
+  },
+  async abort() { releaseCount++ },
+ }, 'owner')
+ const reader = backup.getReader()
+ const pending = reader.read()
+ await reading.promise
+ const cancelled = reader.cancel(reason)
+ try {
+  assert.equal((await pending).done, true)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(releaseCount, 0, 'the source still owns the snapshot while cancellation is pending')
+ } finally {
+  stopped.resolve()
+  await cancelled
+ }
+ assert.equal(releaseCount, 1)
+})
+
+test('one-click backup releases its snapshot when the owner session ends during preparation', async () => {
+ const h = await installation()
+ try {
+  await donor(h, 'Cedar River Reader')
+  const db = await h.mf.getD1Database('DB')
+  const snapshotCount = async () => (await db.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE name GLOB 'rer_portability_snap_*'").first()).count
+  // Revoke the session at the snapshot commit so the final authority check
+  // rejects an already-built backup without relying on request timing.
+  await db.prepare(`CREATE TRIGGER test_revoke_backup_session AFTER INSERT ON rer_portability_jobs
+   WHEN NEW.kind='export' BEGIN
+    UPDATE oa_sessions SET revoked_at=unixepoch('now')*1000 WHERE revoked_at IS NULL;
+   END`).run()
+  const response = await h.request('/app/backup', {method: 'POST'})
+  assert.equal(response.status, 401)
+  assert.equal((await response.json()).error, 'SESSION_CHANGED')
+  assert.equal(await snapshotCount(), 0, 'a refused download released its snapshot tables')
+ } finally { await h.close() }
+})
+
+test('one-click backup releases its job on cancellation or transfer failure', async () => {
+ const failure = new Error('export failed'), abortFailure = new Error('snapshot release failed')
+ const released = []
+ const service = {
+  async create() { return 'backup' },
+  async advance() { return {phase: 'complete'} },
+  async download() { return new ReadableStream() },
+  async abort(id) { released.push(id) },
+ }
+
+ const cancelled = await downloadOneShotBackup(service, 'owner')
+ await cancelled.cancel()
+ const broken = await downloadOneShotBackup({
+  ...service,
+  async download() { return new ReadableStream({start(controller) { controller.error(failure) }}) },
+ }, 'owner')
+ await assert.rejects(new Response(broken).arrayBuffer(), error => error === failure)
+ await assert.rejects(downloadOneShotBackup({
+  ...service,
+  async advance() { throw failure },
+ }, 'owner'), error => error === failure)
+ assert.deepEqual(released, ['backup', 'backup', 'backup'])
+
+ await assert.rejects(downloadOneShotBackup({
+  ...service,
+  async advance() { throw failure },
+  async abort() { throw abortFailure },
+ }, 'owner'), error => {
+  assert.ok(error instanceof AggregateError)
+  assert.deepEqual(error.errors, [failure, abortFailure])
+  return true
+ })
 })

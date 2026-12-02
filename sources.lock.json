@@ -3923,7 +3923,7 @@
       "executable": false
     },
     "src/coffer/http.ts": {
-      "sha256": "9e09b8acc0e3f15f9a522157b060868d948403a7f3ab65a0642ffeb325e2e842",
+      "sha256": "2c83faa639f769efad2d29aa7fbb4dab83cb385a780489d9f82bd8c746985aa1",
       "executable": false
     },
     "src/coffer/imports/context.ts": {
@@ -4591,11 +4591,11 @@
       "executable": false
     },
     "src/coffer/portability/http.d.mts": {
-      "sha256": "52046420d716a1386ed5a1bfa948ade341565d291801a63817a7af930e19a862",
+      "sha256": "591562584d418f4ac1d75dc47f72564689e0935dfb166026c654b9052acb9eff",
       "executable": false
     },
     "src/coffer/portability/http.mjs": {
-      "sha256": "e2337fb4fad3a6159207e70aa5d7fda5641a8461b23d713faa760ebc40f288d5",
+      "sha256": "28d207b03303be5313bd925384ee4a12b2c01ff80edf511d33b1b55b1a320aab",
       "executable": false
     },
     "src/coffer/portability/reasons.mjs": {
@@ -8083,7 +8083,7 @@
       "executable": false
     },
     "tests/portability-http.test.mjs": {
-      "sha256": "35408a9c3f3c17553575d124e5369e2aa744bff8297846f8f0c11a939448186f",
+      "sha256": "6b6d0c2e96c700db7e7154c873cfb3dee5783137cbf68131158a759576ff8910",
       "executable": false
     },
     "tests/portal-journey.mjs": {
