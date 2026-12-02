@@ -444,3 +444,28 @@ test('MOVE-001: the Little Green Light archive is validated before any record ca
  const { lglComprehensiveValidation } = await import('./lgl-comprehensive-journey.mjs')
  await run(lglComprehensiveValidation)
 })
+
+test('MOVE-001: Little Green Light archive review protects ledger and source identity', async t => {
+ const { lglArchiveReview } = await import('./lgl-comprehensive-journey.mjs')
+ await run(h => lglArchiveReview(h, t))
+})
+
+test('MOVE-001: the LGL agent sends private input only over HTTPS or loopback HTTP', async () => {
+ const { spawnSync } = await import('node:child_process')
+ const probe = `
+  const base = process.argv[1]
+  process.argv = [process.execPath, 'scripts/move-in-lgl.mjs', base, '.node-version',
+   'tests/fixtures/move-in/lgl-comprehensive/harbor-learning-collective.zip']
+  globalThis.fetch = async (url, init) => {
+   console.log(JSON.stringify({url, method: init.method}))
+   return new Response(null, {status: 403})
+  }
+  await import('./scripts/move-in-lgl.mjs')
+ `
+ for (const base of ['http://coffer.example.test', 'https://coffer.example.test', 'http://127.0.0.1:8787', 'http://[::1]:8787']) {
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', probe, base], { encoding: 'utf8' })
+  assert.equal(result.status, 1)
+  if (base === 'http://coffer.example.test') assert.equal(result.stdout, '')
+  else assert.deepEqual(JSON.parse(result.stdout), {url: base + '/api/coffer/move-in/preview', method: 'POST'})
+ }
+})

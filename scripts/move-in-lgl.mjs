@@ -12,6 +12,8 @@ async function run([base, sessionFile, zip, id, fingerprint, acceptedReason, ...
  }
  const url = new URL(base)
  if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) throw Error('Supply the Coffer origin.')
+ const localHttp = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+ if (url.protocol !== 'https:' && !localHttp) throw Error('Use HTTPS for a remote Coffer origin.')
  const origin = url.origin
  const cookie = (await readFile(sessionFile, 'utf8')).trim()
  const deadline = Date.now() + 180_000

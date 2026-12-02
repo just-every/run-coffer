@@ -183,3 +183,118 @@ export async function lglComprehensiveValidation(h) {
  assert.ok(wrongSource.diagnostics.some(d => d.code === 'FILE_READ'))
  assert.equal((await h.get('/api/coffer/donors')).total, 0)
 }
+
+function smallArchive(members = {}, identity = 'LGL Constituent ID,First Name,Last Name\n101,Jo,Lee') {
+ const csvs = { 'constituent_overview.csv': identity, ...members }
+ return input(zipSync(Object.fromEntries(Object.entries(csvs).map(([name, csv]) => [name, Buffer.from(csv)]))))
+}
+
+export async function lglArchiveReview(h, t) {
+ const db = await h.mf.getD1Database('DB')
+ const gift = 'LGL Gift ID,LGL Constituent ID,Gift Type,Gift Date,Gift Amount'
+ const usual = '501,101,Gift,2025-01-10,12.34'
+ const preview = archive => write(h, 'preview', archive)
+ const apply = (review, options = {}) => write(h, 'apply', {
+  id: review.id, fingerprint: review.fingerprint, acceptedReason: 'Reviewed the source fields.', ...options,
+ })
+ await t.test('a signed-in member cannot preview, read or apply an archive', async () => {
+  const member = await h.person('move-in-reader@example.test')
+  const review = await preview(smallArchive())
+  const denied = { as: member.cookie, status: 403 }
+  await write(h, 'preview', smallArchive(), denied)
+  await h.get(endpoint + '/issues?id=' + review.id, denied)
+  await h.get(endpoint + '/journal?id=' + review.id, denied)
+  await write(h, 'apply', { id: review.id, fingerprint: review.fingerprint }, denied)
+  await write(h, 'continue', { id: review.id }, denied)
+  assert.equal((await state(db)).donors, 0)
+ })
+ for (const [column, value] of [['Currency', 'CAD'], ['Refunded Amount', '2.34'], ['Payment Status', 'Failed']]) {
+  await t.test('blocks a cash posting contradicted by ' + column, async () => {
+   const review = await preview(smallArchive({ 'gift_gifts.csv': gift + ',' + column + '\n' + usual + ',' + value }))
+   assert.equal(review.canApply, false)
+   assert.equal(review.sourceTotals.amountCents, 0)
+   assert.equal(review.sourceTotals.complete, false)
+   assert.equal(review.gifts.length, 0)
+   assert.ok(review.diagnostics.some(d => d.severity === 'error' && d.row === 2 && d.column === column))
+   await write(h, 'apply', { id: review.id, fingerprint: review.fingerprint, acceptedReason: 'Reviewed' }, { status: 409 })
+   assert.equal((await state(db)).gifts, 0)
+  })
+ }
+ await t.test('unlabeled currency requires review before recording dollars', async () => {
+  const review = await preview(smallArchive({ 'gift_gifts.csv': gift + '\n' + usual }))
+  assert.equal(review.canApply, true)
+  assert.equal(review.needsAcceptance, true)
+  assert.ok(review.diagnostics.some(d => d.code === 'LGL_CURRENCY_UNSPECIFIED'))
+  await write(h, 'apply', { id: review.id, fingerprint: review.fingerprint }, { status: 409 })
+ })
+ await t.test('unclassified received-gift rows cannot reconcile as zero dollars', async () => {
+  const review = await preview(smallArchive({ 'gift_gifts.csv': gift + '\n501,101,Unclassified,2025-01-10,12.34' }))
+  assert.equal(review.sourceTotals.complete, false)
+  assert.equal(review.reconciliation.find(r => r.scope === 'all').matches, false)
+  assert.equal(review.canApply, false)
+ })
+ await t.test('an individual and their employer keep distinct identities', async () => {
+  const review = await preview(smallArchive({}, 'LGL Constituent ID,Constituent Type,First Name,Last Name,Organization Name\n101,Individual,Jo,Lee,Example Employer'))
+  assert.equal(review.donors[0].name, 'Jo Lee')
+  assert.equal(review.donors[0].organization, false)
+  assert.ok(review.unmapped.some(f => f.column === 'Organization Name' && f.row === 2))
+ })
+ await t.test('an empty preferred contact keeps the populated contact in either column order', async () => {
+  const review = await preview(smallArchive({}, 'LGL Constituent ID,Name,Email,Pref. Email,Pref. Phone,Phone\n101,Jo Lee,jo@example.test,,,555-0100'))
+  assert.deepEqual([review.donors[0].email, review.donors[0].phone], ['jo@example.test','555-0100'])
+ })
+ await t.test('unused filing names and note categories remain in the findings', async () => {
+  const review = await preview(smallArchive({ 'notes.csv': 'LGL Constituent ID,Note ID,Note Text,Note Category\n101,1,A note,Site visit' },
+   'LGL Constituent ID,Name,Sort Name\n101,Jo Lee,Legacy filing name'))
+  assert.deepEqual(review.unmapped.filter(f => f.value).map(f => f.value).sort(), ['Legacy filing name','Site visit'])
+ })
+ await t.test('a separate soft credit note has a row-level disposition', async () => {
+  const review = await preview(smallArchive({
+   'gift_gifts.csv': gift + '\n' + usual,
+   'gift_soft_credits.csv': gift + ',Parent Gift ID,Gift Note\n502,102,Soft Credit,2025-01-10,10,501,Credit specific instruction',
+  }, 'LGL Constituent ID,First Name,Last Name\n101,Jo,Lee\n102,Ali,Lee'))
+  assert.equal(review.canApply, true)
+  assert.ok(review.unmapped.some(f => f.file === 'gift_soft_credits.csv' && f.column === 'Gift Note' && f.value === 'Credit specific instruction'))
+  assert.equal(review.needsAcceptance, true)
+ })
+ await t.test('a normal archive apply uses the exported acknowledgment history', async () => {
+  const review = await preview(smallArchive({ 'gift_gifts.csv': gift + ',Acknowledgment Status,Currency\n' + usual + ',Not acknowledged,USD' }))
+  assert.equal(review.canApply, true)
+  const job = await apply(review)
+  assert.equal(job.state, 'completed')
+  try {
+   assert.equal((await db.prepare('SELECT count(*) AS n FROM cf_prior_acknowledgements').first()).n, 0)
+  } finally { await write(h, 'undo', { id: review.id }) }
+ })
+ await t.test('unfinished archives reviewed by the earlier parser need a new review', async () => {
+  const archive = smallArchive({}, 'LGL Constituent ID,Name\n404,Earlier review')
+  const review = await preview(archive)
+  await db.prepare("UPDATE cf_move_in_jobs SET report=json_remove(report,'$.archiveReviewVersion') WHERE id=?").bind(review.id).run()
+  await write(h, 'apply', { id: review.id, fingerprint: review.fingerprint }, { status: 409 })
+  assert.equal((await state(db)).donors, 0)
+  const renewed = await preview(archive)
+  assert.equal((await apply(renewed)).state, 'completed')
+  await write(h, 'undo', { id: renewed.id })
+ })
+ await t.test('matching names do not override conflicting inboxes on a reused source ID', async () => {
+  const headers = 'LGL Constituent ID,Name,Email\n101,Jo Lee,'
+  const first = await preview(smallArchive({}, headers + 'first@example.test'))
+  assert.equal((await apply(first)).state, 'completed')
+  try {
+   const other = await preview(smallArchive({ 'gift_gifts.csv': gift + '\n' + usual }, headers + 'other@example.test'))
+   assert.equal(other.canApply, false)
+   await write(h, 'apply', { id: other.id, fingerprint: other.fingerprint, acceptedReason: 'Reviewed' }, { status: 409 })
+   assert.equal((await state(db)).gifts, 0)
+  } finally { await write(h, 'undo', { id: first.id }) }
+ })
+ await t.test('a second archive cannot attach a different person’s gift to an earlier source ID', async () => {
+  const first = await preview(smallArchive())
+  assert.equal((await apply(first)).state, 'completed')
+  const other = await preview(smallArchive({ 'gift_gifts.csv': gift + '\n' + usual }, 'LGL Constituent ID,First Name,Last Name\n101,Anne,West'))
+  try {
+   assert.equal(other.canApply, false)
+   await write(h, 'apply', { id: other.id, fingerprint: other.fingerprint, acceptedReason: 'Reviewed' }, { status: 409 })
+   assert.equal((await state(db)).gifts, 0)
+  } finally { await write(h, 'undo', { id: first.id }) }
+ })
+}

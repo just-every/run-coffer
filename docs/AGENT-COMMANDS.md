@@ -70,14 +70,14 @@ Owner or admin. Bodies up to 12 MiB of JSON.
 
 ## Little Green Light move-in
 
-Use an authorized owner or admin session and the exact Coffer origin. For a saved Comprehensive Export ZIP, the script prints counts and review identifiers without printing donor records. Keep the session cookie in a private file.
+Use an authorized owner or admin session and the exact Coffer HTTPS origin. Local development also accepts loopback HTTP. For a saved Comprehensive Export ZIP, the script prints counts and review identifiers without printing donor records. Keep the session cookie in a private file.
 
 ```sh
 node scripts/move-in-lgl.mjs "$COFFER_ORIGIN" "$SESSION_FILE" export.zip
 node scripts/move-in-lgl.mjs "$COFFER_ORIGIN" "$SESSION_FILE" export.zip "$REVIEW_ID" "$FINGERPRINT" "$ACCEPTED_REASON"
 ```
 
-The first command previews. Review the reported differences and check the owner’s restore point before applying to a populated installation. The second command checks the reviewed identifiers, applies, and follows the journal to completion. A reason is required when the review has differences. Use the same review identifiers to repeat an interrupted or completed run. The script applies the explicit per-gift acknowledgment evidence with no blanket acknowledgment date.
+The first command previews. Review the reported differences and check the owner’s restore point before applying to a populated installation. The second command checks the reviewed identifiers, applies, and follows the journal to completion. A reason is required when the review has differences. If the review reports missing currency, verify the source used USD before accepting. Use the same review identifiers to repeat an interrupted or completed run. The script applies the explicit per-gift acknowledgment evidence with no blanket acknowledgment date.
 
 | Request | Body or result |
 | --- | --- |

@@ -36,7 +36,10 @@ export class SourceRow {
    else if (table.archive && (/^Pref\. /i.test(headers[i]) !== /^Pref\. /i.test(headers[previous]))) {
     // Preferred and unqualified contact columns are different LGL fields.
     // Preserve the preferred value and account for the other in the review.
-    if (/^Pref\. /i.test(headers[i])) this.fields.set(field, i)
+    const preferred = /^Pref\. /i.test(headers[i]) ? i : previous
+    const alternate = preferred === i ? previous : i
+    const useAlternate = (field === 'email' || field === 'phone') && !valueText(cells[preferred])
+    this.fields.set(field, useAlternate ? alternate : preferred)
    } else duplicates.push([field,headers[i]])
   }
   if (!table.archive || this.kind()!=='unsupported') for (const [field,column] of duplicates)
@@ -65,7 +68,7 @@ export class SourceRow {
    if (this.table.outsideArchiveReports) return 'unsupported'
    const name = this.table.file.split('/').at(-1)?.toLowerCase()
    if (name==='constituent_overview.csv') return 'donor'
-   if (name==='gift_gifts.csv' && ['','gift','pledgepayment','payment'].includes(normalizeLabel(this.peek('type')))) return 'gift'
+   if (name==='gift_gifts.csv') return ['','gift','pledgepayment','payment'].includes(normalizeLabel(this.peek('type'))) ? 'gift' : 'unsupported'
    if (name==='gift_pledges.csv' && ['', 'pledge'].includes(normalizeLabel(this.peek('type')))) return 'pledge'
    if (name==='gift_soft_credits.csv' && ['','softcredit'].includes(normalizeLabel(this.peek('type')))) return 'softCredit'
    if (this.has('donorId') && this.has('relatedDonor') && this.has('relationshipType')) return 'relationship'

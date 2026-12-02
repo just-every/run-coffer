@@ -10,7 +10,7 @@ import { readExports } from './parse-input'
 import { columnFields, normalizeLabel } from './source-columns'
 import { mapRow } from './source-mapping'
 import { SourceRow, valueText } from './source-rows'
-import { controlRow, emptyTotals, sourceTotals, validateImport } from './source-totals'
+import { archiveMoneyRows, controlRow, emptyTotals, sourceTotals, validateImport } from './source-totals'
 import type { ParsedImport, ParseInput } from './types'
 export type { ParsedImport, ParseInput } from './types'
 
@@ -36,8 +36,9 @@ export async function parseExports(input: ParseInput): Promise<ParsedImport> {
   }
   for (let i = 1; i < table.rows.length; i++) if (table.rows[i].some(v => valueText(v))) rows.push(new SourceRow(table, table.rows[i], i + 1, out, headers, aliases))
  }
- sourceTotals(rows, out.sourceTotals)
- for (const row of rows) {
+ const eligible = out.archiveCoverage ? archiveMoneyRows(rows, out) : rows
+ sourceTotals(eligible, out.sourceTotals)
+ for (const row of eligible) {
   if (row.table.archive && row.kind()==='unsupported') continue
   if (platformRow(row,out)) continue
   mapRow(row,out,input)
@@ -46,7 +47,7 @@ export async function parseExports(input: ParseInput): Promise<ParsedImport> {
  if(out.source==='spreadsheet')includeMatchedDonors(input,out)
  if(out.spreadsheet?.donorMatches)for(const donor of out.donors)if(Object.hasOwn(out.spreadsheet.donorMatches,donor.externalId))donor.match=out.spreadsheet.donorMatches[donor.externalId]
  if(out.spreadsheet?.donorMatches)for(const id of Object.keys(out.spreadsheet.donorMatches))if(!out.donors.some(d=>d.externalId===id))out.diagnostics.push({severity:'error',code:'DONOR_MATCH',message:`Source constituent ${id} has no mapped constituent row. Include its identity before choosing a match.`})
- mapCustomColumns(rows.filter(r=>!r.table.archive||r.kind()!=='unsupported'),out,input.deferCustomValues===true)
+ mapCustomColumns(eligible.filter(r=>!r.table.archive||r.kind()!=='unsupported'),out,input.deferCustomValues===true)
  for(const r of out.recurringReferences??[])if(!out.donors.some(d=>d.externalId===r.donorExternalId))out.diagnostics.push({...r.location,severity:'error',code:'MISSING_REFERENCE',message:'Source plan needs its contact row.'})
  inferHouseholds(out)
  validateHouseholdHeads(out)

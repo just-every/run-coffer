@@ -94,6 +94,13 @@ export async function planImport(c: Context, parsed: ParsedImport, { preview = f
  }
  for (const d of parsed.donors) {
   const prior = existing.get(`donor:${await sourceKey(d.externalId)}`)
+  if (parsed.archiveCoverage) {
+   const identity = prior?.snapshot ? JSON.parse(prior.snapshot) : donorRows.find(row => row.source_ref === `${source}:${d.externalId}`)
+   const differentInbox = identity?.email && d.email && identity.email.toLowerCase() !== d.email.toLowerCase()
+   if (identity && (identity.name !== d.name || identity.constituent_kind !== (d.organization ? 'organization' : 'person') || differentInbox)) {
+    diagnostic(`Constituent ${d.externalId} has a conflicting name, constituent type or email in Coffer. Verify the source database and reconcile the identity before attaching history.`, d.location, 'error', 'DONOR_MATCH', 'Constituent ID')
+   }
+  }
   if(d.match) {
    const selected=donorRows.find(r=>r.id===d.match!.id)
    if(!selected||selected.erased_at||merged.has(d.match.id)||(!prior&&selected.version!==d.match.version)||prior&&canonical(prior.native_id)!==d.match.id)diagnostic(`Constituent ${d.externalId}: the selected donor changed, was erased or merged, or differs from the previous source match. Review the current donor again.`,d.location,'error','DONOR_MATCH')

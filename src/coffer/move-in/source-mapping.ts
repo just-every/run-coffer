@@ -12,9 +12,11 @@ import type { ParsedDonor, ParsedImport, ParseInput } from './types'
 const donorFields = ['email', 'phone', 'addressLine1', 'addressLine2', 'city', 'region', 'postalCode', 'country', 'householdKey', 'householdName'] as const
 const provenanceId = (r: SourceRow, kind: string) => `row:${kind}:${r.location.file}:${r.location.sheet}:${r.location.row}`
 function addDonor(r: SourceRow, out: ParsedImport) {
- const names = ['name', 'organization', 'firstName', 'middleName', 'lastName'].map(key => r.get(key))
+ const lglType = normalizeLabel(r.get('lglConstituentType'))
+ const individual = r.table.archive && lglType === 'individual'
+ // An individual's employer is a separate organization. Leave that column in the findings.
+ const names = ['name', 'organization', 'firstName', 'middleName', 'lastName'].map(key => individual && key === 'organization' ? '' : r.get(key))
  const prefix = r.get('prefix'), suffix = r.get('suffix')
- const lglType=normalizeLabel(r.get('lglConstituentType'))
  const organization = /^(yes|true|y|1)$/i.test(r.get('isOrg')) || normalizeLabel(r.peek('type')) === 'organization' || lglType==='organization' || (!!names[1] && !names[2] && !names[4])
  let name = names[0] || names[1] || names.slice(2).filter(Boolean).join(' ')
  if (!name && organization && out.source==='lgl') name=r.get('sortName')
@@ -64,7 +66,9 @@ function sourceStatus(r:SourceRow) {
 function note(r: SourceRow, out: ParsedImport, standalone = false) {
  const text = r.table.archive?r.verbatim('note'):r.get('note'); if (!text.trim()) { if (standalone) r.error('NOTE', 'Fill Note with the note text, or remove this empty note row.', 'note'); return }
  const donorExternalId = r.required('donorId'), date = r.peek('noteDate') ? r.date('noteDate') : standalone && r.peek('date') ? r.date('date') : ''
- const externalId = r.get('noteId') || (r.table.archive?r.required('noteId'):provenanceId(r, 'note')), type = r.get('noteType').toLowerCase()
+ const externalId = r.get('noteId') || (r.table.archive?r.required('noteId'):provenanceId(r, 'note'))
+ const type = r.peek('noteType').toLowerCase()
+ if (!r.table.archive || ['call', 'meeting', 'email'].includes(type)) r.get('noteType')
  if (donorExternalId && externalId) out.notes.push({ location: r.location, sourceObject:out.source==='re-nxt'&&r.headers.some(h=>normalizeLabel(h)==='actionid')?'action':out.source==='neon'&&r.headers.some(h=>normalizeLabel(h)==='activityid')?'activity':'note',externalId, donorExternalId, text, date, type })
 }
 const RELATIONSHIP_TYPES: Record<string, string> = { spouse: 'spouse', employer: 'employer', boardmember: 'board_member', foundationofficer: 'foundation_officer', introducedby: 'introduced_by' }
@@ -77,7 +81,7 @@ function softCredit(r: SourceRow, out: ParsedImport, inline = false) {
  const donorExternalId = r.get('softDonor') || (!inline ? r.required('donorId') : '')
  const giftExternalId = r.get('softGift') || (inline ? r.required('giftId') : r.get('parentId'))
  // A soft credit row repeats the original gift's date, fund, campaign and payment; the original gift keeps them.
- if (!inline) for (const field of ['date', 'fund', 'campaign', 'method', 'type', 'giftNote']) r.get(field)
+ if (!inline && !r.table.archive) for (const field of ['date', 'fund', 'campaign', 'method', 'type', 'giftNote']) r.get(field)
  const amountCents = r.cents(r.peek('softAmount') ? 'softAmount' : 'amount')
  const externalId = r.get('softId') || (!inline ? r.get('giftId') : '') || provenanceId(r, 'credit'), pledgeExternalId = r.get('pledgeId')
  if (!giftExternalId) r.error('SOFT_GIFT', 'Fill Related Gift ID with the original received gift’s ID. A credited donor name cannot identify the gift.')
@@ -148,7 +152,7 @@ export function mapRow(r: SourceRow, out: ParsedImport, input: ParseInput) {
  if(['spreadsheet','givebutter','zeffy','neon','re-nxt'].includes(out.source))spreadsheetPreferences(r,out)
  // LGL repeats display names in gift and relationship reports. Only constituent
  // records define donors: labels on referenced records cannot create or rename one.
- if (out.source === 'lgl') {
+ if (out.source === 'lgl' && !r.table.archive) {
   r.get('sortName'); r.get('relatedName')
   if (kind !== 'donor' && kind !== 'control') for (const field of ['name', 'organization', 'firstName', 'middleName', 'lastName']) r.get(field)
  }

@@ -9,12 +9,39 @@ export function accumulate(totals: ImportTotals, cents: number, date: string, fu
  totals.giftCount++; totals.amountCents += cents
  add(totals.byYear, date.slice(0, 4), cents); add(totals.byFund, fund, cents); add(totals.byDonor, donor, cents)
 }
+// Validate monetary evidence before either the source control total or the native plan uses the row.
+export function archiveMoneyRows(rows: SourceRow[], out: ParsedImport) {
+ let unlabeled = false
+ const eligible = rows.filter(row => {
+  const kind = row.kind()
+  if (!['gift','pledge','softCredit','installment'].includes(kind)) return true
+  const currency = row.get('currency').toUpperCase()
+  if (!currency) unlabeled = true
+  const errorsBefore = out.diagnostics.length
+  if (currency && currency !== 'USD') row.error('LGL_CURRENCY', 'Coffer can only record USD amounts. Separate this currency before importing.', 'currency')
+  if (kind === 'gift') {
+   const status = row.get('paymentStatus').toLowerCase(), refunded = row.get('refunded')
+   if (status && !['paid','succeeded','successful','completed'].includes(status)) row.error('LGL_PAYMENT_STATUS', 'This payment is not confirmed as received.', 'paymentStatus')
+   if (refunded && !['no','false'].includes(refunded.toLowerCase()) && money(refunded) !== 0) row.error('LGL_REFUND', 'Reconcile this refund before importing the gross gift amount.', 'refunded')
+  }
+  const valid = out.diagnostics.length === errorsBefore
+  if (!valid && kind === 'gift') out.sourceTotals.complete = false
+  return valid
+ })
+ if (unlabeled) out.diagnostics.push({severity:'warning',code:'LGL_CURRENCY_UNSPECIFIED',message:'Some monetary rows have no currency. Confirm the source account used USD before accepting this review.'})
+ return eligible
+}
+
 /** Independent pass over source cash rows, before normalizing or resolving entities. */
 export function sourceTotals(rows: SourceRow[], totals: ImportTotals) {
  for (const r of rows) {
   if(['givebutter','zeffy'].includes(r.result.source)&&r.peek('planId'))continue
   if (r.kind() === 'unsupported') {
-   if (!r.table.archive || (!r.table.outsideArchiveReports && /(^|\/)gift_gifts\.csv$/i.test(r.table.file))) totals.complete = false
+   if (!r.table.archive) totals.complete = false
+   else if (!r.table.outsideArchiveReports && /(^|\/)gift_gifts\.csv$/i.test(r.table.file)) {
+    totals.complete = false
+    r.error('LGL_GIFT_TYPE', 'The received-gift report contains an unrecognized transaction. Classify it before reconciling cash.', 'type')
+   }
    continue
   }
   if (r.kind() !== 'gift') continue

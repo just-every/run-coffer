@@ -29,7 +29,14 @@ import type { Diagnostic, ParseInput, ParsedImport, SourceCoverage } from './typ
 
 const APPLY_BUDGET_MS = 20_000
 const skyDefinitionSnapshot=async(c:Context,keys:string[])=>all(c,'SELECT * FROM cf_custom_fields WHERE key IN(SELECT value FROM json_each(?)) ORDER BY key',JSON.stringify(keys))
-function confirmedNeonCurrency(job:Row) {
+const ARCHIVE_REVIEW_VERSION = 2
+function validateSavedReview(job:Row) {
+ if (job.source === 'lgl' && ['reviewed','applying'].includes(job.state)) {
+  const report = JSON.parse(job.report)
+  if (report.archiveCoverage && report.archiveReviewVersion !== ARCHIVE_REVIEW_VERSION) {
+   fail('MOVE_IN_CHANGED', job.state === 'applying' ? 'Undo the partial archive import and preview the ZIP again.' : 'Preview the ZIP again to review its currency and identities.', 409)
+  }
+ }
  if(job.source==='neon'&&JSON.parse(job.report).sourceCoverage?.currency!=='USD')fail('NEON_CURRENCY','This Neon review has no USD confirmation. Read and review it again before applying money.',409)
 }
 function authorize(c: Context) {if(!manager(c.actor))fail('manager_required','Only the owner or an admin moves records in.',403)}
@@ -88,11 +95,12 @@ export async function preview(c: Context,input: ParseInput) {
  const restrictionIds=[...new Set([...(parsed.solicitations??[]),...(parsed.channelWithdrawals??[]).filter(r=>!r.status||r.status==='withdrawn')].map(r=>r.donorExternalId))]
  for(const [key,count] of [['Restricted constituents',restrictionIds.length],['Solicitation restrictions',(parsed.solicitations??[]).length],...['email','mail','phone','sms'].map(channel=>[`${channel} withdrawals`,(parsed.channelWithdrawals??[]).filter(r=>r.channel===channel&&(!r.status||r.status==='withdrawn')).length])] as [string,number][])rows.push({scope:'restriction',key,sourceCount:count,cofferCount:count,sourceCents:null,cofferCents:0,matches:true})
  const diagnostics=ordered(parsed.diagnostics)
- const fingerprint=await contentHash({fileFingerprint,rows,diagnostics})
- const canApply=!diagnostics.some(d=>d.severity==='error'), needsAcceptance=rows.some(r=>!r.matches)||parsed.unmapped.length>0||Boolean(parsed.archiveCoverage?.some(f=>f.omitted))
+ const archiveVersion = parsed.archiveCoverage ? {archiveReviewVersion:ARCHIVE_REVIEW_VERSION} : {}
+ const fingerprint=await contentHash({fileFingerprint,rows,diagnostics,...archiveVersion})
+ const canApply=!diagnostics.some(d=>d.severity==='error'), needsAcceptance=rows.some(r=>!r.matches)||parsed.unmapped.length>0||Boolean(parsed.archiveCoverage?.some(f=>f.omitted))||diagnostics.some(d=>d.code==='LGL_CURRENCY_UNSPECIFIED')
  const counts={...summary(parsed),...(parsed.archiveCoverage?{pledgeNotes:parsed.pledges.filter(p=>p.note).length}:{})}
  if(!prior || ['reviewed','undone'].includes(prior.state)){
-  await store(c,{id,fileFingerprint,fingerprint,source:input.source,prior,report:{...reportOf(parsed,{rows,canApply,needsAcceptance,counts,parts:canApply?parts.length:0}),...(input.source==='spreadsheet'?{spreadsheetNativeDonors:[...nativeDonors]}:{}),previewNativeDonors:[...nativeDonors],spreadsheet:parsed.spreadsheet,customFields:parsed.customFields,definitionMappings:parsed.definitionMappings,recurringReferences:parsed.recurringReferences,opportunities:parsed.opportunities,designations:parsed.gifts.filter(g=>g.designations).map(g=>[g.externalId,g.designations]),sourceColumns:parsed.sourceColumns,skyDefinitionSnapshot:parsed.definitionMappings?await skyDefinitionSnapshot(c,parsed.definitionMappings.map(m=>m.key)):undefined,customDefinitions:await customFields(c),...(parsed.columnDefinitions?.length?{customReview:await buildCustomReview(parsed.columnDefinitions,parsed.columnMappings??[],[],1)}:{})},parts:canApply?parts:[],issues:diagnostics.filter(d=>d.code!=='UNMAPPED')})
+  await store(c,{id,fileFingerprint,fingerprint,source:input.source,prior,report:{...archiveVersion,...reportOf(parsed,{rows,canApply,needsAcceptance,counts,parts:canApply?parts.length:0}),...(input.source==='spreadsheet'?{spreadsheetNativeDonors:[...nativeDonors]}:{}),previewNativeDonors:[...nativeDonors],spreadsheet:parsed.spreadsheet,customFields:parsed.customFields,definitionMappings:parsed.definitionMappings,recurringReferences:parsed.recurringReferences,opportunities:parsed.opportunities,designations:parsed.gifts.filter(g=>g.designations).map(g=>[g.externalId,g.designations]),sourceColumns:parsed.sourceColumns,skyDefinitionSnapshot:parsed.definitionMappings?await skyDefinitionSnapshot(c,parsed.definitionMappings.map(m=>m.key)):undefined,customDefinitions:await customFields(c),...(parsed.columnDefinitions?.length?{customReview:await buildCustomReview(parsed.columnDefinitions,parsed.columnMappings??[],[],1)}:{})},parts:canApply?parts:[],issues:diagnostics.filter(d=>d.code!=='UNMAPPED')})
   await stageSourceIndex(c,id,input.source,sourceRecords(parsed))
  }
  return { ...parsed, id, fingerprint, fileFingerprint, reconciliation:rows, diagnostics, counts, parts:canApply?parts.length:0,
@@ -105,7 +113,7 @@ export async function apply(c: Context,input:{id:string;fingerprint:string;accep
  const job=await one(c,'SELECT * FROM cf_move_in_jobs WHERE id=?',String(input.id??''))
  if(!job)fail('MOVE_IN_CHANGED','Upload the exports and review them again.',409)
  if(job.redacted)fail('MOVE_IN_ERASED','A donor in this move-in was erased. This review cannot restore their records.',409)
- confirmedNeonCurrency(job)
+ validateSavedReview(job)
  if(job.state==='completed')return {id:job.id,state:'completed',unchanged:true,parts:job.parts,appliedParts:job.applied_parts}
  if(job.state==='applying')return continueApply(c,job.id)
  if(job.state!=='reviewed' || !job.fingerprint || input.fingerprint!==job.fingerprint)fail('MOVE_IN_CHANGED','The files changed after review. Upload them and review again.',409)
@@ -118,7 +126,8 @@ export async function apply(c: Context,input:{id:string;fingerprint:string;accep
  if(report.needsAcceptance && !acceptedReason)fail('MOVE_IN_TOTALS','Say why the differences or unused columns are acceptable before moving in, or fix the files and upload again.')
  const acknowledgeFrom=input.acknowledgeFrom?date(input.acknowledgeFrom,'Acknowledge from'):null
  if(acknowledgeFrom&&c.actor.role!=='owner')fail('FORBIDDEN','Only the owner sets the installation acknowledge-from date during move-in.',403)
- const acknowledgedBefore=input.acknowledged==='no'?null:date(input.acknowledgedBefore||today((await settings(c)).timezone,new Date(c.now)),'Thanked before')
+ const useCutoff = report.archiveCoverage ? input.acknowledged === 'yes' : input.acknowledged !== 'no'
+ const acknowledgedBefore=!useCutoff?null:date(input.acknowledgedBefore||today((await settings(c)).timezone,new Date(c.now)),'Thanked before')
  await commit(c,[guard("EXISTS(SELECT 1 FROM cf_move_in_jobs WHERE id=? AND state='reviewed' AND fingerprint=?)",'MOVE_IN_CHANGED','This move-in changed. Review it again.',job.id,job.fingerprint),
   ...(acknowledgeFrom?[sql('UPDATE cf_receipt_autonomy SET version=version+1,acknowledge_from=?,updated_at=?,updated_by=? WHERE id=1',acknowledgeFrom,c.now,c.actor.id),event(c,'agent.receipts.cutoff','receipt_autonomy','1',null,{acknowledgeFrom,moveInId:job.id})]:[]),
   sql("UPDATE cf_move_in_jobs SET state='applying',accepted_reason=?,acknowledged_before=?,created_at=?,created_by=? WHERE id=?",acceptedReason,acknowledgedBefore,c.now,c.actor.name,job.id),
@@ -134,7 +143,7 @@ export async function continueApply(c: Context,id:string) {
   const job=await one(c,'SELECT * FROM cf_move_in_jobs WHERE id=?',id)
   if(!job)fail('NOT_FOUND','That move-in does not exist.',404)
   if(job.redacted)fail('MOVE_IN_ERASED','A donor in this move-in was erased. This review cannot continue.',409)
-  confirmedNeonCurrency(job)
+  validateSavedReview(job)
   if(job.state!=='applying')return {id,state:job.state,parts:job.parts,appliedParts:job.applied_parts,unchanged:true}
   const next=await one(c,'SELECT position,payload FROM cf_move_in_parts WHERE job_id=? AND applied_at IS NULL ORDER BY position LIMIT 1',id)
   if(!next){await finish(c,job);return {id,state:'completed',parts:job.parts,appliedParts:job.parts,unchanged:false}}
@@ -185,7 +194,7 @@ export async function totalsCheck(c: Context,job: Row) {
   destination.byFund=Object.create(null)
   for(const row of await all(c,`SELECT l.fund,count(DISTINCT l.gift_id) AS n,sum(l.amount_cents) AS cents FROM cf_fund_ledger l JOIN cf_move_in_job_gifts j ON j.gift_id=l.gift_id WHERE j.job_id=? GROUP BY l.fund`,job.id))destination.byFund[row.fund??'']={giftCount:row.n,amountCents:row.cents}
  }
- const rows=compare({sourceTotals:report.sourceTotals,controlTotals:report.controlTotals??[]} as ParsedImport,destination)
+ const rows=compare({sourceTotals:report.sourceTotals,archiveCoverage:report.archiveCoverage,controlTotals:report.controlTotals??[]} as ParsedImport,destination)
  rows.push(...await restrictionReconciliation(c,job.source,report))
  return {matches:rows.every(r=>r.matches),...compact(rows)}
 }
