@@ -20,6 +20,83 @@ async function uploadSchema(db) {
 }
 const json=(value,status=200)=>Response.json(value,{status,headers:{'cache-control':'no-store'}});
 
+// The browser download has no resume step. Release its snapshot after the
+// stream finishes, fails, or is cancelled. The resumable API owns its jobs.
+export async function downloadOneShotBackup(exporter, actor, {signal, waitUntil} = {}) {
+  let id, reader, cleanup, stopWatching;
+  let cancelled = false;
+  // Keep the request alive through cleanup, including a disconnect before the
+  // response starts. Check for that disconnect between snapshot operations.
+  const lifetime = waitUntil && Promise.withResolvers();
+  if (lifetime) waitUntil(lifetime.promise);
+  const release = cancelSource => {
+    if (cleanup) return cleanup;
+    cleanup = (async () => {
+      try { await cancelSource?.(); }
+      finally {
+        stopWatching?.();
+        reader?.releaseLock();
+        await exporter.abort(id);
+      }
+    })();
+    lifetime?.resolve(cleanup);
+    return cleanup;
+  };
+  const fail = async error => {
+    try { await release(); }
+    catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], 'Backup failed and its snapshot could not be released.');
+    }
+    throw error;
+  };
+  try {
+    signal?.throwIfAborted();
+    id = await exporter.create(actor);
+    let state;
+    do {
+      signal?.throwIfAborted();
+      state = await exporter.advance(id, {expectedPart: state?.completed, maxParts: 1});
+    } while (state.phase !== 'complete');
+    signal?.throwIfAborted();
+    reader = (await exporter.download(id)).getReader();
+  } catch (error) {
+    if (id === undefined) {
+      lifetime?.resolve();
+      throw error;
+    }
+    return fail(error);
+  }
+  const cancel = reason => {
+    cancelled = true;
+    return release(() => reader.cancel(reason));
+  };
+  return new ReadableStream({
+    start(controller) {
+      if (!signal) return;
+      const onAbort = () => {
+        controller.error(signal.reason);
+        void cancel(signal.reason).catch(() => {}); // waitUntil reports cleanup failures
+      };
+      stopWatching = () => {
+        signal.removeEventListener('abort', onAbort);
+      };
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort, {once: true});
+    },
+    async pull(controller) {
+      const {done, value} = await reader.read().catch(fail);
+      if (cancelled) return;
+      if (!done) {
+        controller.enqueue(value);
+        return;
+      }
+      await release();
+      if (!cancelled) controller.close();
+    },
+    cancel,
+  });
+}
+
 /** Keep the pinned archive verifier and atomic importer; own hosted transport. */
 export async function createPortabilityHandler({db,buckets,policy,appOrigin,basePath='/api/portability',authorize,maxBodyBytes=MAX_LINE_BYTES}) {
   insist(typeof authorize==='function' && new URL(appOrigin).origin===appOrigin,'invalid_handler_configuration');

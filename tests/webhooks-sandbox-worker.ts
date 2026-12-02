@@ -8,7 +8,7 @@ type Sandbox = Bindings & { SANDBOX_SECRET: string }
 export const privateEndpoint = 'https://127.0.0.1.sslip.io/'
 
 export default {
- async fetch(request: Request, env: Sandbox) {
+ async fetch(request: Request, env: Sandbox, execution: ExecutionContext) {
   const path = new URL(request.url).pathname
   if (path.startsWith('/_sandbox/')) {
    if (request.headers.get('authorization') !== 'Bearer ' + env.SANDBOX_SECRET) return new Response(null, {status:404})
@@ -33,7 +33,7 @@ export default {
    }
    return new Response(null,{status:404})
   }
-  const response = await authResponse(request,env) ?? await cofferResponse(request,env) ?? new Response('Not found',{status:404})
+  const response = await authResponse(request,env) ?? await cofferResponse(request,env,execution) ?? new Response('Not found',{status:404})
   response.headers.set('x-coffer-sandbox-route',path)
   return rejectedResponse(request,response)
  }

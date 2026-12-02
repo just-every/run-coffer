@@ -75,7 +75,7 @@ const worker = {
     const bindings = runtimeBindings(env)
     const state = await setupStateResponse(request, bindings)
     if (state) return state
-    const coffer = await cofferResponse(request, env)
+    const coffer = await cofferResponse(request, env, execution)
     if (coffer) return rejectedResponse(request, coffer)
     const lobby = await lobbyResponse(request, bindings, identity)
     if (lobby) return lobby
