@@ -74,7 +74,7 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
     if (state) return state
     const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
     if (lobby) return lobby
-    const coffer = await cofferResponse(request, env)
+    const coffer = await cofferResponse(request, env, execution)
     if (coffer) return rejectedResponse(request, coffer)
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
   },

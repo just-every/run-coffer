@@ -261,10 +261,10 @@ async function pages(data: FormData, name: string) {
 // must never relabel an all-record response with a newly narrowed grant.
 const responseAuthorities = new WeakMap<Request, Context>()
 const ROUTES = /^\/(app|api\/coffer|api\/portability)(\/|$)|^\/mcp$/
-export async function cofferResponse(request: Request, original: Bindings): Promise<Response | null> {
+export async function cofferResponse(request: Request, original: Bindings, execution: ExecutionContext): Promise<Response | null> {
  const credentialRefusal = mcpCredentialBoundary(request)
  if (credentialRefusal) return credentialRefusal
- const response = await cofferHandler(request, original)
+ const response = await cofferHandler(request, original, execution)
  const path = new URL(request.url).pathname
  const provider = path === '/api/coffer/shops/shopify/webhook' || path === '/api/coffer/giving/webhook' || path === '/api/coffer/mail/events' || path === '/api/coffer/postal/events' || path === '/api/coffer/sms/webhook' || path === '/api/coffer/sms/registration/events' || path === '/api/coffer/calendar/bookings'
  if (response && response.status < 400 && !provider && !response.headers.get('location')?.startsWith('/signin') && ROUTES.test(path)) {
@@ -283,7 +283,7 @@ export async function cofferResponse(request: Request, original: Bindings): Prom
  responseAuthorities.delete(request)
  return response
 }
-async function cofferHandler(request: Request, original: Bindings): Promise<Response | null> {
+async function cofferHandler(request: Request, original: Bindings, execution: ExecutionContext): Promise<Response | null> {
  if(new URL(request.url).pathname==='/api/coffer/shops/shopify/webhook')return shopWebhook(request,runtimeBindings(original))
  if(new URL(request.url).pathname==='/api/coffer/calendar/bookings')return bookingWebhook(request,runtimeBindings(original))
  const rest=await restApiResponse(request,original)
@@ -481,7 +481,10 @@ async function cofferHandler(request: Request, original: Bindings): Promise<Resp
      await env.DB.prepare("DELETE FROM rer_portability_jobs WHERE id=? AND kind='export' AND phase='aborted'").bind(id).run()
      return result
     },
-   }, actor.id)
+   }, actor.id, {
+    signal: request.signal,
+    waitUntil: work => execution.waitUntil(work),
+   })
    return new Response(body, { headers: { ...headers, 'content-type': 'application/x-ndjson', 'content-disposition': 'attachment; filename="coffer.rer"' } })
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') fail('method_not_allowed', 'Use the page’s buttons for changes.', 405)

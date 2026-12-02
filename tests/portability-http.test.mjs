@@ -1,5 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {request as httpRequest} from 'node:http'
+import {setTimeout as delay} from 'node:timers/promises'
 import {installation,archive,donor} from './harness.mjs'
 import {makePart} from '@runeditrun/rer/modules/portability'
 import {ArchiveVerifier} from '@runeditrun/rer/modules/portability/format'
@@ -61,6 +63,9 @@ test('one-click owner downloads release their temporary snapshots', async () => 
   await donor(h, 'Cedar River Reader')
   const db = await h.mf.getD1Database('DB')
   const snapshotCount = async () => (await db.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE name GLOB 'rer_portability_snap_*'").first()).count
+  const {id: resumableId} = await h.api('/api/portability/exports', {}, {status: 201})
+  const resumableSnapshots = await snapshotCount()
+  assert.ok(resumableSnapshots > 0)
   for (let attempt = 0; attempt < 2; attempt++) {
    const response = await h.request('/app/backup', {method: 'POST'})
    assert.equal(response.status, 200)
@@ -73,11 +78,75 @@ test('one-click owner downloads release their temporary snapshots', async () => 
    const verifier = new ArchiveVerifier(manifest)
    for (const part of lines.slice(1, -1)) verifier.add(part)
    assert.equal(verifier.digest(), closing.archiveHash)
-   assert.equal(await snapshotCount(), 0, 'the completed download released its snapshot tables')
-   assert.equal((await db.prepare("SELECT COUNT(*) AS count FROM rer_portability_jobs WHERE kind='export'").first()).count, 0,
-    'a one-click download does not retain its archive manifest or job')
+   assert.equal(await snapshotCount(), resumableSnapshots)
+   const jobs = await db.prepare("SELECT id, phase FROM rer_portability_jobs WHERE kind='export'").all()
+   assert.deepEqual(jobs.results, [{id: resumableId, phase: 'building'}])
   }
  } finally { await h.close() }
+})
+
+test('disconnecting a one-click HTTP download releases its D1 job and snapshot', async () => {
+ const h = await installation()
+ try {
+  const db = await h.mf.getD1Database('DB')
+  const files = await h.mf.getR2Bucket('FILES')
+  // A large archive keeps the Worker blocked on the client after headers arrive.
+  await files.put('disconnect-fixture', new Uint8Array(8 * 1024 * 1024))
+  await db.prepare('INSERT INTO cf_file_objects VALUES (?)').bind('disconnect-fixture').run()
+  const path = '/app/backup'
+  const worker = await h.mf.ready
+  const response = await new Promise((resolve, reject) => {
+   const request = httpRequest(new URL(path, worker), {
+    method: 'POST', agent: false,
+    headers: {origin: h.origin, cookie: h.owner, 'MF-Original-URL': h.origin + path, 'accept-encoding': 'identity'},
+   }, response => {
+    response.once('error', reject)
+    response.once('data', () => {response.pause(); resolve(response)})
+   })
+   request.once('error', reject)
+   request.setTimeout(60_000, () => request.destroy(new Error('Timed out waiting for backup')))
+   request.end()
+  })
+  assert.equal(response.statusCode, 200)
+  const jobs = db.prepare("SELECT COUNT(*) AS count FROM rer_portability_jobs WHERE kind='export'")
+  assert.equal((await jobs.first()).count, 1)
+  const snapshots = db.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE name GLOB 'rer_portability_snap_*'")
+  assert.ok((await snapshots.first()).count > 0)
+  response.socket.resetAndDestroy()
+  const deadline = Date.now() + 5000
+  while (Date.now() < deadline && (await jobs.first()).count !== 0) await delay(50)
+  assert.deepEqual({
+   phases: (await db.prepare("SELECT phase FROM rer_portability_jobs WHERE kind='export'").all()).results,
+   snapshots: (await snapshots.first()).count,
+  }, {phases: [], snapshots: 0})
+ } finally { await h.close() }
+})
+
+test('a request aborted during backup preparation stops advancing the snapshot', async () => {
+ const started = Promise.withResolvers(), part = Promise.withResolvers()
+ const controller = new AbortController()
+ const reason = new Error('client disconnected')
+ const events = [], background = []
+ const exporter = {
+  async create() {return 'backup'},
+  async advance() {
+   assert.equal(events.length, 0, 'an aborted request must not advance another part')
+   events.push('advance')
+   started.resolve()
+   return part.promise
+  },
+  async abort(id) {events.push(['abort',id])},
+ }
+ const result = downloadOneShotBackup(exporter, 'owner', {
+  signal: controller.signal,
+  waitUntil(work) {background.push(work)},
+ })
+ await started.promise
+ controller.abort(reason)
+ part.resolve({phase:'building',completed:1})
+ await assert.rejects(result, error => error === reason)
+ await Promise.all(background)
+ assert.deepEqual(events,['advance',['abort','backup']])
 })
 
 test('one-click backup waits for an in-flight download to stop before discarding its snapshot', async () => {
@@ -130,6 +199,23 @@ test('one-click backup releases its snapshot when the owner session ends during 
   assert.equal(response.status, 401)
   assert.equal((await response.json()).error, 'SESSION_CHANGED')
   assert.equal(await snapshotCount(), 0, 'a refused download released its snapshot tables')
+ } finally { await h.close() }
+})
+
+test('a refused download audit releases the one-click snapshot before responding', async () => {
+ const h = await installation()
+ try {
+  const db = await h.mf.getD1Database('DB')
+  await db.prepare(`CREATE TRIGGER reject_backup_audit BEFORE INSERT ON cf_access_events
+   WHEN NEW.subject_id = '/app/backup' BEGIN SELECT RAISE(ABORT, 'COFFER_BACKUP_AUDIT_FAILED'); END`).run()
+  const response = await h.request('/app/backup', {method: 'POST'})
+  assert.equal(response.status, 409)
+  assert.equal(response.headers.has('content-disposition'), false)
+  await response.text()
+  const snapshots = await db.prepare("SELECT COUNT(*) AS count FROM sqlite_schema WHERE name GLOB 'rer_portability_snap_*'").first()
+  assert.equal(snapshots.count, 0)
+  const jobs = await db.prepare("SELECT COUNT(*) AS count FROM rer_portability_jobs WHERE kind='export'").first()
+  assert.equal(jobs.count, 0)
  } finally { await h.close() }
 })
 
