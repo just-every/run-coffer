@@ -31,7 +31,7 @@ export async function donorFileJourney() {
   await h.command('softCredit.record', { giftId: gift.id, donorId: ben.id, amount: '25' })
   await h.command('match.record', { giftId: gift.id, employerDonorId: ben.id, amount: '125', dueBy: '2026-12-31' })
   await h.command('tribute.record', { giftId: gift.id, kind: 'honor', honoree: 'Grandma Quill', notifiedName: 'Noel Third', notifiedEmail: 'noel.third@example.org' })
-  await h.command('pledge.create', { donorId: ada.id, amount: '90', pledgedOn: day, fund: 'Reading', installments: [{ dueOn: '2026-12-01', amount: '90' }] })
+  await h.command('pledge.create', { donorId: ada.id, amount: '90', pledgedOn: day, fund: 'Reading', installments: [{ dueOn: day, amount: '90' }] })
   const prospect = await h.command('prospect.save', { donorId: ada.id, ownerId: owner.id, stage: 'cultivate', askAmount: '500', expectedCloseOn: '2026-12-01', nextStep: 'Share the plan.' })
   const prospectId = prospect.prospectId ?? prospect.id, proposal = await h.command('proposal.save', { prospectId, title: 'Reading room', body: 'Proposal body for Ada.' })
   const documentText = 'Ada reading room proposal document'
