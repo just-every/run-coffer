@@ -30,7 +30,7 @@ export type ParsedAcknowledgment = {
 export type ParsedHousehold = Located & { externalId: string; name: string; headExternalId?: string; addressee?: string; formal?: string; informal?: string }
 export type ParsedRelationship = Located & { externalId: string; donorExternalId: string; relatedDonorExternalId: string; type: string }
 export type ParsedSoftCredit = Located & { externalId: string; donorExternalId: string; giftExternalId: string; amountCents: number; pledgeExternalId: string; acknowledgment?: ParsedAcknowledgment }
-export type ParsedPledge = Located & { externalId: string; donorExternalId: string; pledgedOn: string; amountCents: number; fund: string; note: string }
+export type ParsedPledge = Located & { externalId: string; donorExternalId: string; pledgedOn: string; amountCents: number; fund: string; note: string; holdReminders?:boolean }
 export type ParsedInstallment = Located & { externalId: string; pledgeExternalId: string; dueOn: string; amountCents: number }
 export type ParsedNote = Located & { sourceObject?:'action'|'activity'|'note'; externalId: string; donorExternalId: string; text: string; date: string; type: string }
 export type Total = { giftCount: number; amountCents: number }
@@ -47,6 +47,7 @@ export type ParsedOpportunity = Located & {closedOn?:string;giftExternalId?:stri
 export type ParsedTask = Located & {externalId:string;donorExternalId:string;ownerId:string;ownerVersion:number;ownerName?:string;title:string;dueOn:string;kind:'call'|'meeting'|'follow_up';prospectExternalId?:string;sourceCategory:string}
 export type SourceCoverage = { provider?:string; currency?:string; counts:Record<string,number>; unsupported:string[] }
 export type ParsedImport = { tasks?:ParsedTask[];definitionMappings?:CustomImportMapping[]; opportunities?:ParsedOpportunity[]; sourceCoverage?:SourceCoverage;
+ archiveCoverage?: {file:string;source:number;mapped:number;omitted:number}[];
  columnDefinitions?:SourceDefinition[];columnMappings?:FieldMapping[];
  recurringReferences?:ParsedRecurringReference[];
  spreadsheet?:SpreadsheetMapping; customFields?: CustomImportMapping[]; sourceColumns?: {column:string;sheet:string;kind:string}[]; source: ImportSource; solicitations?: ParsedSolicitation[]; channelWithdrawals?: ParsedWithdrawal[]; solicitCodes?: Record<string,SolicitCodeRule>; donors: ParsedDonor[]; gifts: ParsedGift[]; households: ParsedHousehold[]
@@ -57,7 +58,7 @@ export type ParsedImport = { tasks?:ParsedTask[];definitionMappings?:CustomImpor
 }
 export type ParseInput = { blackbaud?:{accessToken:string;subscriptionKey:string}; deferCustomValues?:boolean; neonExportCurrency?:string; neon?:{organizationId:string;apiKey:string;currency?:string}; givebutterKey?:string; givebutterAmountUnit?:'cents'|'dollars'; matchedDonors?:Record<string,{id:string;name:string}>; spreadsheet?:SpreadsheetMapping; customFields?: CustomImportMapping[] | string; source: ImportSource; files: ExportFile[]; noGoodsOrServices?: boolean; solicitCodes?: Record<string,SolicitCodeRule> }
 export type Cell = string | number | boolean | Date | null
-export type Table = { file: string; sheet: string; rows: Cell[][] }
+export type Table = { file: string; sheet: string; rows: Cell[][]; archive?:boolean; outsideArchiveReports?:boolean }
 
 /** Explicitly reviewed file evidence; none of these references grant billing authority. */
 export type VaultMappingInput = {

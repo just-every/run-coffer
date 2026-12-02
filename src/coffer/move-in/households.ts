@@ -8,7 +8,7 @@ const given = (d: ParsedDonor) => d.firstName || d.name.trim().split(/\s+/).slic
 
 /** CRMs such as Little Green Light keep no household of their own. People without an
  * exported household ID become one household when they are linked as spouses or share
- * one mailing address. A surname alone never joins two families. */
+ * one mailing address. Comprehensive Exports use only explicit spouse links. */
 export function inferHouseholds(out: ParsedImport) {
  const people = new Map(out.donors.filter(d => !d.householdKey && !d.organization).map(d => [d.externalId, d]))
  const parent = new Map<string, string>()
@@ -16,7 +16,7 @@ export function inferHouseholds(out: ParsedImport) {
  const join = (a: string, b: string) => { const x = root(a), y = root(b); if (x !== y) parent.set(x < y ? y : x, x < y ? x : y) }
  for (const r of out.relationships) if (r.type === 'spouse' && people.has(r.donorExternalId) && people.has(r.relatedDonorExternalId)) join(r.donorExternalId, r.relatedDonorExternalId)
  const atAddress = new Map<string, string>()
- for (const d of people.values()) {
+ if (!out.archiveCoverage) for (const d of people.values()) {
   const key = addressKey(d); if (!key) continue
   const first = atAddress.get(key)
   if (first) join(first, d.externalId); else atAddress.set(key, d.externalId)

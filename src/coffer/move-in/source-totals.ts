@@ -13,7 +13,10 @@ export function accumulate(totals: ImportTotals, cents: number, date: string, fu
 export function sourceTotals(rows: SourceRow[], totals: ImportTotals) {
  for (const r of rows) {
   if(['givebutter','zeffy'].includes(r.result.source)&&r.peek('planId'))continue
-  if (r.kind() === 'unsupported') { totals.complete = false; continue }
+  if (r.kind() === 'unsupported') {
+   if (!r.table.archive || (!r.table.outsideArchiveReports && /(^|\/)gift_gifts\.csv$/i.test(r.table.file))) totals.complete = false
+   continue
+  }
   if (r.kind() !== 'gift') continue
   const cents = money(r.raw('amount')), date = day(r.raw('date'))
   if (cents === null || cents === 0 || !date || !r.peek('donorId')) totals.complete = false

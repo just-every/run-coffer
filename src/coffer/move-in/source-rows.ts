@@ -23,15 +23,24 @@ export class SourceRow {
  readonly used = new Set<number>()
  private readonly fields = new Map<string, number>()
  readonly headers: string[]
- constructor(readonly table: Table, readonly cells: Cell[], row: number, readonly result: ParsedImport) {
+ constructor(readonly table: Table, readonly cells: Cell[], row: number, readonly result: ParsedImport, headers = table.rows[0].map(valueText), aliases = columnFields(result.source)) {
   this.location = { file: table.file, sheet: table.sheet, row }
-  this.headers = table.rows[0].map(valueText)
-  const aliases = columnFields(result.source)
+  this.headers = headers
+  const duplicates: [string,string][] = []
   for (let i = 0; i < this.headers.length; i++) {
    const mapping=result.spreadsheet
    const field = mapping ? mapping.columns.find(c=>c.column===this.headers[i]&&(!c.sheet||c.sheet===table.sheet))?.field : aliases.get(normalizeLabel(this.headers[i]))
-   if (field) { if (!this.fields.has(field)) this.fields.set(field, i); else this.error('DUPLICATE_COLUMN', `Columns map to the same field ${field}; export a single unambiguous column.`, this.headers[i]) }
+   if (!field) continue
+   const previous=this.fields.get(field)
+   if (previous === undefined) this.fields.set(field, i)
+   else if (table.archive && (/^Pref\. /i.test(headers[i]) !== /^Pref\. /i.test(headers[previous]))) {
+    // Preferred and unqualified contact columns are different LGL fields.
+    // Preserve the preferred value and account for the other in the review.
+    if (/^Pref\. /i.test(headers[i])) this.fields.set(field, i)
+   } else duplicates.push([field,headers[i]])
   }
+  if (!table.archive || this.kind()!=='unsupported') for (const [field,column] of duplicates)
+   this.error('DUPLICATE_COLUMN', `Columns map to the same field ${field}; export a single unambiguous column.`, column)
  }
  has(field: string) { return this.fields.has(field) }
  raw(field: string): Cell | undefined { const i = this.fields.get(field); return i === undefined ? undefined : this.cells[i] }
@@ -52,12 +61,25 @@ export class SourceRow {
  }
  kindLabel() { return ({ donor: 'constituent', gift: 'gift', pledge: 'pledge', softCredit: 'soft credit', installment: 'pledge installment', relationship: 'relationship', note: 'note', control: 'totals', unsupported: 'unrecognized' } as Record<RowKind, string>)[this.kind()] }
  kind(): RowKind {
+  if (this.table.archive) {
+   if (this.table.outsideArchiveReports) return 'unsupported'
+   const name = this.table.file.split('/').at(-1)?.toLowerCase()
+   if (name==='constituent_overview.csv') return 'donor'
+   if (name==='gift_gifts.csv' && ['','gift','pledgepayment','payment'].includes(normalizeLabel(this.peek('type')))) return 'gift'
+   if (name==='gift_pledges.csv' && ['', 'pledge'].includes(normalizeLabel(this.peek('type')))) return 'pledge'
+   if (name==='gift_soft_credits.csv' && ['','softcredit'].includes(normalizeLabel(this.peek('type')))) return 'softCredit'
+   if (this.has('donorId') && this.has('relatedDonor') && this.has('relationshipType')) return 'relationship'
+   if (this.has('installmentId') && this.has('dueOn') && (this.has('pledgeId') || this.has('parentId'))) return 'installment'
+   if (this.has('donorId') && this.has('noteId') && this.has('note') && !this.has('giftId')) return 'note'
+   return 'unsupported'
+  }
   if (['givebutter','zeffy'].includes(this.result.source)&&this.peek('planId')) return 'unsupported'
   if (this.peek('controlCount') || this.peek('controlAmount')) return 'control'
   if (this.peek('relationshipType') && this.peek('relatedDonor') && !this.peek('giftId')) return 'relationship'
   if ((this.peek('installmentId') || this.peek('dueOn')) && !this.peek('giftId')) return 'installment'
   if (this.peek('softGift') && (this.peek('softDonor') || /soft.?credit/i.test(`${this.table.file} ${this.table.sheet}`))) return 'softCredit'
   const type = normalizeLabel(this.peek('type'))
+  if (this.result.source==='lgl' && this.peek('lglConstituentType') && !this.peek('giftId') && !this.peek('amount')) return 'donor'
   if (['individual', 'organization'].includes(type) && !this.peek('giftId') && !this.peek('amount')) return 'donor'
   if (type || this.peek('giftId') || (this.peek('amount') && this.peek('date'))) {
    if (['pledge'].includes(type)) return 'pledge'

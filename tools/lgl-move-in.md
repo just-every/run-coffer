@@ -1,0 +1,22 @@
+# Little Green Light to Coffer rehearsal
+
+Harbor Learning Collective is a fictional nonprofit with 1,200 distinct constituents. The input is a synthetic Little Green Light Comprehensive Export ZIP. Generate it with `python3 tests/fixtures/move-in/lgl-comprehensive/build.py`. The public documentation establishes the ZIP format and the named overview and gift-family reports. Configured relationship, installment and activity CSVs use the report fields listed below. The fixture supplies those records as archive members to exercise their field-based detection. No authenticated Little Green Light account was used. [Comprehensive Export](https://help.littlegreenlight.com/article/459-create-a-comprehensive-export-of-your-database), [overview filename](https://www.littlegreenlight.com/blog/release-notes-december-2024/), [gift filenames](https://www.littlegreenlight.com/blog/november-2026-lgl-release-notes/), [public field mapping workbook](https://helpcenter.donordock.com/kb/guide/en/migrating-from-little-green-light-DlXpRFLHA1/Steps/1864996).
+
+| Source | Coffer | Reconciliation |
+| --- | --- | --- |
+| Constituent ID, type, names, addressee, salutation, preferred email, phone and address, deceased flag and date | Donor identity, name and contact fields, status | 1,201 rows, 1,200 identities. The repeated ID 1001 adds no separate donor. Shared addresses and inboxes keep distinct donor identities. |
+| LGL relationship IDs, endpoints and type | Relationship records, with an explicit spouse link creating one household | 30 relationships and one derived household. |
+| LGL gift ID, dated amount, fund, method, note, deductible amount and acknowledgment | Ledger line and its original acknowledgment evidence | 1,900 received gifts, 81,159,050 cents. Dates stay on the source calendar day. Campaign text is kept in the gift note. |
+| Pledge IDs, promises and dated installments, payment parent IDs | Pledges and installment balances, funded by linked ledger lines | 24 pledges, 48 installments. Coffer keeps 24 additional donor notes from the pledge descriptions. Imported reminder and follow-up automation stays on hold until staff review. |
+| Soft-credit ID, credited constituent and parent gift ID | Recognition on the original gift | 25 credits. No credit adds received cash. |
+| Note ID, constituent, date and multiline text | Donor note | 80 notes. The first preserves its Unicode, line break and surrounding spaces. |
+| Donor communication tags | Append-only withdrawals | Two withdrawals, for email and mail. A named email list has no reviewed equivalent in Coffer’s all-appeal consent. |
+| In-kind gift IDs 92000–92002 | Archive only | Three rows reported. The importer cannot establish the source valuation and required native property-gift facts. |
+| Memberships, document links and attachment | Archive only | Forty member histories, four links and one file reported. Memberships require a separate Coffer entitlement mapping. Private links and file permissions are outside the export reader. |
+| External-system IDs, alternate unqualified email, email-list membership and original creation timestamp | Available in the source ZIP | 1,205 filled fields flagged without automatic mappings. The creation timestamp with a DST offset was retained in the source. |
+
+The fixture also contains a separate synthetic bulk-delete ZIP for ID 9901. Little Green Light generates those archives separately. Only the current database ZIP was loaded and ID 9901 stays absent. [Little Green Light’s bulk-delete export behavior](https://help.littlegreenlight.com/article/459-create-a-comprehensive-export-of-your-database).
+
+The company agent uses `scripts/move-in-lgl.mjs` with a native owner session. The first call previews and returns the review ID and fingerprint. The apply call accepts the reviewed differences, follows progress, and verifies the completed journal. The same download returns the same job and ledger. The rehearsal did not call source APIs, send messages, activate payments, or change the installation's operator roster.
+
+The suite checks owner and donor views for source IDs 1005, 1007, 1008, 1009 and 1010. The owner checks compare gift date, cents, fund, method and deductibility. The donor checks compare the private gift history and verify the other donors’ gifts stay out. IDs 1001–1004 also exercise shared inboxes, including a household. Each Coffer record remains separate and the existing portal refuses ambiguous inboxes. The journey uses test-only sessions for the donor views and verifies the outbound sink stays empty.

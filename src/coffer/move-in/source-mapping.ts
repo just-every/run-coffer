@@ -14,15 +14,19 @@ const provenanceId = (r: SourceRow, kind: string) => `row:${kind}:${r.location.f
 function addDonor(r: SourceRow, out: ParsedImport) {
  const names = ['name', 'organization', 'firstName', 'middleName', 'lastName'].map(key => r.get(key))
  const prefix = r.get('prefix'), suffix = r.get('suffix')
+ const lglType=normalizeLabel(r.get('lglConstituentType'))
+ const organization = /^(yes|true|y|1)$/i.test(r.get('isOrg')) || normalizeLabel(r.peek('type')) === 'organization' || lglType==='organization' || (!!names[1] && !names[2] && !names[4])
  let name = names[0] || names[1] || names.slice(2).filter(Boolean).join(' ')
- if (!names[1]) {
+ if (!name && organization && out.source==='lgl') name=r.get('sortName')
+ if (name && !organization) {
   if (prefix && !name.toLowerCase().startsWith(prefix.toLowerCase()+' ')) name = `${prefix} ${name}`
   if (suffix && !name.toLowerCase().endsWith(' '+suffix.toLowerCase())) name = `${name} ${suffix}`
  }
- if (!name) return
+ if (!name) {
+  if (r.kind()==='donor') r.error('REQUIRED','Missing constituent name. Include the source name or name parts.','name')
+  return
+ }
  const externalId = r.required('donorId'); if (!externalId) return
- // An organization keeps no household: LGL's Is Org, a Bloomerang Organization type, or an organization name alone.
- const organization = /^(yes|true|y|1)$/i.test(r.get('isOrg')) || normalizeLabel(r.peek('type')) === 'organization' || (!!names[1] && !names[2] && !names[4])
  const donor: ParsedDonor = { location: r.location, externalId, name, firstName: names[2], middleName: names[3], lastName: names[4], prefix, suffix, nickname:r.get('nickname'), recognitionName:r.get('recognitionName'), constituentStatus:sourceStatus(r), deceasedOn:r.peek('deceasedOn')?r.date('deceasedOn'):'', statusReason:r.get('statusReason'), informalName:['neon','re-nxt'].includes(out.source)?r.verbatim('informalName'):r.get('informalName'), formalName:['neon','re-nxt'].includes(out.source)?r.verbatim('formalName'):r.get('formalName'), envelopeName:['neon','re-nxt'].includes(out.source)?r.verbatim('envelopeName'):r.get('envelopeName'), organization, ...Object.fromEntries(donorFields.map(key => [key, r.get(key)])) } as ParsedDonor
  sourceContacts(r,donor)
  donor.email = donor.email.toLowerCase()
@@ -58,10 +62,10 @@ function sourceStatus(r:SourceRow) {
 }
 
 function note(r: SourceRow, out: ParsedImport, standalone = false) {
- const text = r.get('note'); if (!text) { if (standalone) r.error('NOTE', 'Fill Note with the note text, or remove this empty note row.', 'note'); return }
+ const text = r.table.archive?r.verbatim('note'):r.get('note'); if (!text.trim()) { if (standalone) r.error('NOTE', 'Fill Note with the note text, or remove this empty note row.', 'note'); return }
  const donorExternalId = r.required('donorId'), date = r.peek('noteDate') ? r.date('noteDate') : standalone && r.peek('date') ? r.date('date') : ''
- const externalId = r.get('noteId') || provenanceId(r, 'note'), type = r.get('noteType').toLowerCase()
- if (donorExternalId) out.notes.push({ location: r.location, sourceObject:out.source==='re-nxt'&&r.headers.some(h=>normalizeLabel(h)==='actionid')?'action':out.source==='neon'&&r.headers.some(h=>normalizeLabel(h)==='activityid')?'activity':'note',externalId, donorExternalId, text, date, type })
+ const externalId = r.get('noteId') || (r.table.archive?r.required('noteId'):provenanceId(r, 'note')), type = r.get('noteType').toLowerCase()
+ if (donorExternalId && externalId) out.notes.push({ location: r.location, sourceObject:out.source==='re-nxt'&&r.headers.some(h=>normalizeLabel(h)==='actionid')?'action':out.source==='neon'&&r.headers.some(h=>normalizeLabel(h)==='activityid')?'activity':'note',externalId, donorExternalId, text, date, type })
 }
 const RELATIONSHIP_TYPES: Record<string, string> = { spouse: 'spouse', employer: 'employer', boardmember: 'board_member', foundationofficer: 'foundation_officer', introducedby: 'introduced_by' }
 function relationship(r: SourceRow, out: ParsedImport) {
@@ -101,9 +105,10 @@ function channel(r: SourceRow) {
 }
 function gift(r: SourceRow, out: ParsedImport, input: ParseInput) {
  const externalId = r.required('giftId'), donorExternalId = r.required('donorId'), amountCents = r.cents('amount'), receivedOn = r.date('date')
- const fund = r.get('fund'), campaign = r.get('campaign'), appeal = r.has('appeal') ? r.get('appeal') : undefined, checkReference = r.get('checkReference') || undefined, payment = method(r), pledgeExternalId = r.get('parentId') || r.get('pledgeId')
+ const fund = r.get('fund'), campaign = r.get('campaign'), appeal = r.has('appeal') || r.table.archive ? r.get('appeal') : undefined, checkReference = r.get('checkReference') || undefined, payment = method(r), pledgeExternalId = r.get('parentId') || r.get('pledgeId')
  if(r.get('installmentId')&&!pledgeExternalId)r.error('INSTALLMENT_LINK','Supply the payment’s parent pledge when linking an Installment ID.','installmentId')
- const note = [r.get('giftNote') || r.get('note'), r.has('appeal') && campaign ? `Campaign: ${campaign}` : ''].filter(Boolean).join('\n')
+ const noteText = r.table.archive?r.verbatim('giftNote')||r.verbatim('note'):r.get('giftNote')||r.get('note')
+ const note = [noteText, appeal!==undefined && campaign ? `Campaign: ${campaign}` : ''].filter(Boolean).join('\n')
  let goodsCents: number | null = null
  const goodsDescription = r.get('goodsDescription')
  if (r.peek('goodsAmount')) goodsCents = r.cents('goodsAmount', true)
@@ -129,7 +134,7 @@ function pledge(r: SourceRow, out: ParsedImport) {
  const appeal = r.get('appeal'), checkReference = r.get('checkReference')
  const note = [r.get('giftNote') || r.get('note'), campaign && `Campaign: ${campaign}`, appeal && `Appeal: ${appeal}`, checkReference && `Check/reference: ${checkReference}`, method && `Payment method: ${method}`].filter(Boolean).join('\n')
  if (!externalId) r.error('PLEDGE_ID', 'Fill Gift ID or Pledge ID with this pledge’s source record ID.')
- if (externalId && donorExternalId && amountCents !== null && pledgedOn) out.pledges.push({ location: r.location, externalId, donorExternalId, amountCents, pledgedOn, fund, note })
+ if (externalId && donorExternalId && amountCents !== null && pledgedOn) out.pledges.push({ location: r.location, externalId, donorExternalId, amountCents, pledgedOn, fund, note, ...(r.table.archive?{holdReminders:true}:{}) })
 }
 function installment(r: SourceRow, out: ParsedImport) {
  const externalId = r.get('installmentId') || r.get('giftId'), pledgeExternalId = r.get('pledgeId') || r.get('parentId'), dueOn = r.date(r.peek('dueOn') ? 'dueOn' : 'date'), amountCents = r.cents(r.peek('installmentAmount') ? 'installmentAmount' : 'amount')
@@ -151,7 +156,7 @@ export function mapRow(r: SourceRow, out: ParsedImport, input: ParseInput) {
  if (out.source !== 'lgl' || kind === 'donor' || kind === 'control') addDonor(r, out)
  if (kind === 'control') { note(r, out); return }
  switch (kind) {
-  case 'donor': note(r, out); if (r.peek('relatedDonor')) relationship(r, out); break
+  case 'donor': if (!r.table.archive) note(r, out); if (r.peek('relatedDonor')) relationship(r, out); break
   case 'gift': gift(r, out, input); break
   case 'pledge': pledge(r, out); break
   case 'installment': installment(r, out); break

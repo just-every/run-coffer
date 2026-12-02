@@ -89,10 +89,14 @@ export async function giftInstallmentStatements(c: Context, p: Row, giftId: stri
   event(c, 'pledge.match', 'pledge', installment.pledge_id, donorId, { giftId, installmentId, amountCents: requested })]
 }
 
+const archivePledge = `EXISTS(SELECT 1 FROM cf_move_in_records r JOIN cf_move_in_jobs j ON j.id=r.job_id
+ WHERE r.kind='pledge' AND r.native_id=p.id AND r.source='lgl' AND r.owned=1 AND json_type(j.report,'$.archiveCoverage')='array')`
+
 export async function pledgeHistory(c: { db: D1Database }, donorId: string): Promise<Row[]> {
  const day=today((await settings(c)).timezone)
  const [pledges, installments, adjustments, plans, allocations] = await Promise.all([
-  all(c, `SELECT p.*,COALESCE((SELECT SUM(g.amount_cents - CASE WHEN g.kind='reversal' THEN -1 ELSE 1 END *
+  all(c, `SELECT p.*,CASE WHEN p.api_review_required=1 AND ${archivePledge} THEN 1 ELSE 0 END AS lgl_archive_hold,
+   COALESCE((SELECT SUM(g.amount_cents - CASE WHEN g.kind='reversal' THEN -1 ELSE 1 END *
    COALESCE((SELECT SUM(a.amount_cents) FROM cf_pledge_active_allocations a WHERE a.gift_id=COALESCE(g.reverses,g.id)),0))
    FROM cf_monetary_contributions g WHERE g.pledge_id=p.id),0) AS legacy_paid_cents FROM cf_pledge_totals p WHERE p.donor_id=? ORDER BY p.pledged_on DESC,p.id`, donorId),
   all(c, 'SELECT i.*,f.status AS followup_status FROM cf_pledge_balances i JOIN cf_pledges p ON p.id=i.pledge_id LEFT JOIN cf_pledge_followups f ON f.installment_id=i.id WHERE p.donor_id=? ORDER BY i.position', donorId),
@@ -103,7 +107,7 @@ export async function pledgeHistory(c: { db: D1Database }, donorId: string): Pro
  return pledges.map(p => {
   const rows: Row[] = installments.filter(i => i.pledge_id === p.id).map(i => ({ ...i, remaining_cents: Math.max(0,i.amount_cents-i.paid_cents), due_cents: i.due_on<=day?Math.max(0,i.amount_cents-i.paid_cents):0, overdue_cents:i.due_on<day?Math.max(0,i.amount_cents-i.paid_cents):0 }))
   const paid = p.legacy_paid_cents + rows.reduce((n, i) => n + i.paid_cents, 0)
-  return { ...p, api_review_note:p.api_review_required?'Automatic pledge email is held by the public API scope policy.':null, paid_cents: paid, remaining_cents: Math.max(0, p.amount_cents - p.reduced_cents - paid), installments: rows, adjustments: adjustments.filter(a=>a.pledge_id===p.id), plan: plans.find(l=>l.pledge_id===p.id)??null, allocations: allocations.filter(a=>a.pledge_id===p.id) }
+  return { ...p, api_review_note:p.api_review_required?(p.lgl_archive_hold?'Little Green Light pledge reminders are held until reviewed.':'Automatic pledge email is held by the public API scope policy.'):null, paid_cents: paid, remaining_cents: Math.max(0, p.amount_cents - p.reduced_cents - paid), installments: rows, adjustments: adjustments.filter(a=>a.pledge_id===p.id), plan: plans.find(l=>l.pledge_id===p.id)??null, allocations: allocations.filter(a=>a.pledge_id===p.id) }
  })
 }
 
@@ -172,6 +176,7 @@ export async function advancePledgeTasks(env: Bindings, at: Date) {
  const day = today((await settings(c)).timezone, at)
  const current = `FROM cf_pledge_balances i JOIN cf_pledges p ON p.id=i.pledge_id JOIN cf_donors d ON d.id=p.donor_id
   WHERE i.due_on<? AND i.paid_cents<i.amount_cents AND d.erased_at IS NULL AND d.constituent_status='active'
+  AND (p.api_review_required=0 OR NOT ${archivePledge})
   AND NOT EXISTS(SELECT 1 FROM cf_donor_merges m WHERE m.donor_id=d.id)
   AND NOT EXISTS(SELECT 1 FROM cf_call_tasks t WHERE t.source_key='pledge:'||i.id)`
  const due = await all(c, 'SELECT i.id '+current+' ORDER BY i.due_on,i.id LIMIT 100', day)

@@ -1,7 +1,7 @@
 import { requireRole } from './auth'
 import { commit, event, fail, guard, id, integer, sql, type Context, type Row } from './db'
 
-/** Release only the API-origin hold. Native reminder and follow-up eligibility
+/** Release the review hold. Native reminder and follow-up eligibility
  * still decides whether any later run may contact this donor. */
 export async function releasePledgeEmail(c: Context, p: Row): Promise<Row> {
  requireRole(c.actor, ['owner', 'admin'], 'release pledge email')

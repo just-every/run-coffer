@@ -160,7 +160,7 @@ export async function planImport(c: Context, parsed: ParsedImport, { preview = f
   plan.householdChanges.push({before,after,sourceKey:await sourceKey(key)})
  }
  const donor = (key: string, _location: Located['location']) => plan.donorIds.get(key)||''
- for(const p of parsed.pledges) pledges.set(p.externalId,await add('pledge',p,{donor_id:donor(p.donorExternalId,p.location),amount_cents:p.amountCents,pledged_on:p.pledgedOn,due_by:parsed.installments.filter(i=>i.pledgeExternalId===p.externalId).map(i=>i.dueOn).sort().at(-1)||null,fund:p.fund,created_at:c.now,created_by:c.actor.name},undefined,plan.donorIds.get(p.donorExternalId)))
+ for(const p of parsed.pledges) pledges.set(p.externalId,await add('pledge',p,{donor_id:donor(p.donorExternalId,p.location),amount_cents:p.amountCents,pledged_on:p.pledgedOn,due_by:parsed.installments.filter(i=>i.pledgeExternalId===p.externalId).map(i=>i.dueOn).sort().at(-1)||null,fund:p.fund,created_at:c.now,created_by:c.actor.name,api_review_required:p.holdReminders?1:0},undefined,plan.donorIds.get(p.donorExternalId)))
  for(const p of parsed.pledges)if(p.note)await add('note',{...p,externalId:`pledge-note:${p.externalId}`},{donor_id:plan.donorIds.get(p.donorExternalId),occurred_on:p.pledgedOn,body:p.note,source,recorded_at:c.now,recorded_by:c.actor.name},undefined,plan.donorIds.get(p.donorExternalId))
  const positions=new Map<string,number>()
  for(const i of parsed.installments) {

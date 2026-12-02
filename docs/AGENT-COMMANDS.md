@@ -68,6 +68,25 @@ Owner or admin. Bodies up to 12 MiB of JSON.
 | `POST /api/coffer/imports/resume`, `/undo` | `{id}` |
 | `GET /api/coffer/imports/journal?id=<job-id>` | Job, plan and retained originals. |
 
+## Little Green Light move-in
+
+Use an authorized owner or admin session and the exact Coffer origin. For a saved Comprehensive Export ZIP, the script prints counts and review identifiers without printing donor records. Keep the session cookie in a private file.
+
+```sh
+node scripts/move-in-lgl.mjs "$COFFER_ORIGIN" "$SESSION_FILE" export.zip
+node scripts/move-in-lgl.mjs "$COFFER_ORIGIN" "$SESSION_FILE" export.zip "$REVIEW_ID" "$FINGERPRINT" "$ACCEPTED_REASON"
+```
+
+The first command previews. Review the reported differences and check the owner’s restore point before applying to a populated installation. The second command checks the reviewed identifiers, applies, and follows the journal to completion. A reason is required when the review has differences. Use the same review identifiers to repeat an interrupted or completed run. The script applies the explicit per-gift acknowledgment evidence with no blanket acknowledgment date.
+
+| Request | Body or result |
+| --- | --- |
+| `POST /api/coffer/move-in/preview` | `{source:"lgl",files:[{name:"export.zip",base64:"…"}]}`. Returns `id`, `fingerprint`, `canApply`, `needsAcceptance`, `archiveCoverage`, `diagnostics`, and gift reconciliation. |
+| `GET /api/coffer/move-in/issues?id=<id>` | Paginated row and field findings. Filter by `file`, `code` or `severity`. |
+| `POST /api/coffer/move-in/apply` | `{id,fingerprint,acceptedReason,acknowledged:"no"}`. Use `acceptedReason` only after reviewing differences. |
+| `POST /api/coffer/move-in/continue` | `{id}`. Repeat until the job reports `completed`. |
+| `GET /api/coffer/move-in/journal?id=<id>` | Applied counts, original coverage and post-apply gift reconciliation. |
+
 ## Backup and restore
 
 The owner-only Base portability protocol is mounted at `/api/portability/*` (`exports`, `exports/<id>/advance`, `exports/<id>/download`, `imports`, `imports/<id>/parts/<n>`, `imports/<id>/finalize`). The command line (`rer export`, `rer import`) is the simpler route; see the README.

@@ -47,7 +47,7 @@ export async function spreadsheetMappings(c:Context) {
  * Donor records do not change. */
 export async function preview(c: Context,input: ParseInput) {
  authorize(c)
- if(!input || !Array.isArray(input.files) || input.files.some(f=>!f||typeof f.name!=='string'||typeof f.base64!=='string'))fail('MOVE_IN_INPUT','Supply named CSV or XLSX files and their base64 contents.',400)
+ if(!input || !Array.isArray(input.files) || input.files.some(f=>!f||typeof f.name!=='string'||typeof f.base64!=='string'))fail('MOVE_IN_INPUT','Supply named CSV or XLSX files, or the Little Green Light ZIP, with base64 contents.',400)
  // Reuse the last successfully reviewed code dictionary unless this review supplies one.
  if(input.solicitCodes===undefined) {
   const saved=await one(c,"SELECT json_extract(report,'$.solicitCodes') AS mapping FROM cf_move_in_jobs WHERE source=? AND state='completed' AND json_type(report,'$.solicitCodes')='object' ORDER BY created_at DESC LIMIT 1",input.source)
@@ -89,7 +89,8 @@ export async function preview(c: Context,input: ParseInput) {
  for(const [key,count] of [['Restricted constituents',restrictionIds.length],['Solicitation restrictions',(parsed.solicitations??[]).length],...['email','mail','phone','sms'].map(channel=>[`${channel} withdrawals`,(parsed.channelWithdrawals??[]).filter(r=>r.channel===channel&&(!r.status||r.status==='withdrawn')).length])] as [string,number][])rows.push({scope:'restriction',key,sourceCount:count,cofferCount:count,sourceCents:null,cofferCents:0,matches:true})
  const diagnostics=ordered(parsed.diagnostics)
  const fingerprint=await contentHash({fileFingerprint,rows,diagnostics})
- const canApply=!diagnostics.some(d=>d.severity==='error'), needsAcceptance=rows.some(r=>!r.matches)||parsed.unmapped.length>0, counts=summary(parsed)
+ const canApply=!diagnostics.some(d=>d.severity==='error'), needsAcceptance=rows.some(r=>!r.matches)||parsed.unmapped.length>0||Boolean(parsed.archiveCoverage?.some(f=>f.omitted))
+ const counts={...summary(parsed),...(parsed.archiveCoverage?{pledgeNotes:parsed.pledges.filter(p=>p.note).length}:{})}
  if(!prior || ['reviewed','undone'].includes(prior.state)){
   await store(c,{id,fileFingerprint,fingerprint,source:input.source,prior,report:{...reportOf(parsed,{rows,canApply,needsAcceptance,counts,parts:canApply?parts.length:0}),...(input.source==='spreadsheet'?{spreadsheetNativeDonors:[...nativeDonors]}:{}),previewNativeDonors:[...nativeDonors],spreadsheet:parsed.spreadsheet,customFields:parsed.customFields,definitionMappings:parsed.definitionMappings,recurringReferences:parsed.recurringReferences,opportunities:parsed.opportunities,designations:parsed.gifts.filter(g=>g.designations).map(g=>[g.externalId,g.designations]),sourceColumns:parsed.sourceColumns,skyDefinitionSnapshot:parsed.definitionMappings?await skyDefinitionSnapshot(c,parsed.definitionMappings.map(m=>m.key)):undefined,customDefinitions:await customFields(c),...(parsed.columnDefinitions?.length?{customReview:await buildCustomReview(parsed.columnDefinitions,parsed.columnMappings??[],[],1)}:{})},parts:canApply?parts:[],issues:diagnostics.filter(d=>d.code!=='UNMAPPED')})
   await stageSourceIndex(c,id,input.source,sourceRecords(parsed))

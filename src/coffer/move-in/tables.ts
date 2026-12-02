@@ -6,7 +6,7 @@ export const tables = {
  solicitation: { table:'cf_solicitation',key:'donor_id',columns:['period','donor_id','version','type','starts_on','ends_on','channels','max_asks','source','source_ref','source_on','recorded_at','recorded_by_id','recorded_by_name'] },
  consent: { table:'cf_consents',key:'id',columns:['id','donor_id','channel','status','method','evidence','captured_on','recorded_at','recorded_by'] },
  recognition: { table:'cf_donor_recognition',key:'donor_id',columns:['donor_id','anonymous','recognition_name','honor_roll_opt_in','version'] },
- pledge: { table: 'cf_pledges', key: 'id', columns: ['id','donor_id','amount_cents','pledged_on','due_by','fund','created_at','created_by'] },
+ pledge: { table: 'cf_pledges', key: 'id', columns: ['id','donor_id','amount_cents','pledged_on','due_by','fund','created_at','created_by','api_review_required'] },
  installment: { table: 'cf_pledge_installments', key: 'id', columns: ['id','pledge_id','position','due_on','amount_cents','remind_on','reminder_status'] },
  gift: { table: 'cf_gifts', key: 'id', columns: ['id','version','donor_id','kind','reverses','received_on','amount_cents','method','reference','fund','pledge_id','goods','goods_cents','goods_description','note','source','created_at','created_by'] },
  giftDesignation: {table:'cf_gift_allocations',key:'id',columns:['id','gift_id','position','fund','campaign_id','amount_cents']},
@@ -32,6 +32,7 @@ export const snapshot = (kind: Kind, alias = 'n') => `json_object(${tables[kind]
 /** Older import snapshots predate the acknowledgment custody columns. Their
  * implicit database defaults still fence any later version or linked record. */
 export const custodySnapshot = (kind: Kind, alias = 'r') => {
+ if(kind==='pledge')return `json_set(${alias}.snapshot,'$.api_review_required',COALESCE(json_extract(${alias}.snapshot,'$.api_review_required'),0))`
  if(kind==='recurringReference')return `json_set(${alias}.snapshot,'$.fund',COALESCE(json_extract(${alias}.snapshot,'$.fund'),''),'$.appeal',COALESCE(json_extract(${alias}.snapshot,'$.appeal'),''),'$.source_schedule',COALESCE(json_extract(${alias}.snapshot,'$.source_schedule'),'{}'))`
  if (kind !== 'acknowledgment') return `${alias}.snapshot`
  const defaults: Record<string,string> = {version:'1',outcome_unknown:'0',updated_by_id:"'coffer-import'",updated_by_role:"'owner'",change_source:"'automatic'"}

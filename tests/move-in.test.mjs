@@ -435,3 +435,12 @@ test('MOVE-009: reviewed Stripe card and ACH mappings preserve evidence without 
  const {vaultMappingJourney}=await import('./vault-mapping-journey.mjs')
  await vaultMappingJourney()
 })
+
+test('MOVE-001: the Little Green Light Comprehensive Export reconciles and repeats without mail or account changes', async t => {
+ const { lglComprehensiveJourney } = await import('./lgl-comprehensive-journey.mjs')
+ await run(h => lglComprehensiveJourney(h, t), { triggerHandlers: true })
+})
+test('MOVE-001: the Little Green Light archive is validated before any record can apply', async () => {
+ const { lglComprehensiveValidation } = await import('./lgl-comprehensive-journey.mjs')
+ await run(lglComprehensiveValidation)
+})
