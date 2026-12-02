@@ -2059,7 +2059,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "a61676669e3a468ba0561eb103fa97fc9cc370f4c4e0f77ab1ad418e45e6dad3",
+      "sha256": "f0da837a2d69cba2db70243828d1d67bb8709e293e952cba1dfb53f955f4aac7",
       "executable": false
     },
     "scripts/backup-hosted.mjs": {
@@ -7407,7 +7407,7 @@
       "executable": false
     },
     "tests/branding-lock.test.mjs": {
-      "sha256": "605ae6026e071c68026bc5735e4e5c0a83226d798751212dbba8be52bea39b74",
+      "sha256": "9debc0c2c782a3b6ded9a8eca062e258886a29936f05b16e7089363e91680d78",
       "executable": false
     },
     "tests/browser-journey.mjs": {
