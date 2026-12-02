@@ -13,6 +13,7 @@ import { runWelcome } from './coffer/communications/welcome'
 import { receiveReply } from './coffer/communications/replies'
 import { runMarketingSync } from './coffer/communications/scheduler'
 import { withDemo } from './modules/demo/index.mjs'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
 import { rejectedResponse } from './base/rejected-response'
 import start from '@tanstack/react-start/server-entry'
 import { Hono } from 'hono'
@@ -26,6 +27,7 @@ import { identity } from './identity'
 import { runAgentJobs } from './coffer/agent/jobs'
 import { advancePledgeTasks, runPledgeReminders } from './coffer/pledges'
 import { cofferResponse } from './coffer/http'
+import { applyFirstRun, companyContent } from './coffer/first-run'
 import { seedDemo } from './demo'
 
 const api = new Hono<{ Bindings: Bindings }>()
@@ -40,7 +42,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo<Bindings, ExportedHandler<Bindings>>({
+const worker = {
   async email(message,env) { await receiveReply(message,runtimeBindings(env)) },
   async scheduled(controller, env, execution) {
     execution.waitUntil(runMarketingSync(runtimeBindings(env),new Date(controller.scheduledTime)))
@@ -70,12 +72,18 @@ export default withDemo<Bindings, ExportedHandler<Bindings>>({
     if (auth) return auth
     // The installed variant: the Lobby at / and the public claim state it reads.
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
-    const state = await setupStateResponse(request, runtimeBindings(env))
+    const bindings = runtimeBindings(env)
+    const state = await setupStateResponse(request, bindings)
     if (state) return state
-    const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
-    if (lobby) return lobby
     const coffer = await cofferResponse(request, env)
     if (coffer) return rejectedResponse(request, coffer)
+    const lobby = await lobbyResponse(request, bindings, identity)
+    if (lobby) return lobby
     return rejectedResponse(request, await dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request))))
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>
+
+export default withDemo<Bindings, ExportedHandler<Bindings>>(
+  withFirstRun<Bindings, typeof worker>(worker, { content: companyContent, apply: applyFirstRun }),
+  { seed: seedDemo },
+)

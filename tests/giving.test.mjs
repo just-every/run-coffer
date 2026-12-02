@@ -1,12 +1,49 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHmac,randomUUID} from 'node:crypto'
-import {run,donor} from './harness.mjs'
+import {run,donor,reviewed} from './harness.mjs'
 import {fixedNow} from './fixed-clock.mjs'
 
 const webhookSecret='synthetic-coffer-3001'
 const form=(values,as='')=>({method:'POST',as,headers:{'content-type':'application/x-www-form-urlencoded'},raw:new URLSearchParams(values).toString()})
 const cookie=response=>response.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ')
+
+test('company setup opens a public giving page and leaves financial and receipt setup to staff',()=>run(async h=>{
+ const initial=await h.get('/api/coffer/settings')
+ assert.equal(initial.organisation,'Riverbend Literacy Project')
+ assert.equal(initial.timezone,'America/Chicago')
+ assert.equal(initial.ein,'')
+ assert.equal(initial.reviewed_at,null)
+ assert.equal((await h.get('/api/coffer/donors')).total,0)
+ assert.deepEqual((await h.get('/api/coffer/giving/campaigns')).campaigns,[])
+ const homepage=await h.request('/',{as:''})
+ assert.equal(homepage.status,200)
+ const html=await homepage.text()
+ assert.match(html,/Support Riverbend Literacy Project/)
+ assert.match(html,/Free reading groups &amp; tutoring/)
+ assert.match(html,/mailto:giving@example.test/)
+ assert.doesNotMatch(html,/owner@example.test|checkout/)
+ assert.equal((await h.request('/give',{as:'',method:'HEAD'})).status,200)
+ assert.equal((await h.request('/api/coffer/settings',{as:''})).status,401)
+ const audit=async()=> (await h.get('/api/coffer/audit?action=first_run.applied')).rows
+ const [entry]=await audit()
+ assert.equal(entry.actor_name,'Installer')
+ assert.equal(entry.actor_role,'system')
+
+ const member=await h.person('first-run-member@example.test')
+ await h.command('settings.givingProfile',{version:initial.version,visible:true},{as:member.cookie,status:403})
+ await h.command('settings.givingProfile',{version:initial.version,visible:true,website:'javascript:alert(1)'},{status:400})
+ assert.equal((await h.get('/api/coffer/settings')).version,initial.version)
+ const campaign=await h.api('/api/coffer/giving/campaigns',{name:'Support tutoring',slug:'tutoring',description:'Support free literacy tutoring.',fund:'Literacy',goal:'1000.00'})
+ assert.match(await (await h.request('/give',{as:''})).text(),new RegExp('/give/'+campaign.slug))
+ await reviewed(h)
+ const current=await h.get('/api/coffer/settings')
+ const hidden=await h.request('/app/actions',form({command:'settings.givingProfile',version:current.version,about:'Owner edited mission.'},h.owner))
+ assert.equal(hidden.status,303)
+ assert.equal((await h.request('/give',{as:''})).status,404)
+ assert.equal(JSON.parse((await h.get('/api/coffer/settings')).giving_profile).about,'Owner edited mission.')
+ assert.equal((await audit()).length,1)
+},{entry:'tests/first-run-worker.ts'}))
 
 test('GIVE-001: branded campaign forms embed at desktop and phone widths, retain typed paid answers and refuse changed or erased replay', async () => {
  const {givingFormJourney} = await import('./giving-form-journey.mjs')

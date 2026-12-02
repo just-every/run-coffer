@@ -5,6 +5,7 @@ import { campaignImageFields, campaignVideoForm } from './manage-media-ui'
 import { feeCoverFields } from './fee-cover'
 import { campaigns, subscriptions } from './campaigns'
 import { available, managed, type GivingEnv } from './stripe'
+import { givingProfilePanel } from './profile-ui'
 
 function connection(c: Context) {
  const env = c.env as GivingEnv
@@ -26,9 +27,10 @@ export async function donorGiving(c: { db: D1Database }, donorId: string) {
  return box('Recurring giving', `<ul class="list">${plans.map(s => `<li><strong>${e(recurringLabel(s))}</strong><br>${e(s.campaign)}${s.cancel_at_period_end ? '<br>Ends at the close of the billing period.' : ''}${s.recovered ? `<br>${chip('Failed card · Retried successfully', 'ok')}` : s.failed_attempts ? `<br>${chip('Failed card · Stripe retries scheduled', 'warn')}${s.next_attempt_at ? `<br>Next attempt: ${e(new Date(s.next_attempt_at * 1000).toISOString().slice(0, 16).replace('T', ' '))} UTC` : ''}` : ''}</li>`).join('')}</ul>`)
 }
 
-export async function givingManageResponse(c:Context){
+export async function givingManageResponse(c:Context, profileSaved: boolean){
  const nonce=crypto.randomUUID().replaceAll('-','')
- const response=await page('Giving',await givingManagePage(c)+`<script nonce="${nonce}" src="/giving/campaign-upload.js" defer></script>`,c.actor,200,'/app/giving')
+ const profile=await givingProfilePanel(c, ['owner','admin'].includes(c.actor.role), profileSaved)
+ const response=await page('Giving',profile+await givingManagePage(c)+`<script nonce="${nonce}" src="/giving/campaign-upload.js" defer></script>`,c.actor,200,'/app/giving')
  response.headers.set('content-security-policy',response.headers.get('content-security-policy')+`; script-src 'nonce-${nonce}'; connect-src 'self'`)
  return response
 }

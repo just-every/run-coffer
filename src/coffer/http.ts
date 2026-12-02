@@ -165,6 +165,7 @@ import { updateFeeCover } from './giving/fee-cover'
 import { createCampaign, campaigns } from './giving/campaigns'
 import { publishCampaign } from './giving/campaign-publication'
 import { givingManageResponse } from './giving/manage-ui'
+import { givingHomeResponse } from './giving/profile-ui'
 import { givingFormResponse } from './giving/form-response'
 import { checkStripe, givingSetupPage } from './giving/setup'
 import { invitePerson, people } from './people'
@@ -277,7 +278,12 @@ export async function cofferResponse(request: Request, original: Bindings): Prom
  return response
 }
 async function cofferHandler(request: Request, original: Bindings): Promise<Response | null> {
- if(new URL(request.url).pathname==='/api/coffer/shops/shopify/webhook')return shopWebhook(request,runtimeBindings(original))
+ const url = new URL(request.url), path = url.pathname
+ if (path === '/' || path === '/give') {
+  const home = await givingHomeResponse(request, runtimeBindings(original))
+  if (home) return home
+ }
+ if(path==='/api/coffer/shops/shopify/webhook')return shopWebhook(request,runtimeBindings(original))
  if(new URL(request.url).pathname==='/api/coffer/calendar/bookings')return bookingWebhook(request,runtimeBindings(original))
  const rest=await restApiResponse(request,original)
  if(rest){if(rest.context)responseAuthorities.set(request,rest.context);return rest.response}
@@ -286,7 +292,6 @@ async function cofferHandler(request: Request, original: Bindings): Promise<Resp
  if(new URL(request.url).pathname==='/api/coffer/postal/events')return postalEvents(request,original)
  if (new URL(request.url).pathname === '/api/coffer/mail/events') return receiptEvents(request, original)
  const publicGiving = await givingResponse(request, original); if (publicGiving) return publicGiving
- const url = new URL(request.url), path = url.pathname
  if (!ROUTES.test(path)) return null
  const isMcp = path === '/api/coffer/mcp' || path === '/mcp'
  const env = runtimeBindings(original), isApi = path.startsWith('/api/') || isMcp
@@ -606,6 +611,7 @@ function actionPage(command: string, input: any, result: any, actor: Actor, time
  if(command==='person.defaultsPreview')return page('Review name defaults',`<p>${result.changed} person records will change. Overrides and prepared documents are preserved.</p>${form('person.defaults','<p>Save these defaults for existing and new people.</p>','Save name defaults',result)}<p><a href="/app/settings">Back to settings</a></p>`,actor)
  if(command==='person.defaults')return redirect('/app/settings?saved=1')
  if (command === 'settings.update') return redirect('/app/settings?saved=1')
+ if (command === 'settings.givingProfile') return redirect('/app/giving?profileSaved=1#giving-profile')
  if (command.startsWith('letterTemplate.')) return redirect('/app/settings?saved=1#thank-you-templates')
  if (command === 'donor.create') return redirect(`/app/donors/${result.id}`)
  if(input.returnGiftId)return redirect('/app/gifts?gift='+encodeURIComponent(input.returnGiftId)+'#selected-gift-acknowledgment')
@@ -814,7 +820,7 @@ async function screen(c: Context, url: URL, request: Request): Promise<Response>
  if (path === '/app/pipeline') return show('Major-gift pipeline', await majorGiftsPage(c,url))
  if (path === '/app/reports/dashboard') return show('Fundraising dashboard', await dashboardPage(c,url))
  if (path === '/app') return show('Today', await home(c,url))
- if (path === '/app/giving') return givingManageResponse(c)
+ if (path === '/app/giving') return givingManageResponse(c, url.searchParams.has('profileSaved'))
  if (path === '/app/giving/setup') return show('Connect Stripe', await givingSetupPage(c))
  if (path === '/app/gifts') return page('Gifts', await giftsPage(c, url), actor, 200, path, { hideTitle: true })
  if (path === '/app/donors') return show('Donors', await donorsPage(c, url))

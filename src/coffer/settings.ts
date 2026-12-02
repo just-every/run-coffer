@@ -13,6 +13,7 @@ export type Settings = {
  religious_organization: number; token_year: number | null; token_max_value_cents: number; token_min_gift_cents: number; token_max_cost_cents: number
  fiscal_year_start: string
  online_receipts: 'automatic' | 'review'
+ giving_profile: string | null
 }
 export async function settings(c: { db: D1Database }): Promise<Settings> {
  const row = await one<Settings>(c, 'SELECT * FROM cf_settings WHERE id=1')

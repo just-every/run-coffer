@@ -2,11 +2,13 @@ import { rejectedResponse } from './base/rejected-response'
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
 import { firstRunResponse } from './base/setup'
+import { admitted } from './base/setup-state'
 import { fontDocumentResponse } from './base/font-response'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { operatorMail } from './mail.server.mjs'
 import branding from './branding.json'
 import { event } from './coffer/db'
+import { companyContent } from './coffer/first-run'
 
 // The edition's declared theme (public/rer-theme.css), as Base frames link it.
 const theme = { href: '/rer-theme.css', productName: branding.name, accentColor: branding.primaryColor }
@@ -93,7 +95,16 @@ async function handleAuthResponse(request: Request, original: Bindings): Promise
  }
  if (url.pathname.startsWith('/auth/')) return fontDocumentResponse(await createAuthHandler(operatorAuth(env))(request))
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
-  const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
+  const auth = operatorAuth(env)
+  // An answers-based installation is prepared before routing. Native sessions
+  // still gate the workspace and every staff operation.
+  if (companyContent && env.RER_DEMO !== '1' && admitted(request, env.AUTH_ORIGIN)
+    && await env.DB.prepare('SELECT 1 FROM cf_settings WHERE id=1 AND giving_profile IS NOT NULL').first()) {
+   if (url.pathname !== '/setup') return null
+   if (['GET', 'HEAD'].includes(request.method) && await auth.getSession(request))
+    return new Response(null, { status: 303, headers: { location: '/app', 'cache-control': 'no-store' } })
+  }
+  const setup = await firstRunResponse(request, env, auth, { theme })
   if (setup) return setup
  }
  return null

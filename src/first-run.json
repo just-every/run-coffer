@@ -1,0 +1,20 @@
+{
+  "opens": "the public giving page at / and the signed-in Today workspace at /app",
+  "takes": {
+    "about": {
+      "label": "public nonprofit mission"
+    },
+    "email": {
+      "label": "public giving contact email"
+    },
+    "phone": {
+      "label": "public giving contact phone"
+    },
+    "address": {
+      "label": "public organization address"
+    },
+    "website": {
+      "label": "public organization website"
+    }
+  }
+}

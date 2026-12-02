@@ -79,6 +79,7 @@ import { correctReceipt } from './receipt-corrections'
 import { ackCommand } from './acknowledgements'
 import { appealCommand } from './appeals'
 import { settingsCommand } from './settings'
+import { saveGivingProfile } from './giving/profile'
 import { letterTemplateCommand } from './letter-templates'
 import { deliveryCommand } from './letter-delivery'
 import { prepareStatements } from './year-end'
@@ -132,7 +133,7 @@ export const ACCESS: Record<string, Role[]> = {
  'softCredit.acknowledge': STAFF, 'softCredit.resetAcknowledgment': STAFF, 'softCredit.doNotAcknowledge': MANAGERS,
  'softCredit.record': STAFF, 'softCredit.remove': STAFF, 'tribute.record': STAFF, 'match.record': STAFF, 'match.receive': STAFF,
  'pledge.remind': STAFF, 'pledge.match': STAFF, 'pledge.reduce': STAFF, 'pledge.writeOff': STAFF, 'pledge.linkPlan': STAFF, 'pledge.releaseEmail': MANAGERS,
- 'gift.reverse': MANAGERS, 'gift.classify': MANAGERS, 'settings.update': MANAGERS, 'letterTemplate.save': MANAGERS, 'letterTemplate.retire': MANAGERS,
+ 'gift.reverse': MANAGERS, 'gift.classify': MANAGERS, 'settings.update': MANAGERS, 'settings.givingProfile': MANAGERS, 'letterTemplate.save': MANAGERS, 'letterTemplate.retire': MANAGERS,
  'ack.correct': MANAGERS, 'ack.prepareStatements': MANAGERS, 'ack.send': MANAGERS, 'ack.checkDelivery': MANAGERS, 'ack.printed': MANAGERS, 'ack.prepare': PREPARERS, 'ack.approve': MANAGERS, 'ack.discard': MANAGERS, 'ack.export': MANAGERS, 'ack.markSent': MANAGERS,
  'marketing.sync': MANAGERS, 'marketing.connectMango': MANAGERS, 'marketing.connectMailchimp': MANAGERS, 'marketing.chooseAudience': MANAGERS, 'marketing.check': MANAGERS, 'marketing.disconnect': MANAGERS, 'marketing.refresh': MANAGERS, 'appeal.send': MANAGERS, 'journey.publish': MANAGERS, 'journey.run': MANAGERS, 'journey.stop': MANAGERS, 'journey.cap': MANAGERS, 'welcome.publish': MANAGERS, 'welcome.run': MANAGERS, 'reply.complete': STAFF, 'reply.proposeStop': STAFF, 'reply.confirmStop': STAFF, 'reply.reverseStop': STAFF,
  'appeal.prepare': [...PREPARERS,'member'], 'appeal.approve': MANAGERS, 'appeal.discard': MANAGERS, 'appeal.export': MANAGERS, 'appeal.markSent': MANAGERS,
@@ -158,6 +159,7 @@ export async function execute(c: Context, command: string, input: unknown): Prom
  if(command==='calls.rank')return rankCalls(c,p)
  if(command==='calls.policy')return saveCallRankPolicy(c,p)
  if (command === 'settings.update') return settingsCommand(c, p)
+ if (command === 'settings.givingProfile') return saveGivingProfile(c, p)
  if(command.startsWith('calendar.'))return (await calendarCommand(c,command,p))!
  if(command.startsWith('booking.'))return (await bookingCommand(c,command,p))!
  if (command.startsWith('agentGrant.')) return (await agentGrantCommand(c,command,p))!

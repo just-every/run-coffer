@@ -32,6 +32,10 @@ The link takes you to a one-time **Finish setup** page: tick the box and continu
 
 To install for a real owner mailbox instead of the automatic local owner, run `npx -y @runeditrun/rer install just-every/run-coffer`, then `rer setup` and answer its prompts from the checkout, then `rer dev`. [RUN-LOCALLY.md](RUN-LOCALLY.md) covers private answers, the Node runtime and recovery; `rer describe` lists every command.
 
+For an installation prepared from company answers, put `OWNER_EMAIL` and a `company` object in a private answers file inside the checkout. Run `rer setup --answers .rer/local/company-answers.json --non-interactive` and then `rer dev`. Coffer opens **Today** for signed-in staff and shows donors the nonprofit's giving page at `/` and `/give`. Put only public information in `company.about`, `email`, `phone`, `address` and `website`. Setup stores those answers in tracked source. The owner mailbox stays private.
+
+Staff can record real gifts or review a saved export under **More**. An owner or admin can edit or hide the public page in **Giving**. To take card gifts, connect Stripe and the checkout security check, then publish a campaign. Review the EIN and letter wording in **Letter settings** before preparing acknowledgements. Coffer's gift ledger uses USD.
+
 ## Your first week in Coffer
 
 The **Today** page lists these steps and ticks each one off as you finish it.
