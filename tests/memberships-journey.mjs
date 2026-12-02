@@ -15,8 +15,8 @@ export async function membershipsJourney(){
   const get=(p,o={})=>h.get(p,{as:staffCookie,...o,headers:{...headers(),...o.headers}})
   const api=(p,b,o={})=>h.api(p,b,{as:staffCookie,...o,headers:{...headers(),...o.headers}})
   const command=(c,b,o={})=>h.command(c,b,{as:staffCookie,...o,headers:{...headers(),...o.headers}})
-  const renewSession=async(target=h)=>{
-   const account=await target.get('/auth/session'),email=account.operator.email
+  const renewSession=async(target=h,operatorEmail)=>{
+   const email=operatorEmail??(await target.get('/auth/session')).operator.email
    const sent=await target.request('/auth/magic-link',{method:'POST',as:'',body:{email},headers:headers()});assert.equal(sent.status,202,await sent.text())
    const link=target.messages.at(-1).text.match(/https?:\/\/[^\s<>]+\/auth\/confirm\?token=[^\s<>]+/)[0]
    const response=await target.request('/auth/confirm',{method:'POST',as:'',body:{token:new URL(link).searchParams.get('token')},headers:headers()});assert.equal(response.status,303)
@@ -33,6 +33,8 @@ export async function membershipsJourney(){
   const endpoint='/api/coffer/memberships',member=await h.person(['synthetic-coffer-7401','example.test'].join('@'))
   await get(endpoint,{as:'',status:401});await get(endpoint,{as:member.cookie,status:403})
   await api(endpoint,levelInput,{as:member.cookie,status:403})
+  await api(endpoint,{action:'sendReminder'},{as:'',status:401})
+  await api(endpoint,{action:'sendReminder'},{as:member.cookie,status:403})
   await api(endpoint,{...levelInput,benefit:'121'},{status:400})
   const admin=await h.person(['synthetic-coffer-7406','example.test'].join('@'),'admin')
   await get(endpoint,{as:admin.cookie})
@@ -49,7 +51,7 @@ export async function membershipsJourney(){
   }
   await join(7402,{authorizeRenewal:'no'},400);await join(7402,{levelVersion:'9'},409)
   assert.equal(edge.state.plans.size,0,'No authorization or stale terms reach the processor')
-  const a=await join(7402,{amount:'1',amountCents:'100',frequency:'once'}),b=await join(7403)
+  const a=await join(7402,{amount:'1',amountCents:'100',frequency:'once'}),b=await join(7403,{emailConsent:'yes'})
   assert.equal((await get(endpoint)).memberships.length,0,'A checkout or subscription alone grants no paid membership')
   for(const {sub} of [a,b])await deliver('invoice.paid',sub.latest_invoice)
   let state=await get(endpoint),annual=()=>state.counts.find(c=>c.levelId===level.id)
@@ -69,7 +71,7 @@ export async function membershipsJourney(){
   let progress=await get('/api/coffer/giving/campaigns/'+campaign.id)
   assert.deepEqual([progress.raisedCents,progress.pledgedOutstandingCents,progress.softCreditCents,progress.giftCount,progress.donorCount,progress.newDonors,progress.recurringDonors,progress.averageGiftCents],[24000,0,0,2,2,2,2,12000])
   // Native public form, level configuration and paid membership states use real HTTP.
-  const screens=async(phase)=>withBrowserWorker({...h,owner:staffCookie},async(context,origin)=>{
+  const screens=async(phase,session=staffCookie)=>withBrowserWorker({...h,owner:session},async(context,origin)=>{
    const page=await context.newPage();await page.setExtraHTTPHeaders(headers())
    const directory=process.env.COFFER_MEMBERSHIP_BROWSER
    if(directory)await mkdir(directory,{recursive:true})
@@ -85,6 +87,16 @@ export async function membershipsJourney(){
       if(path==='/app/giving/memberships'){assert.ok(await page.getByText(phase==='joined'?'2 active':'1 active', {exact:false}).count());if(phase==='lapsed')assert.ok(await page.getByText('Held · not sent',{exact:true}).count())}
      }
      if(directory)await page.screenshot({path:`${directory}/${phase}-${path.includes('settings')?'settings':path.includes('annual-reader')?'form':'memberships'}-${width}.png`,fullPage:true})
+    }
+    if(phase==='lapsed'){
+     const button=page.getByRole('button',{name:'Approve and send reminder'})
+     assert.equal(await button.count(),1,'Only the current term can be approved')
+     assert.ok(await page.getByText('To '+b.input.email,{exact:false}).count())
+     if(width===390){
+      await button.click()
+      await page.getByText('Submitted to mail provider',{exact:true}).waitFor()
+      assert.equal(await button.count(),0)
+     }
     }
    }
    await page.close()
@@ -140,10 +152,23 @@ export async function membershipsJourney(){
   await api('/api/coffer/agent/recovery/run',{})
   assert.equal(h.messages.filter(m=>m.text?.includes('/giving/portal/confirm?token=')).length,2,'Reconciliation creates no automatic duplicate recovery notice')
   state=await get(endpoint);assert.equal(state.memberships.find(m=>m.id===first.id).state,'grace');assert.equal(annual().grace,2)
+  const drafts=(await api(endpoint,{action:'reminders'})).reminders
+  assert.equal(drafts.length,2)
+  const approve=m=>{
+   const draft=drafts.find(r=>r.membership_id===m.id)
+   return {action:'sendReminder',id:draft.id,donorId:draft.donor_id,recipientEmail:draft.donor_email,confirm:'SEND'}
+  }
+  const firstApproval=approve(first), secondApproval=approve(second)
+  const renewalMail=()=>h.messages.filter(m=>m.subject==='Membership renewal reminder for Annual reader')
+  assert.equal((await api(endpoint,firstApproval,{status:409})).error,'REMINDER_RESTRICTED','Recovery notices do not grant permission for renewal asks')
+  await command('solicitation.set',{donorId:first.donor_id,version:1,type:'none',startsOn:'2027-01-10'})
   Object.assign(bill,paid,{attempt_count:2});a.sub.status='active'
   await deliver('invoice.paid',bill.id);await deliver('invoice.payment_succeeded',bill.id)
   state=await get(endpoint);assert.equal(annual().active,1);assert.equal(annual().grace,1)
   assert.equal(state.memberships.find(m=>m.id===first.id).expires_on,'2028-01-10')
+  const superseded=await api(endpoint,firstApproval,{status:409})
+  assert.equal(superseded.message,'The paid term has changed.')
+  assert.equal(renewalMail().length,0,'A later paid invoice makes the prepared reminder stale')
   const renewed=await history();assert.equal(renewed.gifts.length,2);assert.equal(renewed.letters.length,2);assert.equal(renewed.subscriptions[0].recovered,1)
   assert.equal(renewed.gifts.reduce((s,g)=>s+g.amount_cents-g.goods_cents,0),20000)
   await api('/api/coffer/payments/sync',{payoutId:'po_membership_renewal'})
@@ -155,9 +180,24 @@ export async function membershipsJourney(){
   const mails=h.messages.length
   await api(endpoint,{action:'reminders'});await api(endpoint,{action:'reminders'})
   state=await get(endpoint);assert.equal(annual().active,1);assert.equal(annual().lapsed,1)
-  assert.equal(state.reminders.length,1);assert.equal(state.reminders[0].status,'held');assert.equal(state.reminders[0].membership_id,second.id)
+  assert.equal(state.reminders.length,2);assert.equal(state.reminders.find(r=>r.id===secondApproval.id).status,'held')
   assert.equal(h.messages.length,mails,'Preparing and replaying reminders never submits mail')
-  await screens('lapsed')
+  const permission=status=>command('consent.record',{donorIds:[second.donor_id],channel:'email',status,method:'paper form',evidence:'Member updated permission for email appeals.',capturedOn:'2027-02-09'})
+  await permission('withdrawn')
+  const withdrawn=await api(endpoint,secondApproval,{status:409})
+  assert.equal(withdrawn.message,'Current email consent is required.')
+  await permission('granted')
+  await api(endpoint,{...secondApproval,confirm:''},{status:400})
+  await api(endpoint,{...secondApproval,recipientEmail:a.input.email},{status:409})
+  assert.equal(renewalMail().length,0)
+  await screens('lapsed',await renewSession(h,admin.session.operator.email))
+  const [message]=renewalMail()
+  assert.deepEqual(message.to,[b.input.email])
+  for(const phrase of ['Annual reader','2027-01-10','$120.00','$20.00',levelInput.benefitDescription])assert.ok(message.text.includes(phrase))
+  assert.equal((await api(endpoint,secondApproval,{status:409})).error,'REMINDER_ATTEMPTED')
+  const replayed=await api(endpoint,{action:'reminders'})
+  assert.equal(replayed.reminders.find(r=>r.id===secondApproval.id).status,'submitted')
+  assert.equal(renewalMail().length,1,'Preparing again or resubmitting the reviewed form cannot send a second email')
   // A changed membership quote cannot alter a previously authorized plan.
   await api(endpoint,{action:'retire',id:level.id,version:2},{status:409})
   await api(endpoint,{action:'retire',id:level.id,version:1})

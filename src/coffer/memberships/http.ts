@@ -1,3 +1,4 @@
+import { sendMembershipReminder } from './reminders'
 import { campaigns } from '../giving/campaigns'
 import { givingBody, givingRedirect } from '../giving/http'
 import { checkout } from '../giving/checkout'
@@ -32,7 +33,15 @@ export async function membershipResponse(request:Request,c:Context,read:()=>Prom
  if(!api&&!config&&path!=='/app/giving/memberships')return null
  membershipStaff(c)
  if(request.method==='POST'){
-  const p=await read(),result=p.action==='create'?await createMembershipLevel(c,p):p.action==='retire'?await retireMembershipLevel(c,p):p.action==='reminders'?await prepareMembershipReminders(c):fail('INPUT','Choose a membership action.',400)
+  const p=await read()
+  let result
+  switch(p.action){
+   case 'create': result=await createMembershipLevel(c,p); break
+   case 'retire': result=await retireMembershipLevel(c,p); break
+   case 'reminders': result=await prepareMembershipReminders(c); break
+   case 'sendReminder': result=await sendMembershipReminder(c,p); break
+   default: fail('INPUT','Choose a membership action.',400)
+  }
   return api?Response.json(result,{headers:{'cache-control':'no-store'}}):givingRedirect(config?'/app/settings/memberships':'/app/giving/memberships')
  }
  if(request.method!=='GET')fail('METHOD','Use the membership form.',405)

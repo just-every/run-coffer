@@ -1189,7 +1189,13 @@
     },
     {
       "binding": "DB",
-      "name": "core-0195_coffer_giving_profile.sql",
+      "name": "core-0195_coffer_membership_reminder_submission.sql",
+      "sha256": "e10733847e83ab6c236ccdb0c1f1b237069b0b1fa43b6ca6731d9e2d8518fe9e",
+      "sql": "-- Preserve reviewed drafts and their once-per-term identity from migration 0175.\nCREATE TABLE cf_membership_reminders_next (\n id TEXT PRIMARY KEY, membership_id TEXT NOT NULL REFERENCES cf_memberships(id) ON DELETE CASCADE,\n expires_on TEXT NOT NULL, prepared_at TEXT NOT NULL,\n status TEXT NOT NULL DEFAULT 'held' CHECK(status IN ('held','uncertain','submitted','rejected')),\n attempted_at TEXT, message_id TEXT,\n UNIQUE(membership_id,expires_on)\n);\nINSERT INTO cf_membership_reminders_next(id,membership_id,expires_on,prepared_at,status)\n SELECT id,membership_id,expires_on,prepared_at,status FROM cf_membership_reminders;\nDROP TABLE cf_membership_reminders;\nALTER TABLE cf_membership_reminders_next RENAME TO cf_membership_reminders;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0196_coffer_giving_profile.sql",
       "sha256": "57b91849064486c143356ff75acb4c7478655815b20205dd8bd512ae2570da82",
       "sql": "ALTER TABLE cf_settings ADD COLUMN giving_profile TEXT\n CHECK(giving_profile IS NULL OR json_type(giving_profile) = 'object');\n"
     }
