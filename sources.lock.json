@@ -2799,11 +2799,11 @@
       "executable": false
     },
     "scripts/installer/branding-lock.mjs": {
-      "sha256": "6d01b36f3b800ed50cfb3e23ea1bf033772297a3927b82631827f92fa9bc9c76",
+      "sha256": "7ef259c63701c74bbb13ce7f510dcfb6f78b9614fc7ead28cfc5db31756de729",
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "dd86a2ff2a31c316849e1fbcf0c92d68875ab695cf1f2411c3ae5c93b9ea0c24",
+      "sha256": "594fc77ba910eeae8e15fd3bb7499cfed0b1bc58a05c87bae2087dc2a649a594",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -7407,7 +7407,7 @@
       "executable": false
     },
     "tests/branding-lock.test.mjs": {
-      "sha256": "9debc0c2c782a3b6ded9a8eca062e258886a29936f05b16e7089363e91680d78",
+      "sha256": "60fb1943b3a72b8cdadb3f3c10a0c9b7dfa230ccb459fbd79ab98c221188253c",
       "executable": false
     },
     "tests/browser-journey.mjs": {

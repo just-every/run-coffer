@@ -1,21 +1,31 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { operatorInstaller, developmentTarget, previewTarget } from '@runeditrun/rer/operator-installer';
 import { selectLocalState } from '@runeditrun/rer/local/state';
 import { commandAdapter as createCommandAdapter } from '@runeditrun/rer/adapter';
 import { ownerDeploy } from '@runeditrun/rer/deploy';
 import { localPortability } from '@runeditrun/rer/portability';
-import { brandingFile, readBrandingLock, refreshBrandingLock } from './branding-lock.mjs';
+import { brandingFile, readBrandingLock, readSetupBranding, refreshBrandingLock, restoreBranding } from './branding-lock.mjs';
 import * as model from './ui/seed.mjs';
 
 export { selectLocalState };
 const lifecycle = operatorInstaller({
  database: 'foundation', features: model.features,
- async prepare({ root, input, store }) {
+ async prepare({ root, input, store, setupBranding }) {
   // export and import run prepare without answers; the saved branding stays.
   if (input.APP_NAME === undefined && input.PRIMARY_COLOR === undefined) return;
   await store.step('Saving application branding');
-  await writeFile(join(root, brandingFile), JSON.stringify({ name: input.APP_NAME, primaryColor: input.PRIMARY_COLOR }, null, 2) + '\n');
+  const current = await readSetupBranding(root, setupBranding?.written);
+  const branding = JSON.parse(current);
+  const name = input.APP_NAME ?? branding.name;
+  const primaryColor = input.PRIMARY_COLOR ?? branding.primaryColor;
+  let written = current;
+  if (name !== branding.name || primaryColor !== branding.primaryColor) {
+   const indent = current.match(/^\{\r?\n([ \t]+)"/)?.[1] ?? 2;
+   written = JSON.stringify({ ...branding, name, primaryColor }, null, indent) + (current.endsWith('\n') ? '\n' : '');
+   await writeFile(join(root, brandingFile), written);
+  }
+  if (setupBranding) setupBranding.written = written;
  },
 });
 export const adapter = lifecycle;
@@ -25,9 +35,20 @@ export const commandAdapter = createCommandAdapter(lifecycle, {
  async run(root, input, store, onApp, signal, options) {
   const before = options?.verb === 'setup' && brandingLock?.root === root ? brandingLock : undefined;
   brandingLock = undefined;
-  const result = await lifecycle.run(root, input, store, onApp, signal, options);
-  if (before) await refreshBrandingLock(before);
-  return result;
+  if (!before) return lifecycle.run(root, input, store, onApp, signal, options);
+  // The CLI may have applied shared company fields since it read the defaults.
+  const setupBranding = { written: await readSetupBranding(root) };
+  try {
+   const result = await lifecycle.run(root, input, store, onApp, signal, { ...options, setupBranding });
+   await refreshBrandingLock(before, setupBranding.written);
+   return result;
+  } catch (error) {
+   try { await restoreBranding(before, setupBranding.written); }
+   catch (restoreError) {
+    throw new AggregateError([error, restoreError], `${error.message} Could not restore src/branding.json: ${restoreError.message}`, { cause: error });
+   }
+   throw error;
+  }
  },
  dev: developmentTarget, preview: previewTarget, verify: ['pnpm', ['run', 'verify:app']], deploy: ownerDeploy('deploy.json', lifecycle),
  portability: localPortability({ database: 'foundation', buckets: { FILES: 'FILES' }, policyModule: 'src/coffer/archive-policy.mjs', transient: ['local runtime caches and logs'] }),
@@ -45,7 +66,7 @@ export const commandAdapter = createCommandAdapter(lifecycle, {
  input: {
   names: { email: 'OWNER_EMAIL', name: 'displayName' },
   async defaults(root) {
-   const bytes = await readFile(join(root, brandingFile));
+   const bytes = await readSetupBranding(root);
    // RER resolves these defaults before applying company answers to branding.
    brandingLock = await readBrandingLock(root, bytes);
    const branding = JSON.parse(bytes);
