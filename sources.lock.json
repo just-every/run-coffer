@@ -4591,7 +4591,7 @@
       "executable": false
     },
     "src/coffer/pledges.ts": {
-      "sha256": "61f05ee213230943ebbd9578fc41e321dabf73d356d09022cd718998e7696e81",
+      "sha256": "fa72319afa4a80920077b28818b457c56ec099ad3534b974f13175da654d2e6d",
       "executable": false
     },
     "src/coffer/portability/http.d.mts": {
@@ -7935,7 +7935,7 @@
       "executable": false
     },
     "tests/lgl-comprehensive-journey.mjs": {
-      "sha256": "dae807a25c3e79921bb1b9bab8be470a58e3bd27eda387a5dde6e7272e1dbdbf",
+      "sha256": "03ee3941ab2cc89e1cd219b892b29ce3ead0f1a0fcd4c8938eca706a408c2efc",
       "executable": false
     },
     "tests/list-pending-browser.mjs": {
@@ -7991,7 +7991,7 @@
       "executable": false
     },
     "tests/move-in.test.mjs": {
-      "sha256": "6692c36e3c1741af0b490f06ffd4bedeeb9ecddd434d2fdd9744d9413c278a6f",
+      "sha256": "0fef27af0f193dd119d8b47a55809b07e14184ed631f92a3febdd8db8ae0408d",
       "executable": false
     },
     "tests/names-browser.mjs": {

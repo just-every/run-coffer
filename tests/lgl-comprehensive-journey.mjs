@@ -298,3 +298,27 @@ export async function lglArchiveReview(h, t) {
   } finally { await write(h, 'undo', { id: first.id }) }
  })
 }
+
+export async function lglArchiveErasureHold(h) {
+ const db = await h.mf.getD1Database('DB')
+ const archive = smallArchive({
+  'gift_pledges.csv': 'LGL Gift ID,LGL Constituent ID,Gift Date,Gift Amount,Currency\n501,101,2025-01-01,10.00,USD',
+  'installments.csv': 'Installment ID,Parent Gift ID,Due Date,Installment Amount,Currency\n601,501,2025-02-01,10.00,USD',
+ }, 'LGL Constituent ID,Name\n101,Jo Lee\n102,Anne West')
+ const review = await write(h, 'preview', archive)
+ assert.equal(review.canApply, true)
+ let job = await write(h, 'apply', { id: review.id, fingerprint: review.fingerprint })
+ while (job.state === 'applying') job = await write(h, 'continue', { id: review.id })
+ assert.equal(job.state, 'completed')
+ const other = await db.prepare("SELECT id FROM cf_donors WHERE source_ref='lgl:102'").first()
+ await h.command('donor.erase', { donorId:other.id, reason:'donor_request', confirm:'ERASE' })
+ assert.equal((await db.prepare('SELECT redacted FROM cf_move_in_jobs WHERE id=?').bind(review.id).first()).redacted, 1)
+ const tick = () => h.mf.dispatchFetch(h.origin + '/cdn-cgi/local/scheduled?time=' + Date.parse('2026-12-03T13:00:00Z') + '&format=json')
+ assert.equal((await tick()).status, 200)
+ assert.equal((await state(db)).tasks, 0)
+ const held = await db.prepare("SELECT p.id AS pledgeId,p.version,d.id AS donorId,d.version AS donorVersion FROM cf_pledges p JOIN cf_donors d ON d.id=p.donor_id WHERE d.source_ref='lgl:101'").first()
+ const versions = await db.prepare('SELECT t.version AS templateVersion,s.version AS settingsVersion FROM cf_pledge_template t,cf_settings s WHERE t.id=1 AND s.id=1').first()
+ await h.command('pledge.releaseEmail', { ...held, ...versions, reviewed:true })
+ assert.equal((await tick()).status, 200)
+ assert.equal((await state(db)).tasks, 1)
+}

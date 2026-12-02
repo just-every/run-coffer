@@ -89,8 +89,10 @@ export async function giftInstallmentStatements(c: Context, p: Row, giftId: stri
   event(c, 'pledge.match', 'pledge', installment.pledge_id, donorId, { giftId, installmentId, amountCents: requested })]
 }
 
-const archivePledge = `EXISTS(SELECT 1 FROM cf_move_in_records r JOIN cf_move_in_jobs j ON j.id=r.job_id
- WHERE r.kind='pledge' AND r.native_id=p.id AND r.source='lgl' AND r.owned=1 AND json_type(j.report,'$.archiveCoverage')='array')`
+// Another constituent's erasure redacts the shared job report. The pledge's own
+// import snapshot still records whether it entered under an archive review hold.
+const archivePledge = `EXISTS(SELECT 1 FROM cf_move_in_records r WHERE r.kind='pledge' AND r.native_id=p.id
+ AND r.source='lgl' AND r.owned=1 AND json_extract(r.snapshot,'$.api_review_required')=1)`
 
 export async function pledgeHistory(c: { db: D1Database }, donorId: string): Promise<Row[]> {
  const day=today((await settings(c)).timezone)

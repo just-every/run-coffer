@@ -480,3 +480,8 @@ test('MOVE-001: a malformed session file cannot appear in LGL agent diagnostics'
  assert.ok(result.stderr.trim())
  assert.ok(!result.stderr.includes('@nonprofit/coffer'))
 })
+
+test('MOVE-001: erasing another donor keeps an imported pledge on hold until reviewed', async () => {
+ const { lglArchiveErasureHold } = await import('./lgl-comprehensive-journey.mjs')
+ await run(lglArchiveErasureHold, { triggerHandlers:true })
+})
