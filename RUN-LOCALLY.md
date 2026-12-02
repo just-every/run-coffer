@@ -114,6 +114,12 @@ for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
 private inputs and never go in command arguments. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
 Conflicting saved identity or origin reports an actionable recovery path.
+
+When setup changes the brand in a clean clone, Coffer updates its entry in
+`sources.lock.json` and RER commits both files locally. The commit includes the
+new name and colour and any shared company details supplied in the answers.
+RER leaves pre-existing edits for you to review. CI runs with `CI=true` skip
+the automatic commit.
 Review reset's exact removal inventory before confirmation; export domain data
 first if it should be restored, and import only into an empty destination.
 
@@ -211,7 +217,8 @@ transfer is unsupported by the maintained references and fails visibly.
 
 Real deployment uses the owner-account procedure and its private credentials.
 `rer deploy --dry-run` validates and builds locally without a
-provider request. The default environment is `production`; select another with
+provider request. It lists tracked edits that would block a real deploy.
+The default environment is `production`; select another with
 `--environment NAME`. Local validation does not establish provider acceptance,
 hosted health or mail delivery.
 

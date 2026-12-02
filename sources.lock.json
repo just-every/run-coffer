@@ -567,7 +567,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "023da46945c68c242ad0baac1bcc0b303a6e4417faeabc29c8ba2849e8038ff6",
+      "sha256": "91a0242253fbc95c5e1e0dabf7ca9c401e414a1dd3f4d80f456b26681b988280",
       "executable": false
     },
     "CONTRACT.md": {
@@ -1651,7 +1651,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "9c91c974aa8b2c26c597559402689da082ebbae1c26afd566d3061f907321155",
+      "sha256": "00798e3fd1aa5fa2abc3ba2a7743d2b029ae322ec823e28cc60911c33b22c551",
       "executable": false
     },
     "packaging.json": {
@@ -1659,7 +1659,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "68270d5062c4aa1bfa798413eacac6dd26673d19ee1793237692bb1b87eed0d2",
+      "sha256": "fb87bba72a0488b881062cde4b883f53d47bfc7730d4c02d8e1ae1acf268b7e9",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -2059,7 +2059,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "2e548aa580051a585928bc703cddcb9c5bb02819479efa61b3c0a55d2ba41a80",
+      "sha256": "a61676669e3a468ba0561eb103fa97fc9cc370f4c4e0f77ab1ad418e45e6dad3",
       "executable": false
     },
     "scripts/backup-hosted.mjs": {
@@ -2798,8 +2798,12 @@
       "sha256": "ce9c6eb4f127e88b32d538655a3fb3a2dc9fc3e83e48782fd56ffd3377da16fd",
       "executable": false
     },
+    "scripts/installer/branding-lock.mjs": {
+      "sha256": "6d01b36f3b800ed50cfb3e23ea1bf033772297a3927b82631827f92fa9bc9c76",
+      "executable": false
+    },
     "scripts/installer/local.mjs": {
-      "sha256": "4b935fbd397959dea633f977f1c68d836b409f76663aad11d805ef8249dc87e7",
+      "sha256": "dd86a2ff2a31c316849e1fbcf0c92d68875ab695cf1f2411c3ae5c93b9ea0c24",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -7402,6 +7406,10 @@
       "sha256": "cc3aa063ccf9a34117da48956a4665f13958dadc3852c1cf021f0c733dc5c29d",
       "executable": false
     },
+    "tests/branding-lock.test.mjs": {
+      "sha256": "605ae6026e071c68026bc5735e4e5c0a83226d798751212dbba8be52bea39b74",
+      "executable": false
+    },
     "tests/browser-journey.mjs": {
       "sha256": "eae02328b4369001c5dc7e11451b8eb0fa9aac62287f26999a116a9ddec95912",
       "executable": false
@@ -8511,7 +8519,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "ac60934e8e8c6cfe7902cf969dcd4d3961ab0c5b7d1440924fa83dc1a56cd34e",
+      "sha256": "bd372acb5bd6bf2e16449f0070de9ebab9e2529284ab835e7eb1182361854532",
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
