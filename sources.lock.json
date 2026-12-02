@@ -2875,7 +2875,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "4feb5bc276fbbc5885495cf32f73253b27a506575c7b8b9535070bec963e2434",
+      "sha256": "444f75cf9abe58624c13674755b8b11e9a34ffc1c3f17ffeefda3ce5f701df81",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -3659,7 +3659,7 @@
       "executable": false
     },
     "src/coffer/first-run.ts": {
-      "sha256": "60486402451abe10a1cf59714f26d42d13da36ced4b795b96b7c6129e521e329",
+      "sha256": "91409b138620d648b41dd252c72b22cfb13b17fe137848358f981d82fc01fb09",
       "executable": false
     },
     "src/coffer/fund-report.ts": {
@@ -3855,11 +3855,11 @@
       "executable": false
     },
     "src/coffer/giving/profile-ui.ts": {
-      "sha256": "9759fc204aa0fcc9391ba600490299d117441c6c48a6afa2b6a38f10fdb0e7af",
+      "sha256": "79a3a43ddaf18ba93b30e206403fd0efb322a9be7f520c9a0d73687e873c014d",
       "executable": false
     },
     "src/coffer/giving/profile.ts": {
-      "sha256": "a38215106f10ac0c28804cb0c4e3d55eec8e34a83e33d06cf5309dbd711eeaff",
+      "sha256": "0051b5855e70dab00f88d0c997a28925f0add7b845e4d384c65aa63f75d59849",
       "executable": false
     },
     "src/coffer/giving/protection.ts": {
@@ -7639,7 +7639,7 @@
       "executable": false
     },
     "tests/first-run-worker.ts": {
-      "sha256": "0f740a35294a52f3f2eecbc31bc957bbe86bbd7b0f3c530e8201d76106bd854e",
+      "sha256": "6d4e9b37dc361d31b10e50b1e81858c7c75115245bb6d7f2494fc89149945a21",
       "executable": false
     },
     "tests/fixed-clock-worker.ts": {
@@ -7855,7 +7855,7 @@
       "executable": false
     },
     "tests/giving.test.mjs": {
-      "sha256": "4812f2dbd6d638221337bfa91376dcb4863259ee49ab8832d7d2b6e1e007b695",
+      "sha256": "56fcd9489e2450bf3c6ecabca22273bf603ee1333832786b825b8cd37ab9d950",
       "executable": false
     },
     "tests/grants-journey.mjs": {
@@ -7867,7 +7867,7 @@
       "executable": false
     },
     "tests/harness.mjs": {
-      "sha256": "ca941bb6de940b5745f4aba3f8dfed43c46c4d0e0014e46dbc340bf5f6b219b9",
+      "sha256": "c368ac2a3f5b454723147df6a89017582248091b3cd08b65ae83422e6015390f",
       "executable": false
     },
     "tests/hosted-mail.test.mjs": {

@@ -11,7 +11,7 @@ const bundles=new Map()
 // `outbound` handles additional network edges; Resend remains captured in messages.
 // `verifiedMail` adds only Smarty/Melissa network fakes; journeys explicitly prepare their real postal pass.
 // `entry` swaps the Worker under test (tests/demo-worker.ts wraps it in withDemo); `bindings` adds or overrides vars.
-export async function installation({entry='tests/worker.ts',bindings={},outbound,outboundService,handleStructuredLogs,triggerHandlers=false,verifiedMail=false,brandName,givingProtection=Boolean(bindings.STRIPE_SECRET_KEY&&outbound)}={}) {
+export async function installation({entry='tests/worker.ts',bindings={},outbound,outboundService,handleStructuredLogs,triggerHandlers=false,verifiedMail=false,brandName,firstRunContent,beforeClaim,completeSetup=true,givingProtection=Boolean(bindings.STRIPE_SECRET_KEY&&outbound)}={}) {
  // Giving fixtures connect the same required protection as a real installation.
  // Only the Turnstile network boundary is faked; requests still need its token.
  const givingToken='synthetic-coffer-security-token'
@@ -25,7 +25,7 @@ export async function installation({entry='tests/worker.ts',bindings={},outbound
   }
  }
  if(verifiedMail){bindings={...verifiedMailBindings,...bindings};outbound=verifiedMailOutbound(outbound);triggerHandlers=true}
- const key=JSON.stringify([entry,brandName])
+ const key=JSON.stringify([entry,brandName,firstRunContent])
  const plugins=brandName?[{
   name:'setup-branding',
   setup(builder){
@@ -35,6 +35,15 @@ export async function installation({entry='tests/worker.ts',bindings={},outbound
    })
   },
  }]:[]
+ if(firstRunContent)plugins.push({
+  name:'setup-company-content',
+  setup(builder){
+   builder.onLoad({filter:/\/src\/first-run\.json$/},async({path})=>{
+    const contract=JSON.parse(await readFile(path,'utf8'))
+    return {contents:JSON.stringify({...contract,content:firstRunContent}),loader:'json'}
+   })
+  },
+ })
  if(!bundles.has(key))bundles.set(key,build({entryPoints:[entry],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],target:'es2022',external:['node:*','cloudflare:*'],plugins}))
  const bundle=await bundles.get(key)
  const directory=await mkdtemp(join(tmpdir(),'coffer-api-')),setup=randomBytes(32).toString('hex'),messages=[]
@@ -51,10 +60,13 @@ export async function installation({entry='tests/worker.ts',bindings={},outbound
   for(const file of (await readdir('migrations/core')).filter(f=>f.endsWith('.sql')).sort())await db.batch(unstable_splitSqlQuery(await readFile(join('migrations/core',file),'utf8')).map(sql=>db.prepare(sql)))
   let owner=''
   const request=(path,{method='GET',body,raw,as=owner,headers={}}={})=>mf.dispatchFetch(origin+path,{method,redirect:'manual',headers:{origin,host:new URL(origin).host,'content-type':'application/json',...(as?{cookie:as}:{}),...headers},...(raw!==undefined?{body:raw}:body===undefined?{}:{body:JSON.stringify(body)})})
+  if(beforeClaim)await beforeClaim(request)
   const boot=await request('/auth/bootstrap',{method:'POST',body:{token:setup,displayName:'Morgan Lee'}});assert.equal(boot.status,303,await boot.text())
   owner=boot.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ')
   // Finish Base's first-run review so the owner's /app pages open.
-  const firstRun=await request('/setup',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},raw:'confirm=yes'});assert.equal(firstRun.status,303)
+  if(completeSetup){
+   const firstRun=await request('/setup',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},raw:'confirm=yes'});assert.equal(firstRun.status,303)
+  }
   const api=async(path,body,{status=200,...options}={})=>{const response=await request(path,{...(body===undefined?{}:{method:'POST',body}),...options});const value=await response.json();assert.equal(response.status,status,JSON.stringify(value));return value}
   const command=(command,input={},options={})=>api('/api/coffer/commands',{command,input},options)
   const get=(path,options={})=>api(path,undefined,options)

@@ -1,14 +1,69 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHmac,randomUUID} from 'node:crypto'
-import {run,donor,reviewed} from './harness.mjs'
+import {run,donor,reviewed,settings} from './harness.mjs'
 import {fixedNow} from './fixed-clock.mjs'
 
 const webhookSecret='synthetic-coffer-3001'
 const form=(values,as='')=>({method:'POST',as,headers:{'content-type':'application/x-www-form-urlencoded'},raw:new URLSearchParams(values).toString()})
 const cookie=response=>response.headers.getSetCookie().map(value=>value.split(';')[0]).join('; ')
 
+const firstRunContent={
+ name:'Riverbend Literacy Project',
+ timeZone:'America/Chicago',
+ about:'Free reading groups & tutoring.',
+ email:'giving@example.test',
+ website:'https://www.example.test',
+}
+// RER prepends a scheme before writing a valid 300-character company.website.
+const longCompanyWebsite='https://example.test/'+'a'.repeat(287)
+const companySetup={entry:'tests/first-run-worker.ts',firstRunContent,completeSetup:false}
+
+test('company setup keeps the giving profile private until the owner claims the installation',()=>run(async()=>{}, {
+ ...companySetup,
+ async beforeClaim(request){
+  const lobby=await request('/',{as:''})
+  assert.equal(lobby.status,200)
+  assert.equal(lobby.headers.get('x-rer-document'),'lobby')
+  assert.doesNotMatch(await lobby.text(),/giving@example\.test/)
+  assert.equal((await request('/give',{as:''})).status,404)
+ },
+}))
+
+test('company setup opens the owner workspace and saves native completion',()=>run(async h=>{
+ const workspace=await h.request('/app')
+ assert.equal(workspace.status,200)
+ const db=await h.mf.getD1Database('DB')
+ const owner=(await h.get('/auth/session')).operator
+ assert.equal(await db.prepare('SELECT completed_by FROM oa_first_run WHERE singleton=1').first('completed_by'),owner.id)
+ const setup=await h.request('/setup')
+ assert.equal(setup.status,303)
+ assert.equal(setup.headers.get('location'),'/app')
+},companySetup))
+
+test('company setup opens Today from the homepage for signed-in staff',()=>run(async h=>{
+ const homepage=await h.request('/')
+ assert.equal(homepage.status,303)
+ assert.equal(homepage.headers.get('location'),'/app')
+ assert.equal((await h.request('/give')).status,200)
+},companySetup))
+
+test('company setup accepts a website whose normalized URL exceeds the input length',()=>run(async h=>{
+ const href=await (await h.request('/give',{as:''})).text()
+ assert.ok(href.includes(`href="${longCompanyWebsite}"`))
+},{...companySetup,firstRunContent:{...firstRunContent,website:longCompanyWebsite}}))
+
+test('company setup leaves an existing nonprofit workspace under its own name',()=>run(async h=>{
+ const initial=await h.get('/api/coffer/settings')
+ await h.command('settings.update',{...settings,organisation:'Cedar Food Bank',version:initial.version})
+ const existing=await h.get('/api/coffer/settings')
+ await h.replaceBindings({RER_DEMO:'0'})
+ assert.equal((await h.request('/give',{as:''})).status,404)
+ assert.deepEqual(await h.get('/api/coffer/settings'),existing)
+},{...companySetup,completeSetup:true,bindings:{RER_DEMO:'1'}}))
+
 test('company setup opens a public giving page and leaves financial and receipt setup to staff',()=>run(async h=>{
+ assert.equal((await h.request('/app')).status,200)
  const initial=await h.get('/api/coffer/settings')
  assert.equal(initial.organisation,'Riverbend Literacy Project')
  assert.equal(initial.timezone,'America/Chicago')
@@ -43,7 +98,7 @@ test('company setup opens a public giving page and leaves financial and receipt 
  assert.equal((await h.request('/give',{as:''})).status,404)
  assert.equal(JSON.parse((await h.get('/api/coffer/settings')).giving_profile).about,'Owner edited mission.')
  assert.equal((await audit()).length,1)
-},{entry:'tests/first-run-worker.ts'}))
+},companySetup))
 
 test('GIVE-001: branded campaign forms embed at desktop and phone widths, retain typed paid answers and refuse changed or erased replay', async () => {
  const {givingFormJourney} = await import('./giving-form-journey.mjs')
