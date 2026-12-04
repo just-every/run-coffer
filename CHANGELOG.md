@@ -5,7 +5,8 @@
 - Run on rer 0.2.190 with inherited Base agent instructions for setup, adaptation, verification and updates.
 - Set up from private company answers to open a named workspace and publish the nonprofit's mission and contact details on its giving page.
 - Read the published giving profile through Base's `/mcp` door. Move existing donor and preparation clients that used `/mcp` to `/api/coffer/mcp`.
-- Apply the six forward migrations listed in `RELEASE.json` when upgrading from v0.1.2. Rehearse on restored data first.
+- Owner backups keep approval history, decision evidence and retired-reference suppression. Backups and restores remove invocation continuation data, and restored in-flight approvals expire.
+- Apply the seven forward migrations listed in `RELEASE.json` when upgrading from v0.1.2. Rehearse on restored data first.
 
 ## 0.1.3 — 2026-12-01
 

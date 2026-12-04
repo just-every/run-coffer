@@ -1,17 +1,18 @@
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare'
 import {unstable_splitSqlQuery} from 'wrangler'
 import {build} from 'esbuild'
-import {randomBytes,randomUUID} from 'node:crypto'
+import {createHash,randomBytes,randomUUID} from 'node:crypto'
 import {mkdtemp,readFile,readdir,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {verifiedMailBindings,verifiedMailOutbound} from './verified-mail-edge.mjs'
+import {migrationEvidencePlugin} from './migration-evidence-plugin.mjs'
 const bundles=new Map()
 // `outbound` handles additional network edges; Resend remains captured in messages.
 // `verifiedMail` adds only Smarty/Melissa network fakes; journeys explicitly prepare their real postal pass.
 // `entry` swaps the Worker under test (tests/demo-worker.ts wraps it in withDemo); `bindings` adds or overrides vars.
-export async function installation({entry='tests/worker.ts',bindings={},outbound,outboundService,handleStructuredLogs,triggerHandlers=false,verifiedMail=false,brandName,firstRunContent,beforeClaim,completeSetup=true,givingProtection=Boolean(bindings.STRIPE_SECRET_KEY&&outbound)}={}) {
+export async function installation({entry='tests/worker.ts',bindings={},outbound,outboundService,handleStructuredLogs,triggerHandlers=false,verifiedMail=false,brandName,firstRunContent,beforeClaim,completeSetup=true,trackMigrations=false,givingProtection=Boolean(bindings.STRIPE_SECRET_KEY&&outbound)}={}) {
  // Giving fixtures connect the same required protection as a real installation.
  // Only the Turnstile network boundary is faked; requests still need its token.
  const givingToken='synthetic-coffer-security-token'
@@ -25,7 +26,7 @@ export async function installation({entry='tests/worker.ts',bindings={},outbound
   }
  }
  if(verifiedMail){bindings={...verifiedMailBindings,...bindings};outbound=verifiedMailOutbound(outbound);triggerHandlers=true}
- const key=JSON.stringify([entry,brandName,firstRunContent])
+ const key=JSON.stringify([entry,brandName,firstRunContent,trackMigrations])
  const plugins=brandName?[{
   name:'setup-branding',
   setup(builder){
@@ -44,7 +45,7 @@ export async function installation({entry='tests/worker.ts',bindings={},outbound
    })
   },
  })
- if(!bundles.has(key))bundles.set(key,build({entryPoints:[entry],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],target:'es2022',external:['node:*','cloudflare:*'],plugins}))
+ if(!bundles.has(key))bundles.set(key,build({entryPoints:[entry],bundle:true,write:false,format:'esm',platform:'neutral',mainFields:['module','main'],target:'es2022',external:['node:*','cloudflare:*'],plugins:[migrationEvidencePlugin(trackMigrations),...plugins]}))
  const bundle=await bundles.get(key)
  const directory=await mkdtemp(join(tmpdir(),'coffer-api-')),setup=randomBytes(32).toString('hex'),messages=[]
  const secret=randomBytes(32).toString('hex')
@@ -57,7 +58,13 @@ export async function installation({entry='tests/worker.ts',bindings={},outbound
  }catch(error){await mf.dispose();await rm(directory,{recursive:true,force:true});throw error}
  try {
   const db=await mf.getD1Database('DB')
-  for(const file of (await readdir('migrations/core')).filter(f=>f.endsWith('.sql')).sort())await db.batch(unstable_splitSqlQuery(await readFile(join('migrations/core',file),'utf8')).map(sql=>db.prepare(sql)))
+  if(trackMigrations) await db.prepare('CREATE TABLE rer_migrations(name TEXT PRIMARY KEY, sha256 TEXT NOT NULL, applied_at TEXT NOT NULL)').run()
+  for(const file of (await readdir('migrations/core')).filter(f=>f.endsWith('.sql')).sort()) {
+   const bytes = await readFile(join('migrations/core',file))
+   const statements = unstable_splitSqlQuery(bytes.toString('utf8')).map(sql=>db.prepare(sql))
+   if(trackMigrations) statements.push(db.prepare('INSERT INTO rer_migrations VALUES (?,?,CURRENT_TIMESTAMP)').bind(file,createHash('sha256').update(bytes).digest('hex')))
+   await db.batch(statements)
+  }
   let owner=''
   const request=(path,{method='GET',body,raw,as=owner,headers={}}={})=>mf.dispatchFetch(origin+path,{method,redirect:'manual',headers:{origin,host:new URL(origin).host,'content-type':'application/json',...(as?{cookie:as}:{}),...headers},...(raw!==undefined?{body:raw}:body===undefined?{}:{body:JSON.stringify(body)})})
   if(beforeClaim)await beforeClaim(request)

@@ -9,7 +9,8 @@
     "migrations/core/0197_base_agent_door.sql",
     "migrations/core/0198_business_settings.sql",
     "migrations/core/0199_business_people.sql",
-    "migrations/core/0200_business_retired.sql"
+    "migrations/core/0200_business_retired.sql",
+    "migrations/core/0201_coffer_archive_approvals.sql"
   ],
   "breaking": true,
   "agentUpdateInstructions": "Back up first. Preserve company branding, first-run content, private settings, customizations and the applied migration ledger. Rehearse the listed migrations on a restore before updating the live installation. Point existing donor and preparation clients at /api/coffer/mcp and verify owner sign-in and agent grants after updating.",

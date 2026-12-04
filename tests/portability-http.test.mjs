@@ -5,8 +5,10 @@ import {createHash} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
 import {installation,archive,restore,donor} from './harness.mjs'
 import {makePart} from '@runeditrun/rer/modules/portability'
-import {ArchiveVerifier} from '@runeditrun/rer/modules/portability/format'
+import {ArchiveVerifier, ContentVerifier} from '@runeditrun/rer/modules/portability/format'
+import {inventorySchemaIdentity, policy} from '@runeditrun/rer/modules/portability/catalogue'
 import {downloadOneShotBackup} from '../src/coffer/portability/http.mjs'
+import archivePolicy from '../src/coffer/archive-policy.mjs'
 
 // Exercise the deployed HTTP ownership chain, using real D1 staging. The only
 // direct SQL below injects a storage corruption, then restores the exact bytes.
@@ -86,9 +88,32 @@ test('one-click owner downloads release their temporary snapshots', async () => 
  } finally { await h.close() }
 })
 
+// Rebuild a pre-redaction archive with the exact approval rows from the live
+// source. Verify stored bytes even when the old archive has valid checksums.
+async function withLegacyApprovalRows(lines, rows) {
+ const manifest = structuredClone(lines[0])
+ assert.equal(manifest.migrations.pop(), '0201_coffer_archive_approvals.sql')
+ assert.equal(manifest.migrationLedger.entries.pop().name, '0201_coffer_archive_approvals.sql')
+ manifest.schemaObjects = manifest.schemaObjects.filter(object => object.name !== 'cf_archive_approval_evidence')
+ const objects = [...manifest.tables.map(({name, sql}) => ({name, sql, type: 'table', tbl_name: name})),
+  ...manifest.schemaObjects.map(({table, ...object}) => ({...object, tbl_name: table}))]
+ manifest.schema = await inventorySchemaIdentity({objects, kinds: []}, policy(archivePolicy))
+ assert.notEqual(manifest.schema, lines[0].schema)
+ const archive = new ArchiveVerifier(manifest), content = new ContentVerifier(manifest)
+ const parts = []
+ for (const part of lines.slice(1, -1)) {
+  const items = part.items.map(item => item.table === 'agent_door_approvals'
+   ? {...item, row: rows.find(row => row.id === item.row.id)} : item)
+  const rebuilt = await makePart(part.index, items)
+  archive.add(rebuilt)
+  for (const item of items) content.add(item)
+  parts.push(rebuilt)
+ }
+ return [manifest, ...parts, {...lines.at(-1), archiveHash: archive.digest(), contentHash: content.digest()}]
+}
+
 test('owner backup and restore retain agent decisions, approval history and suppression without live authority', async () => {
- const source = await installation()
- let target
+ const source = await installation({trackMigrations: true})
  try {
   const tool = 'coffer.giving.profile', approvals = '/agents/api/approvals'
   const rpc = (h, credential, method, params = {}) => h.request('/mcp', {
@@ -113,7 +138,8 @@ test('owner backup and restore retain agent decisions, approval history and supp
   }
   const approve = (h, {id, revision, summary_sha256}, status = 200) =>
    h.api(`${approvals}/${id}/approve`, {revision, summary_sha256}, {status})
-  const completed = (await approve(source, (await hold()).view)).approval
+  const finished = await hold()
+  const completed = (await approve(source, finished.view)).approval
   assert.equal(completed.state, 'executed')
   assert.equal(completed.approvals.length, 1)
   const pending = await hold()
@@ -132,6 +158,29 @@ test('owner backup and restore retain agent decisions, approval history and supp
   const decisionEvidence = db => db.prepare('SELECT evidence FROM agent_door_audit WHERE id=?').bind(completed.decision_id).first('evidence')
   const evidence = await decisionEvidence(db)
   assert.ok(evidence)
+  const approvalRows = async db => (await db.prepare('SELECT * FROM agent_door_approvals ORDER BY id').all()).results
+  const originalRows = await approvalRows(db)
+  const continuations = [finished.requestState, pending.requestState, interrupted.requestState]
+  assert.ok(continuations.every(value => typeof value === 'string'))
+  assert.ok(continuations.every(value => originalRows.some(row => row.saved.includes(value))), 'The source holds all three continuations')
+  assert.ok(originalRows.some(row => row.result?.includes(finished.requestState)), 'The original execution result holds its continuation')
+  const assertScrubbed = rows => {
+   assert.equal(rows.length, originalRows.length)
+   assert.ok(continuations.every(value => rows.every(row => !row.saved.includes(value) && !row.result?.includes(value))),
+    'Approval rows contain none of the source continuation values')
+   for (const row of rows) {
+    const saved = JSON.parse(row.saved)
+    const original = originalRows.find(record => record.id === row.id)
+    assert.ok(original)
+    const historical = JSON.parse(original.saved)
+    assert.deepEqual(saved.summary, historical.summary)
+    assert.deepEqual(saved.evidence, historical.evidence)
+    assert.equal(row.approvals, original.approvals)
+    assert.ok(!Object.hasOwn(saved.result, 'requestState') && !Object.hasOwn(JSON.parse(row.result) ?? {}, 'requestState'))
+    assert.ok(['args','key','claimKey','digest','expected_revision'].every(key => !Object.hasOwn(saved, key)))
+    assert.ok(['nativeProof','operationId','idempotencyKey','continuationItemId'].every(key => !Object.hasOwn(saved.principal, key)))
+   }
+  }
   const sourceAudit = await source.get('/agents/api/audit')
   assert.equal(sourceAudit.differs_from_policy, 0)
   assert.ok(sourceAudit.rows.some(row => row.decision_id === completed.decision_id && row.outcome === 'done' && row.approval?.id === completed.id))
@@ -139,33 +188,49 @@ test('owner backup and restore retain agent decisions, approval history and supp
   assert.equal(backup.status, 200)
   const text = await backup.text()
   assert.ok(!text.includes(key.token), 'The bearer credential stays out of the backup')
+  assert.ok(continuations.every(value => !text.includes(value)), 'The downloaded backup contains none of the source continuation values')
   const lines = text.trim().split('\n').map(line => JSON.parse(line))
+  assertScrubbed(lines.filter(line => line.kind === 'part').flatMap(line => line.items)
+   .filter(item => item.table === 'agent_door_approvals').map(item => item.row))
   const tables = lines[0].tables.map(table => table.name)
   for (const name of ['agent_door_audit', 'agent_door_approvals', 'agent_door_retired_refs']) assert.ok(tables.includes(name), name)
   for (const name of ['cf_agent_keys', 'agent_door_state', 'agent_door_agents', 'agent_door_calls', 'agent_door_replay_aliases', 'oa_sessions']) assert.ok(!tables.includes(name), name)
   assert.equal((await source.get(`${approvals}/${pending.view.id}`)).approval.state, 'pending')
 
-  target = await installation()
-  const imported = await restore(target, lines)
-  assert.equal(imported.phase, 'complete')
-  assert.deepEqual(imported.safetyChanges, [{table: 'agent_door_approvals', column: 'state', value: 'expired', rows: 2}])
-  assert.deepEqual((await target.get(`${approvals}/${completed.id}`)).approval, completed)
-  for (const {view} of [pending, interrupted]) {
-   assert.deepEqual((await target.get(`${approvals}/${view.id}`)).approval, {...view, state: 'expired'})
-   assert.equal((await approve(target, view, 409)).code, 'approval_expired')
-  }
-  assert.equal(await decisionEvidence(await target.mf.getD1Database('DB')), evidence)
-  assert.deepEqual(await target.get('/agents/api/audit'), sourceAudit)
-  assert.equal((await rpc(target, key.token, 'tools/list')).status, 401)
-  const newKey = await target.command('agent.create', {label: 'Destination giving assistant'})
-  const resumed = await rpc(target, newKey.token, 'tools/call', {name: tool, arguments: {}, requestState: pending.requestState})
-  assert.equal((await resumed.json()).result._meta['com.runeditrun/error'].code, 'invalid_arguments')
+  const legacy = await withLegacyApprovalRows(lines, originalRows)
+  assert.ok(continuations.every(value => JSON.stringify(legacy).includes(value)), 'The checksummed legacy archive contains the original continuations')
+  for (const [input, old] of [[lines, false], [legacy, true]]) {
+   const target = await installation({trackMigrations: true})
+   try {
+    const imported = await restore(target, input)
+    assert.equal(imported.phase, 'complete')
+    const expiration = {table: 'agent_door_approvals', column: 'state', value: 'expired', rows: 2}
+    assert.deepEqual(imported.safetyChanges, [expiration])
+    assert.ok(continuations.every(value => !JSON.stringify(imported).includes(value)), 'Restore receipts omit continuation values')
+    if (old) assert.deepEqual(imported.bridged.migrations, ['0201_coffer_archive_approvals.sql'])
+    const targetDb = await target.mf.getD1Database('DB')
+    assertScrubbed(await approvalRows(targetDb))
+    assert.deepEqual((await target.get(`${approvals}/${completed.id}`)).approval, completed)
+    for (const {view} of [pending, interrupted]) {
+     assert.deepEqual((await target.get(`${approvals}/${view.id}`)).approval, {...view, state: 'expired'})
+     assert.equal((await approve(target, view, 409)).code, 'approval_expired')
+    }
+    assert.equal(await decisionEvidence(targetDb), evidence)
+    assert.deepEqual(await target.get('/agents/api/audit'), sourceAudit)
+    assert.equal((await rpc(target, key.token, 'tools/list')).status, 401)
+    const newKey = await target.command('agent.create', {label: 'Destination giving assistant'})
+    const resumed = await rpc(target, newKey.token, 'tools/call', {name: tool, arguments: {}, requestState: pending.requestState})
+    assert.equal((await resumed.json()).result._meta['com.runeditrun/error'].code, 'invalid_arguments')
 
-  document.rules[0].approver = [retiredRef]
-  await target.api('/agents/api/policy', {document}, {method: 'PUT'})
-  assert.deepEqual((await target.get('/agents/api/policy')).document.rules[0].approver, [marker])
+    const previousPolicy = structuredClone(document)
+    previousPolicy.rules[0].approver = [retiredRef]
+    await target.api('/agents/api/policy', {document: previousPolicy}, {method: 'PUT'})
+    assert.deepEqual((await target.get('/agents/api/policy')).document.rules[0].approver, [marker])
+   } finally {
+    await target.close()
+   }
+  }
  } finally {
-  await target?.close()
   await source.close()
  }
 })

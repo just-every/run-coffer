@@ -6,11 +6,11 @@ import { reasonFor } from './reasons.mjs';
 import { initializeUploads, receivePart, drainUploads, importStatus, cleanUploads } from './uploads.mjs';
 const services=new WeakMap();
 const uploadSchemas=new WeakMap();
-async function hostedService(db,policy,buckets) {
-  if(buckets)return createPortability({db,buckets,policy});
+async function hostedService(db,policy,buckets,migrations) {
+  if(buckets)return createPortability({db,buckets,policy,migrations});
   let policies=services.get(db);if(!policies){policies=new WeakMap();services.set(db,policies);}
   let pending=policies.get(policy);
-  if(!pending){pending=createPortability({db,policy});policies.set(policy,pending);pending.catch(()=>policies.delete(policy));}
+  if(!pending){pending=createPortability({db,policy,migrations});policies.set(policy,pending);pending.catch(()=>policies.delete(policy));}
   return pending;
 }
 async function uploadSchema(db) {
@@ -98,10 +98,10 @@ export async function downloadOneShotBackup(exporter, actor, {signal, waitUntil}
 }
 
 /** Keep the pinned archive verifier and atomic importer; own hosted transport. */
-export async function createPortabilityHandler({db,buckets,policy,appOrigin,basePath='/api/portability',authorize,maxBodyBytes=MAX_LINE_BYTES}) {
+export async function createPortabilityHandler({db,buckets,policy,migrations,appOrigin,basePath='/api/portability',authorize,maxBodyBytes=MAX_LINE_BYTES}) {
   insist(typeof authorize==='function' && new URL(appOrigin).origin===appOrigin,'invalid_handler_configuration');
   insist(/^\/[A-Za-z0-9/_-]+$/.test(basePath) && !basePath.endsWith('/') && Number.isSafeInteger(maxBodyBytes) && maxBodyBytes>0,'invalid_handler_configuration');
-  const rawDb=db,service=await hostedService(db,policy,buckets);
+  const rawDb=db,service=await hostedService(db,policy,buckets,migrations);
   db=wireDatabase(db);
   return async request=>{
     const url=new URL(request.url);

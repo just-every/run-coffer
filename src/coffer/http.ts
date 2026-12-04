@@ -144,6 +144,8 @@ import { majorGiftsPage } from './ui/major-gifts'
 import type { Bindings } from '../auth.server'
 import { runtimeBindings } from '../auth.server'
 import { createPortability } from '@runeditrun/rer/modules/portability'
+import { workerMigrations } from '@runeditrun/rer/modules/portability/worker-history'
+import migrationEvidence from 'virtual:rer-legacy-migration-evidence'
 import { createPortabilityHandler, downloadOneShotBackup } from './portability/http.mjs'
 import policy from './archive-policy.mjs'
 import { identity, manager, originGuard, person, requireRole, type Actor, type Authority } from './auth'
@@ -413,7 +415,7 @@ async function cofferHandler(request: Request, original: Bindings, execution: Ex
    if (actor.role !== 'owner') fail('owner_required', 'Only the owner can back up or restore.', 403)
    await cleanVideoUploads(c)
    await cleanDocumentUploads(c);await purgeDocuments(c)
-   const handler = await createPortabilityHandler({ db: env.DB, buckets: { FILES: env.FILES }, policy, appOrigin: env.AUTH_ORIGIN, authorize: async req => { const current = await identity(req, env); originGuard(req, env, current.bearer); return current.actor.role === 'owner' ? current.actor.id : null } })
+   const handler = await createPortabilityHandler({ db: env.DB, buckets: { FILES: env.FILES }, policy, migrations: () => workerMigrations(env.DB, policy, migrationEvidence), appOrigin: env.AUTH_ORIGIN, authorize: async req => { const current = await identity(req, env); originGuard(req, env, current.bearer); return current.actor.role === 'owner' ? current.actor.id : null } })
    return await handler(request)
   }
   if (path.startsWith('/api/coffer/imports/') || path.startsWith('/app/move-in/')) return await moveIn(request, c, auth.authority, path, isApi)

@@ -1222,6 +1222,12 @@
       "name": "core-0200_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0201_coffer_archive_approvals.sql",
+      "sha256": "52a4ad5835eb2f1fbf0a1ac32f7af99ccda36e7ca1ba01cf43324ea36b67ca7f",
+      "sql": "-- Base leaves triggers on its excluded state table in place while it restores.\n-- Scrub historical archives in the same transaction that publishes the rows.\n-- Keep these invocation fields aligned with src/coffer/archive-policy.mjs.\nCREATE TRIGGER cf_archive_approval_evidence\nAFTER UPDATE OF applying ON rer_portability_state\nWHEN OLD.applying = 1 AND NEW.applying = 0 AND NEW.import_job IS NULL\n AND EXISTS (SELECT 1 FROM rer_portability_jobs WHERE id = OLD.import_job AND kind = 'import' AND phase = 'complete')\nBEGIN\n  UPDATE agent_door_approvals\n  SET saved = json_remove(saved, '$.args', '$.digest', '$.key', '$.claimKey', '$.expected_revision',\n    '$.result.requestState', '$.principal.nativeProof', '$.principal.operationId',\n    '$.principal.idempotencyKey', '$.principal.continuationItemId'),\n    result = json_remove(result, '$.requestState');\n  -- Keep the part checksums for retry receipts and discard the verified raw bytes.\n  DELETE FROM rer_portability_segments WHERE job = OLD.import_job;\nEND;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
