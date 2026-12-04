@@ -1,0 +1,31 @@
+{
+  "schema": "rer-agent-surface/1",
+  "seed": "coffer",
+  "specialist": "fundraising",
+  "capabilities": ["tools", "policy", "pause", "audit", "idempotency"],
+  "tools": [
+    {
+      "name": "coffer.giving.profile",
+      "title": "Read the public giving profile",
+      "description": "Read the nonprofit name and mission published on the giving page.",
+      "scope": "giving:read",
+      "readOnly": true,
+      "classes": ["standard"],
+      "clauses": ["GIVE-001", "BASE-AGENT-002", "BASE-AGENT-006"]
+    }
+  ],
+  "notTools": [
+    { "clauses": ["GIVE-004"], "reason": "connector" },
+    { "clauses": ["IMPORT-001"], "reason": "import-door" }
+  ],
+  "resources": [],
+  "journey": [
+    {
+      "id": "giving-profile",
+      "tool": "coffer.giving.profile",
+      "args": {},
+      "expect": [{ "class": "standard" }]
+    }
+  ],
+  "witness": { "tool": "coffer.giving.profile", "args": {} }
+}

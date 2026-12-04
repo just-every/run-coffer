@@ -72,7 +72,7 @@ ${examples(origin)}`
 export function agentsDocumentation() {
  return `## Current MCP surface
 
-This inventory is generated from the same real descriptors used by live tool and resource-template discovery. It describes the current native surface, not the unimplemented Base contract.
+This inventory is generated from the same real descriptors used by live tool and resource-template discovery. It describes the donor and preparation tools at \`/api/coffer/mcp\`.
 
 ${restrictions}
 

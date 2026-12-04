@@ -1,22 +1,23 @@
 import { operatorAuth, type Bindings } from '../../auth.server'
-import { admitted, baseOwnerClaim } from '../../base/setup-state'
+import { admitted } from '../../base/setup-state'
 import branding from '../../branding.json'
 import { all, today, type Context } from '../db'
 import { settings } from '../settings'
 import { area, box, e, field, form, page } from '../ui/common'
-import { givingWebsiteMaxLength, readGivingProfile } from './profile'
+import { givingWebsiteMaxLength, publicGivingProfile, readGivingProfile } from './profile'
 
 export async function givingHomeResponse(request: Request, env: Bindings) {
  const { pathname } = new URL(request.url)
- if (env.RER_DEMO === '1' || !env.AUTH_ORIGIN || !admitted(request, env.AUTH_ORIGIN)) return null
+ if (!env.AUTH_ORIGIN || !admitted(request, env.AUTH_ORIGIN)) return null
  if (request.method !== 'GET' && request.method !== 'HEAD') return null
- const c = { db: env.DB }, s = await settings(c), profile = readGivingProfile(s.giving_profile)
- if (!profile?.visible || !await baseOwnerClaim(env.DB)) return null
+ const giving = await publicGivingProfile(env)
+ if (!giving) return null
+ const { organisation, timezone, profile } = giving
  if (pathname === '/' && request.headers.has('cookie') && await operatorAuth(env).getSession(request))
   return new Response(null, { status: 303, headers: { location: '/app', 'cache-control': 'no-store' } })
- const name = s.organisation || branding.name
- const campaigns = await all<{ slug: string; name: string }>(c, `SELECT slug,name FROM cf_campaigns WHERE active=1
-  AND (closes_on IS NULL OR closes_on>=?) ORDER BY created_at DESC,slug`, today(s.timezone))
+ const name = organisation || branding.name
+ const campaigns = await all<{ slug: string; name: string }>({ db: env.DB }, `SELECT slug,name FROM cf_campaigns WHERE active=1
+  AND (closes_on IS NULL OR closes_on>=?) ORDER BY created_at DESC,slug`, today(timezone))
  const dial = profile.phone?.replace(/[().\s-]/g, '') ?? ''
  const contacts = [
   profile.email && `<a href="mailto:${e(encodeURIComponent(profile.email).replace('%40','@'))}">Email ${e(profile.email)}</a>`,

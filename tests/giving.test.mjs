@@ -41,6 +41,43 @@ test('company setup opens the owner workspace and saves native completion',()=>r
  assert.equal(setup.headers.get('location'),'/app')
 },companySetup))
 
+test('agent door challenges unsigned requests and lists the published giving profile for a current native key',()=>run(async h=>{
+ const name='coffer.giving.profile'
+ const key=await h.command('agent.create',{label:'Giving profile assistant'})
+ const rpc=(method,params={},authorization)=>h.request('/mcp',{
+  method:'POST',
+  as:'',
+  headers:{'mcp-protocol-version':'2025-11-25',accept:'application/json, text/event-stream',...(authorization?{authorization}:{})},
+  body:{jsonrpc:'2.0',id:1,method,params},
+ })
+ const challenge=await rpc('tools/list')
+ assert.equal(challenge.status,401)
+ assert.match(challenge.headers.get('www-authenticate'),/^Bearer /)
+ const authorization=`Bearer ${key.token}`
+ const list=await rpc('tools/list',{},authorization)
+ assert.equal(list.status,200)
+ const {result:catalogue}=await list.json()
+ assert.deepEqual(catalogue.tools.map(tool=>tool.name),[name])
+ assert.equal(catalogue.tools[0].annotations.readOnlyHint,true)
+ const read=async()=>(await (await rpc('tools/call',{name,arguments:{}},authorization)).json()).result
+ const published=await read()
+ assert.deepEqual(published.structuredContent,{published:true,name:firstRunContent.name,about:firstRunContent.about,path:'/give'})
+ assert.equal(published._meta['com.runeditrun/untrusted'],true)
+ const audit=await h.get('/agents/api/audit')
+ assert.ok(JSON.stringify(audit).includes(name))
+ await h.api('/agents/api/pause',{paused:true})
+ assert.deepEqual((await (await rpc('tools/list',{},authorization)).json()).result.tools,[])
+ assert.equal((await read())._meta['com.runeditrun/error'].code,'agents_paused')
+ await h.api('/agents/api/pause',{paused:false})
+ const {version}=await h.get('/api/coffer/settings')
+ await h.command('settings.givingProfile',{version,visible:false,about:'Hidden mission.'})
+ const hidden=await read()
+ assert.deepEqual(hidden.structuredContent,{published:false,name:null,about:null,path:null})
+ assert.doesNotMatch(JSON.stringify(hidden),/Hidden mission/)
+ await h.command('agent.revoke',{id:key.id})
+ assert.equal((await rpc('tools/list',{},authorization)).status,401)
+},companySetup))
+
 test('company setup opens Today from the homepage for signed-in staff',()=>run(async h=>{
  const homepage=await h.request('/')
  assert.equal(homepage.status,303)

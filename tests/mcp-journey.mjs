@@ -431,6 +431,7 @@ async function credentialBoundaryJourney(h, key, ana, gift, diagnostics) {
  let refusal
  for (const endpoint of ['/mcp', path]) {
   const api = client(h, key, current, endpoint)
+  const credentialRefusal = endpoint === '/mcp' ? 401 : 400
   const parameters = ['access_token', 'refresh_token', 'id_token', 'token', 'bearer_token', 'api_key', 'apikey', 'key', 'authorization', 'client_secret', 'password']
   const queries = parameters.map((name, i) => {
    const value = `synthetic-coffer-${9400 + i}`; sentinels.push(value)
@@ -444,7 +445,7 @@ async function credentialBoundaryJourney(h, key, ana, gift, diagnostics) {
     for (const [name, args] of [['donors.context', { donorId: ana.id }], ['ack.prepare', { giftIds: [gift.id] }], ['appeal.prepare', { name: 'Refused query draft', channel: 'email' }]]) {
      const message = api.envelope('tools/call', { name, arguments: args })
      const response = await h.request(endpoint + '?' + query, { method: 'POST', as: '', body: message, headers: { ...api.headers(message), ...(withHeader ? {} : { authorization: '' }) } })
-     assert.equal(response.status, 400, 'Query credentials are refused before native authentication or execution')
+     assert.equal(response.status, credentialRefusal, 'Query credentials are refused before native authentication or execution')
      assert.equal(response.headers.get('cache-control'), 'no-store')
      const text = await response.text()
      const exposed = text + JSON.stringify([...response.headers])
@@ -458,7 +459,7 @@ async function credentialBoundaryJourney(h, key, ana, gift, diagnostics) {
   }
   for (const method of ['GET', 'DELETE', 'POST']) {
    const response = await h.request(endpoint + '?access_token=synthetic-coffer-9600', { method, as: '', headers: { authorization: 'Bearer synthetic-coffer-9601', origin: 'https://elsewhere.test' }, ...(method === 'POST' ? { raw: '{' } : {}) })
-   assert.equal(response.status, 400)
+   assert.equal(response.status, credentialRefusal)
    assert.equal(await response.text(), refusal, 'Query refusal precedes Origin, method, body and authentication errors')
   }
  }
@@ -483,12 +484,12 @@ async function mcpCapacityJourney() {
   const reviewKey = await h.command('agent.create', { label: 'Human-reviewed preparation client' })
   const humanBatch = await client(h, reviewKey).call('ack.prepare', { giftIds: [gifts[0].id] })
   const key = await h.command('agent.create', { label: 'Capacity client' })
-  const primary = client(h, key), alias = client(h, key, current, '/mcp'), old = client(h, key, legacy, '/mcp')
+  const primary = client(h, key), old = client(h, key, legacy)
   const send = (api, name = 'server/discover', args = {}, options = {}) => api.send(api.envelope(name, args), options)
-  // All requests overlap in one instant; path and protocol switching cannot
-  // multiply the key's capacity. Check the externally visible admitted count.
-  const burst = await Promise.all(Array.from({ length: 128 }, (_, i) => i % 3 === 0 ? send(old, 'ping') : send(i % 2 ? alias : primary)))
-  assert.equal(burst.filter(response => response.status === 200).length, 120, 'Concurrent MCP requests share one key capacity across both paths and revisions')
+  // All requests overlap in one instant; protocol switching cannot multiply
+  // the key's capacity. Check the externally visible admitted count.
+  const burst = await Promise.all(Array.from({ length: 128 }, (_, i) => i % 3 === 0 ? send(old, 'ping') : send(primary)))
+  assert.equal(burst.filter(response => response.status === 200).length, 120, 'Concurrent MCP requests share one key capacity across both protocol revisions')
   const rejected = burst.filter(response => response.status === 429)
   assert.equal(rejected.length, 8)
   for (const response of rejected) {
@@ -509,7 +510,7 @@ async function mcpCapacityJourney() {
    return Number(response.headers.get('retry-after'))
   }
   await blocked(primary, 'ack.prepare', { giftIds: [gifts[1].id] })
-  await blocked(alias, 'appeal.prepare', { name: 'Refused capacity draft', channel: 'email', subject: 'Thank you', body: 'Dear {{donor_name}}, thank you.' })
+  await blocked(primary, 'appeal.prepare', { name: 'Refused capacity draft', channel: 'email', subject: 'Thank you', body: 'Dear {{donor_name}}, thank you.' })
   await blocked(primary, 'ack.prepare', { giftIds: [gifts[1].id] }, { headers: { 'mcp-name': '=?base64?' + Buffer.from('ack.prepare').toString('base64') + '?=' } })
   assert.deepEqual(await h.get('/api/coffer/letters'), before.letters, 'Rejected preparation creates no additional letter batch')
   assert.deepEqual(await h.get('/api/coffer/appeals'), before.appeals, 'Rejected preparation creates no appeal draft')
@@ -517,7 +518,7 @@ async function mcpCapacityJourney() {
   // An independent key and ordinary bearer HTTP reads have their existing
   // authority and quotas; an MCP burst does not block them.
   const otherKey = await h.command('agent.create', { label: 'Independent capacity client' })
-  assert.equal((await client(h, otherKey, current, '/mcp').call('donors.context', { donorId: ana.id })).donor.id, ana.id)
+  assert.equal((await client(h, otherKey).call('donors.context', { donorId: ana.id })).donor.id, ana.id)
   assert.equal((await h.get('/api/coffer/donors/' + ana.id, { as: '', headers: { authorization: `Bearer ${key.token}` } })).donor.id, ana.id)
   // Human review remains usable while the assistant is still throttled.
   if (process.env.COFFER_MCP_CAPACITY_BROWSER) {
@@ -529,7 +530,7 @@ async function mcpCapacityJourney() {
   assert.equal(await blocked(old, 'ack.prepare', { giftIds: [gifts[1].id] }, { headers: { 'x-test-now': nearExpiry } }), 1, 'Refusals do not extend the window')
   const retryAfter = Number(rejected[0].headers.get('retry-after'))
   const recoveredAt = new Date(instant + retryAfter * 1000).toISOString()
-  const recovered = await alias.rpc('tools/call', { name: 'ack.prepare', arguments: { giftIds: [gifts[1].id] } }, { headers: { 'x-test-now': recoveredAt } })
+  const recovered = await primary.rpc('tools/call', { name: 'ack.prepare', arguments: { giftIds: [gifts[1].id] } }, { headers: { 'x-test-now': recoveredAt } })
   assert.equal(recovered.result.isError, false, JSON.stringify(recovered))
   const prepared = recovered.result.structuredContent
   assert.equal((await h.get('/api/coffer/letters/' + prepared.id)).batch.status, 'prepared')
@@ -540,15 +541,15 @@ async function mcpCapacityJourney() {
   await h.command('agentGrant.legacyLimits', { id: preparation.id, version: preparation.version, readLimit: 10000, prepareLimit: 2 })
   const second = await primary.rpc('tools/call', { name: 'ack.prepare', arguments: { giftIds: [gifts[2].id] } }, { headers: { 'x-test-now': recoveredAt } })
   assert.equal(second.result.isError, false, JSON.stringify(second))
-  const overDaily = await alias.rpc('tools/call', { name: 'appeal.prepare', arguments: { name: 'Daily quota refusal', channel: 'email' } }, { headers: { 'x-test-now': recoveredAt } })
+  const overDaily = await primary.rpc('tools/call', { name: 'appeal.prepare', arguments: { name: 'Daily quota refusal', channel: 'email' } }, { headers: { 'x-test-now': recoveredAt } })
   assert.equal(overDaily.result.isError, true)
   assert.equal(JSON.parse(overDaily.result.content[0].text).error, 'DAILY_LIMIT')
-  const access=await assertToolAudit(h,{...key,label:'Capacity client for Morgan Lee'},'preparation-only',[...primary.calls,...alias.calls],['Refused capacity draft','Daily quota refusal'])
+  const access=await assertToolAudit(h,{...key,label:'Capacity client for Morgan Lee'},'preparation-only',primary.calls,['Refused capacity draft','Daily quota refusal'])
   assert.ok(access.some(row=>JSON.parse(row.detail).code==='MCP_CAPACITY'))
   const after = await h.get('/api/coffer/letters')
   await h.command('agent.revoke', { id: key.id })
   const later = new Date(instant + retryAfter * 2000).toISOString()
-  for (const api of [primary, alias, old]) {
+  for (const api of [primary, old]) {
    const response = await send(api, 'tools/call', { name: 'ack.prepare', arguments: { giftIds: [gifts[1].id] } }, { headers: { 'x-test-now': later } })
    assert.equal(response.status, 401, 'Window expiry never revives a revoked key')
   }

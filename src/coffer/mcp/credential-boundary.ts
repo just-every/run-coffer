@@ -10,9 +10,10 @@ export function mcpCredentialBoundary(request: Request): Response | null {
  if (url.pathname !== '/mcp' && url.pathname !== '/api/coffer/mcp') return null
  for (const name of url.searchParams.keys()) {
   if (!credentialParameters.has(name.toLowerCase())) continue
+  const canonicalDoor = url.pathname === '/mcp'
   return Response.json({ error: 'query_credentials_not_allowed', message: 'Send MCP credentials only in the Authorization header.' }, {
-   status: 400,
-   headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' },
+   status: canonicalDoor ? 401 : 400,
+   headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', ...(canonicalDoor ? { 'www-authenticate': 'Bearer' } : {}) },
   })
  }
  return null

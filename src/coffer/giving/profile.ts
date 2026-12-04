@@ -1,4 +1,8 @@
+import type { Bindings } from '../../auth.server'
+import { baseOwnerClaim } from '../../base/setup-state'
 import { commit, email, event, fail, guard, integer, optional, sql, type Context, type Row } from '../db'
+
+import { settings } from '../settings'
 
 // RER accepts up to 300 characters before adding a scheme and encoding the URL.
 export const givingWebsiteMaxLength = 3000
@@ -23,6 +27,14 @@ export function givingProfileInput(input: Record<string, unknown>, visible: bool
 
 export type GivingProfile = ReturnType<typeof givingProfileInput>
 export const readGivingProfile = (value: string | null): GivingProfile | null => value ? JSON.parse(value) : null
+
+export async function publicGivingProfile(env: Pick<Bindings, 'DB' | 'RER_DEMO'>) {
+ if (env.RER_DEMO === '1') return null
+ const { organisation, timezone, giving_profile } = await settings({ db: env.DB })
+ const profile = readGivingProfile(giving_profile)
+ if (!profile?.visible || !await baseOwnerClaim(env.DB)) return null
+ return { organisation, timezone, profile }
+}
 
 export async function saveGivingProfile(c: Context, p: Row) {
  const version = integer(p.version, 'Version', 1), profile = givingProfileInput(p, p.visible === 'yes' || p.visible === true)

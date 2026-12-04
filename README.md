@@ -62,7 +62,7 @@ Mistakes are corrected, not edited away: an owner or admin uses **Reverse this g
 
 Invite people in **More → Data & access → People and roles**: enter their email, choose **Member** or **Admin** and press **Send invitation**. A hosted Coffer emails them a one-use sign-in link that admits them with that role. Coffer on your computer sends no email; a **Sign in as** link appears next to the invited person instead. See [People and roles](https://run-coffer.com/docs/people).
 
-Create an agent key in **More → Data & access**. It is shown once and expires after 30 days. [docs/AGENT-COMMANDS.md](docs/AGENT-COMMANDS.md) lists every endpoint and command an agent can call.
+Create an agent key in **More → Data & access**. It is shown once and expires after 30 days. Connect an MCP client to the Base agent door at `/mcp` to read the published giving profile. See the [agent door guide](docs/agents.md). Donor reads and preparation workflows use the [Coffer agent commands](docs/AGENT-COMMANDS.md) and [donor MCP endpoint](docs/MCP.md).
 
 ## Back up, restore and erase
 

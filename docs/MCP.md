@@ -1,6 +1,10 @@
 # Coffer MCP
 
-A nonprofit can connect its own assistant to `POST /mcp` (also available at `POST /api/coffer/mcp`) on its Coffer origin. Create an agent key in **Data & access** (`/app/data`) as the owner or an admin, then configure the MCP client to send `Authorization: Bearer <key>` on every request. Store the key privately in the client’s secret configuration. Coffer shows it once, stores its hash, expires it after 30 days and lets a person revoke it. Removing the creator’s authority also invalidates it. This endpoint accepts agent bearer keys; a browser sign-in alone does not authorize MCP calls.
+<!-- coffer:agent-door -->
+
+## Donor and preparation workflows
+
+Connect an existing donor or preparation client to `POST /api/coffer/mcp` on your Coffer origin. Create an agent key in **Data & access** (`/app/data`) as the owner or an admin, then configure the MCP client to send `Authorization: Bearer <key>` on every request. Store the key privately in the client’s secret configuration. Coffer shows it once, stores its hash, expires it after 30 days and lets a person revoke it. Removing the creator’s authority also invalidates it. This endpoint accepts agent bearer keys; a browser sign-in alone does not authorize MCP calls.
 
 Keys without an explicitly attached grant retain the AGENT-001 read-and-prepare role under a real named preparation grant (`preparation:<key id>`), with per-day read/request and preparation limits and no sending permission. An owner or admin can attach a DEV-012 named grant, replacing that authority with explicit donor scope and permissions. The client continues to use the same bearer credential; there is no OAuth flow.
 
@@ -11,15 +15,15 @@ Both MCP routes refuse query parameters named `access_token`, `refresh_token`,
 `client_secret` or `password`. Names are checked after URL decoding, without case
 sensitivity; empty values and repeated parameters are also refused. This applies
 to every method, including requests that also supply a valid Authorization header.
-The application returns HTTP 400 with `error: "query_credentials_not_allowed"`
+The agent door returns HTTP 401 and the donor and preparation endpoint returns HTTP 400.
+Both return `error: "query_credentials_not_allowed"`
 and `message: "Send MCP credentials only in the Authorization header."` before
 authentication, quota reservation or execution. It records no application audit
 event or diagnostic for this refusal and never includes supplied values in the
 response. Header-only requests retain their existing native-key authority.
 
 This application boundary does not control hosting or proxy URL logs. Never put
-credentials in URLs. It supplies no OAuth metadata, JWT validation, Business
-identity or issuer qualification; those BASE-AGENT-004 obligations remain owed.
+credentials in URLs.
 
 <!-- coffer:mcp-current-surface -->
 
@@ -153,8 +157,7 @@ is added by schema or metadata.
 
 Each authenticated bearer key may make **120 MCP requests in a 60-second window**.
 The window starts with the first reserved request; after it expires, the next
-currently authorized request starts a fresh window. Both `/mcp` and
-`/api/coffer/mcp` share the same atomic D1 counter for that key, across concurrent
+currently authorized request starts a fresh window. `/api/coffer/mcp` uses one atomic D1 counter for that key, across concurrent
 Worker requests and both supported protocol revisions. Discovery, notifications,
 malformed calls and tool refusals consume capacity after authentication and origin
 checks. An overrun returns HTTP 429 with code `MCP_CAPACITY` and a positive integer

@@ -89,6 +89,8 @@ import { researchState } from './research'
 import { researchPage } from './ui/research'
 import { volunteering, volunteerCsv } from './volunteering'
 import { volunteeringPage } from './ui/volunteering'
+import { businessSettings, businessSettingsResponse } from './business-settings'
+import { agentDoorResponse } from './agent-door/server'
 import { mcpResponse } from './mcp'
 import { mcpCredentialBoundary } from './mcp/credential-boundary'
 import { reserveMcpRequest } from './mcp/request-capacity'
@@ -261,10 +263,12 @@ async function pages(data: FormData, name: string) {
 // Retain the authority that produced a response: re-identifying after a read
 // must never relabel an all-record response with a newly narrowed grant.
 const responseAuthorities = new WeakMap<Request, Context>()
-const ROUTES = /^\/(app|api\/coffer|api\/portability)(\/|$)|^\/mcp$/
+const ROUTES = /^\/(app|api\/coffer|api\/portability)(\/|$)/
 export async function cofferResponse(request: Request, original: Bindings, execution: ExecutionContext): Promise<Response | null> {
  const credentialRefusal = mcpCredentialBoundary(request)
  if (credentialRefusal) return credentialRefusal
+ const door = await businessSettingsResponse(request, runtimeBindings(original)) ?? await agentDoorResponse(request, original)
+ if (door) return door
  const response = await cofferHandler(request, original, execution)
  const path = new URL(request.url).pathname
  const provider = path === '/api/coffer/shops/shopify/webhook' || path === '/api/coffer/giving/webhook' || path === '/api/coffer/mail/events' || path === '/api/coffer/postal/events' || path === '/api/coffer/sms/webhook' || path === '/api/coffer/sms/registration/events' || path === '/api/coffer/calendar/bookings'
@@ -300,7 +304,7 @@ async function cofferHandler(request: Request, original: Bindings, execution: Ex
  if (new URL(request.url).pathname === '/api/coffer/mail/events') return receiptEvents(request, original)
  const publicGiving = await givingResponse(request, original); if (publicGiving) return publicGiving
  if (!ROUTES.test(path)) return null
- const isMcp = path === '/api/coffer/mcp' || path === '/mcp'
+ const isMcp = path === '/api/coffer/mcp'
  const env = runtimeBindings(original), isApi = path.startsWith('/api/') || isMcp
  let actor: Actor | undefined
  try {
@@ -342,7 +346,10 @@ async function cofferHandler(request: Request, original: Bindings, execution: Ex
    if(!(request.method==='POST'&&path==='/api/coffer/commands'))fail('GRANT_FORBIDDEN','This endpoint is outside the named agent grant.',403)
   }
   if (!['GET', 'POST', 'PUT', 'HEAD'].includes(request.method)) fail('method_not_allowed', 'That method is not supported here.', 405)
-  if (!isApi && person(actor)) actor.org = (await settings(c)).organisation || undefined
+  if (!isApi && person(actor)) {
+   const brand = env.RER_BUSINESS_TRUST ? await businessSettings(env).publicBrand() : null
+   actor.org = brand?.displayName || (await settings(c)).organisation || undefined
+  }
   const scheduledLink=path.match(/^\/app\/scheduled-reports\/([^/]+)$/)
   if(scheduledLink&&request.method==='GET') {
    const report=await scheduledReportLink(c,decodeURIComponent(scheduledLink[1]))
