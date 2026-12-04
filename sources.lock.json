@@ -561,11 +561,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "706567da3f048bbead8339a43bc8534ba0edf81c6ad2ac56d5156229838cce09",
+      "sha256": "bccc74b08c65d16e386cec9d67f1db7a4bfd3635d74bb1fd13133476af44c560",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "22a26a5e0d05728d50ca18fe3e5641d4bc97420a11183c4d2104e08118e2a716",
+      "sha256": "e3327d177197644d1f09f7b9767808685e9d46531f8e47cfc4fac87414dbb512",
       "executable": false
     },
     "CONTRACT.md": {
@@ -1681,7 +1681,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "1315f872ba0d463d6fbe3f89603f6c727848659471ec215dbb1dcbe2e57ddc97",
+      "sha256": "e05fd522b1691e92378dd76b34d17eff610e52ad0f90ade4ed7839720c8c40eb",
       "executable": false
     },
     "packaging.json": {
@@ -1689,7 +1689,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "df32838ea5083890ad0bc7de88a9fcb086dd7fb01d8dcdc573c30f128794ad9b",
+      "sha256": "a5abcb7af730ef174eee478cf3ef0be180cddbe56ae60f7207d2ab7ef1aeddd8",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -2073,7 +2073,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "9cc857afa7a6e1bf67a43164f591e3a8b5d17ef690bd8f230f66036e7b10ddf8",
+      "sha256": "a7592d58ff36cef41ea03875841c0a59d6f211bd556a348064d09a6d70b4ef7e",
       "executable": false
     },
     "rer-project.json": {
@@ -2909,7 +2909,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "d17f69f476d5b198dba0d5274d5086352159ddfe294604ee4ac375624501dead",
+      "sha256": "b7e94e42b74d9c66265e3211354ba743104bdf10c7c80d6c5de03989aaab7d4e",
       "executable": false
     },
     "src/base/contract-filter.ts": {
@@ -8341,7 +8341,7 @@
       "executable": false
     },
     "tests/hosted-mail.test.mjs": {
-      "sha256": "1d728c80587e4446b35d3d3e474cea1d28c3faf1986d926ce7eed0029eefdab7",
+      "sha256": "c584230eb7af9cfac145290aa3ed3edd26d4be1a7f14397a1fd1cd928511a955",
       "executable": false
     },
     "tests/hosted-restore.test.mjs": {

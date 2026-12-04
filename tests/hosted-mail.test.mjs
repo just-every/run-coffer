@@ -87,3 +87,24 @@ test('mail off: no sender or key is needed, receipts are refused as mail_off, an
   assert.equal((await h.request('/auth/owner-signin',{method:'POST',as:'',body:{token}})).status,400,'The link works once')
  },{bindings:{MAIL_PROVIDER:'none'},outbound:async()=>{wire++;return new Response(null,{status:500})}})
 })
+
+test('hosted owner-mail proof exposes the native sender and rejects unsigned sends', async () => {
+ const proof = '/auth/rer-mail-proof'
+ const deployment = {AUTH_LOCAL:'false',RER_DEPLOY_VERSION:'0.1.4',RER_DEPLOY_FINGERPRINT:'a'.repeat(64),RER_VERSION:{id:'synthetic-worker-version'}}
+ let submissions = 0
+ await run(async h => {
+  const capability = async () => {
+   const response = await h.request(proof,{method:'HEAD',as:'',headers:{'rer-mail-proof':'rer-mail-proof/1'}})
+   assert.equal(response.status,200)
+   assert.equal(response.headers.get('rer-mail-proof'),'rer-mail-proof/1')
+   return response.headers.get('rer-mail-proof-availability')
+  }
+  assert.equal(await capability(),'available')
+  assert.equal((await h.request(proof,{method:'POST',body:{},as:''})).status,403)
+  await h.replaceBindings({MAIL_PROVIDER:''})
+  assert.equal(await capability(),'unverifiable')
+  await h.replaceBindings({MAIL_PROVIDER:'none'})
+  assert.equal(await capability(),'none')
+  assert.equal(submissions,0)
+ },{bindings:{...bindings,...deployment},outbound:async()=>{submissions++;return new Response(null,{status:500})}})
+})

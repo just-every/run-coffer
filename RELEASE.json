@@ -1,7 +1,7 @@
 {
   "version": "0.1.4",
   "date": "2026-12-04",
-  "publicReleaseNotes": "Start with rer 0.2.190 and inherited Base agent instructions. Company answers create a named workspace and a published giving page. The Base agent door reads the published profile at /mcp. Existing donor and preparation clients that used /mcp must use /api/coffer/mcp.",
+  "publicReleaseNotes": "Start with rer 0.2.191 and inherited Base agent instructions. Company answers create a named workspace and a published giving page. Rer smoke checks the deployed owner's mail sender. The Base agent door reads the published profile at /mcp. Existing donor and preparation clients that used /mcp must use /api/coffer/mcp.",
   "extensionPointChanges": [],
   "migrations": [
     "migrations/core/0195_coffer_membership_reminder_submission.sql",

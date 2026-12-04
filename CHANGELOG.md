@@ -2,7 +2,7 @@
 
 ## 0.1.4 — 2026-12-04
 
-- Run on rer 0.2.190 with inherited Base agent instructions for setup, adaptation, verification and updates.
+- Run on rer 0.2.191 with inherited Base agent instructions for setup, adaptation, verification and updates. Use `rer smoke` to check the deployed owner's mail sender.
 - Set up from private company answers to open a named workspace and publish the nonprofit's mission and contact details on its giving page.
 - Read the published giving profile through Base's `/mcp` door. Move existing donor and preparation clients that used `/mcp` to `/api/coffer/mcp`.
 - Owner backups keep approval history, decision evidence and retired-reference suppression. Backups and restores remove invocation continuation data, and restored in-flight approvals expire.
