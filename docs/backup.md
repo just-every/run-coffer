@@ -13,6 +13,8 @@ rer export --output exports/coffer.rer
 
 A backup holds donors, gifts, consent history, letters, appeals, approvals and the Stripe pages kept from each move-in. Sign-in accounts, sessions, agent keys, mail settings and installation access activity are left out. Donor-history audit events travel with the records. The destination keeps its own sign-in and access history; export that separately from **More → Audit log → Download filtered CSV**.
 
+Agent-door decisions, approval history and retired-reference suppression travel with the backup. Restore expires pending and interrupted approvals so the destination requires a new request. Agent credentials and replay aliases stay with the original installation.
+
 ## Restore a local backup
 
 1. Get the same Coffer version and start it once so it sets up a fresh owner ([Getting started](/docs/getting-started)).

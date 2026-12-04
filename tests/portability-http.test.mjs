@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {request as httpRequest} from 'node:http'
+import {createHash} from 'node:crypto'
 import {setTimeout as delay} from 'node:timers/promises'
-import {installation,archive,donor} from './harness.mjs'
+import {installation,archive,restore,donor} from './harness.mjs'
 import {makePart} from '@runeditrun/rer/modules/portability'
 import {ArchiveVerifier} from '@runeditrun/rer/modules/portability/format'
 import {downloadOneShotBackup} from '../src/coffer/portability/http.mjs'
@@ -83,6 +84,90 @@ test('one-click owner downloads release their temporary snapshots', async () => 
    assert.deepEqual(jobs.results, [{id: resumableId, phase: 'building'}])
   }
  } finally { await h.close() }
+})
+
+test('owner backup and restore retain agent decisions, approval history and suppression without live authority', async () => {
+ const source = await installation()
+ let target
+ try {
+  const tool = 'coffer.giving.profile', approvals = '/agents/api/approvals'
+  const rpc = (h, credential, method, params = {}) => h.request('/mcp', {
+   method: 'POST', as: '', body: {jsonrpc: '2.0', id: 1, method, params},
+   headers: {authorization: `Bearer ${credential}`, 'mcp-protocol-version': '2025-11-25', accept: 'application/json, text/event-stream'},
+  })
+  const document = {
+   schema: 'rer-agent-policy/1', catalogue: 'rer-agent-classes/1', spend: {none: true},
+   rules: [{id: 'giving-owner-approval', class: 'standard', do: 'approval', approver: ['role:owner'], wait: 'P1D'}],
+  }
+  await source.api('/agents/api/policy', {document}, {method: 'PUT'})
+  const key = await source.command('agent.create', {label: 'Giving archive assistant'})
+  const hold = async () => {
+   const response = await rpc(source, key.token, 'tools/call', {name: tool, arguments: {}})
+   assert.equal(response.status, 200)
+   const {result} = await response.json()
+   const held = result._meta['com.runeditrun/error']
+   assert.equal(held.code, 'approval_required')
+   const view = (await source.get(`${approvals}/${held.approval.id}`)).approval
+   assert.equal(view.state, 'pending')
+   return {view, requestState: result.requestState}
+  }
+  const approve = (h, {id, revision, summary_sha256}, status = 200) =>
+   h.api(`${approvals}/${id}/approve`, {revision, summary_sha256}, {status})
+  const completed = (await approve(source, (await hold()).view)).approval
+  assert.equal(completed.state, 'executed')
+  assert.equal(completed.approvals.length, 1)
+  const pending = await hold()
+  assert.ok(pending.requestState)
+  const interrupted = await hold()
+
+  // Supply value-free evidence of a previously retired policy reference.
+  const db = await source.mf.getD1Database('DB')
+  // Model an interruption after the approval claimed execution.
+  await db.prepare("UPDATE agent_door_approvals SET state='executing' WHERE id=?").bind(interrupted.view.id).run()
+  const retiredRef = 'person:retired-fixture'
+  const digest = createHash('sha256').update('rer-agent-retired-ref/1\n' + retiredRef).digest('hex')
+  const marker = 'person:erased:archive-fixture'
+  await db.prepare('INSERT INTO agent_door_retired_refs(digest,marker) VALUES(?,?)').bind(digest, marker).run()
+
+  const decisionEvidence = db => db.prepare('SELECT evidence FROM agent_door_audit WHERE id=?').bind(completed.decision_id).first('evidence')
+  const evidence = await decisionEvidence(db)
+  assert.ok(evidence)
+  const sourceAudit = await source.get('/agents/api/audit')
+  assert.equal(sourceAudit.differs_from_policy, 0)
+  assert.ok(sourceAudit.rows.some(row => row.decision_id === completed.decision_id && row.outcome === 'done' && row.approval?.id === completed.id))
+  const backup = await source.request('/app/backup', {method: 'POST'})
+  assert.equal(backup.status, 200)
+  const text = await backup.text()
+  assert.ok(!text.includes(key.token), 'The bearer credential stays out of the backup')
+  const lines = text.trim().split('\n').map(line => JSON.parse(line))
+  const tables = lines[0].tables.map(table => table.name)
+  for (const name of ['agent_door_audit', 'agent_door_approvals', 'agent_door_retired_refs']) assert.ok(tables.includes(name), name)
+  for (const name of ['cf_agent_keys', 'agent_door_state', 'agent_door_agents', 'agent_door_calls', 'agent_door_replay_aliases', 'oa_sessions']) assert.ok(!tables.includes(name), name)
+  assert.equal((await source.get(`${approvals}/${pending.view.id}`)).approval.state, 'pending')
+
+  target = await installation()
+  const imported = await restore(target, lines)
+  assert.equal(imported.phase, 'complete')
+  assert.deepEqual(imported.safetyChanges, [{table: 'agent_door_approvals', column: 'state', value: 'expired', rows: 2}])
+  assert.deepEqual((await target.get(`${approvals}/${completed.id}`)).approval, completed)
+  for (const {view} of [pending, interrupted]) {
+   assert.deepEqual((await target.get(`${approvals}/${view.id}`)).approval, {...view, state: 'expired'})
+   assert.equal((await approve(target, view, 409)).code, 'approval_expired')
+  }
+  assert.equal(await decisionEvidence(await target.mf.getD1Database('DB')), evidence)
+  assert.deepEqual(await target.get('/agents/api/audit'), sourceAudit)
+  assert.equal((await rpc(target, key.token, 'tools/list')).status, 401)
+  const newKey = await target.command('agent.create', {label: 'Destination giving assistant'})
+  const resumed = await rpc(target, newKey.token, 'tools/call', {name: tool, arguments: {}, requestState: pending.requestState})
+  assert.equal((await resumed.json()).result._meta['com.runeditrun/error'].code, 'invalid_arguments')
+
+  document.rules[0].approver = [retiredRef]
+  await target.api('/agents/api/policy', {document}, {method: 'PUT'})
+  assert.deepEqual((await target.get('/agents/api/policy')).document.rules[0].approver, [marker])
+ } finally {
+  await target?.close()
+  await source.close()
+ }
 })
 
 test('disconnecting a one-click HTTP download releases its D1 job and snapshot', async () => {

@@ -597,7 +597,7 @@
       "executable": false
     },
     "docs/backup.md": {
-      "sha256": "a59512fd17ce0b9a6e9db63b5a0d18d6f39751c320906a4d6c004425201e3369",
+      "sha256": "088b3d396958948bb654c055885557f8611b1f8f0058cf017625a9edf48a0796",
       "executable": false
     },
     "docs/base/operator-auth/README.md": {
@@ -3317,7 +3317,7 @@
       "executable": false
     },
     "src/coffer/archive-policy.mjs": {
-      "sha256": "3f430b5d003918fcc2d973b9b6b273c2314fddb5c4f66a5562c58591d808ab78",
+      "sha256": "907c9ec27340b7f97f1cb1f7ee4cf514acb96c956b7eca69e2f939f032985bec",
       "executable": false
     },
     "src/coffer/attribution.ts": {
@@ -8561,7 +8561,7 @@
       "executable": false
     },
     "tests/portability-http.test.mjs": {
-      "sha256": "551591c68c613fe6fe5d4bfd853dfb6314dd8a660ba0f6671b7de3d2813db24e",
+      "sha256": "dc4287fe5e728d09ed46f824aadcd958b06a4c98d4a92874fc37c7244d9ea9b5",
       "executable": false
     },
     "tests/portal-journey.mjs": {
