@@ -41,6 +41,6 @@ test('the demo preserves frozen work, holds unverified postal mail and sends no 
  assert.match(gifts,/class="cf-agent"[^]*I wrote a thank-you[^]*Review and send/)
  assert.equal((await h.get('/api/coffer/agent/stewardship')).drafts.filter(d=>d.status==='draft').length,1)
  // Base's invitation email completes as a simulated send: the mail edge sees nothing.
- assert.deepEqual(await h.api('/auth/invite',{email:'sam.ortiz@copperhollowpantry.example',role:'member',displayName:'Sam Ortiz',returnTo:'/app'},{status:202}),{status:'accepted'})
+ assert.deepEqual(await h.api('/auth/invite',{email:'sam.ortiz@copperhollowpantry.example',role:'member',displayName:'Sam Ortiz',returnTo:'/app'},{status:202}),{status:'accepted',delivery:'none'})
  assert.equal(h.messages.length,0)
 },{entry:'tests/demo-worker.ts',bindings:{RER_DEMO:'1'}}))

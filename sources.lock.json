@@ -8097,7 +8097,7 @@
       "executable": false
     },
     "tests/demo.test.mjs": {
-      "sha256": "f3113a36fae8ef983fb93c2f4f873bb008bbfeaec02755ae4e180faccbf068cb",
+      "sha256": "07cfbb7b6b6754d1c7ba651f28d5024db79b5b822c2411311522cb6d30c68d5f",
       "executable": false
     },
     "tests/development-followups-browser.mjs": {
