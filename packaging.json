@@ -39,10 +39,12 @@
       ],
       "secretNames": [
         "SESSION_SECRET",
+        "INSTALLATION_KEY",
         "SETUP_TOKEN",
         "MAIL_API_KEY"
       ],
       "optionalSecretNames": [
+        "INSTALLATION_KEY_PREVIOUS",
         "STRIPE_SECRET_KEY",
         "STRIPE_WEBHOOK_SECRET",
         "MAIL_EVENT_PUBLIC_KEY",

@@ -88,13 +88,22 @@ test('one-click owner downloads release their temporary snapshots', async () => 
  } finally { await h.close() }
 })
 
+const migrationsAfterLegacyApprovals = [
+ '0201_coffer_archive_approvals.sql',
+ '0202_owner_mailboxes.sql',
+ '0203_local_mail_authority.sql',
+]
+const localMailAuthorityTables = ['oa_owner_mailboxes', 'oa_local_mail_authority']
+
 // Rebuild a pre-redaction archive with the exact approval rows from the live
 // source. Verify stored bytes even when the old archive has valid checksums.
 async function withLegacyApprovalRows(lines, rows) {
  const manifest = structuredClone(lines[0])
- assert.equal(manifest.migrations.pop(), '0201_coffer_archive_approvals.sql')
- assert.equal(manifest.migrationLedger.entries.pop().name, '0201_coffer_archive_approvals.sql')
- manifest.schemaObjects = manifest.schemaObjects.filter(object => object.name !== 'cf_archive_approval_evidence')
+ assert.deepEqual(manifest.migrations.splice(-migrationsAfterLegacyApprovals.length), migrationsAfterLegacyApprovals)
+ assert.deepEqual(manifest.migrationLedger.entries.splice(-migrationsAfterLegacyApprovals.length).map(entry => entry.name), migrationsAfterLegacyApprovals)
+ const laterObjects = new Set(['cf_archive_approval_evidence', 'oa_mail_proof_owner', 'oa_owner_mailbox_address_changed'])
+ manifest.schemaObjects = manifest.schemaObjects.filter(object => !laterObjects.has(object.name))
+ manifest.excludedTables = manifest.excludedTables.filter(name => !localMailAuthorityTables.includes(name))
  const objects = [...manifest.tables.map(({name, sql}) => ({name, sql, type: 'table', tbl_name: name})),
   ...manifest.schemaObjects.map(({table, ...object}) => ({...object, tbl_name: table}))]
  manifest.schema = await inventorySchemaIdentity({objects, kinds: []}, policy(archivePolicy))
@@ -194,7 +203,7 @@ test('owner backup and restore retain agent decisions, approval history and supp
    .filter(item => item.table === 'agent_door_approvals').map(item => item.row))
   const tables = lines[0].tables.map(table => table.name)
   for (const name of ['agent_door_audit', 'agent_door_approvals', 'agent_door_retired_refs']) assert.ok(tables.includes(name), name)
-  for (const name of ['cf_agent_keys', 'agent_door_state', 'agent_door_agents', 'agent_door_calls', 'agent_door_replay_aliases', 'oa_sessions']) assert.ok(!tables.includes(name), name)
+  for (const name of ['cf_agent_keys', 'agent_door_state', 'agent_door_agents', 'agent_door_calls', 'agent_door_replay_aliases', 'oa_sessions', ...localMailAuthorityTables]) assert.ok(!tables.includes(name), name)
   assert.equal((await source.get(`${approvals}/${pending.view.id}`)).approval.state, 'pending')
 
   const legacy = await withLegacyApprovalRows(lines, originalRows)
@@ -207,7 +216,7 @@ test('owner backup and restore retain agent decisions, approval history and supp
     const expiration = {table: 'agent_door_approvals', column: 'state', value: 'expired', rows: 2}
     assert.deepEqual(imported.safetyChanges, [expiration])
     assert.ok(continuations.every(value => !JSON.stringify(imported).includes(value)), 'Restore receipts omit continuation values')
-    if (old) assert.deepEqual(imported.bridged.migrations, ['0201_coffer_archive_approvals.sql'])
+    if (old) assert.deepEqual(imported.bridged.migrations, migrationsAfterLegacyApprovals)
     const targetDb = await target.mf.getD1Database('DB')
     assertScrubbed(await approvalRows(targetDb))
     assert.deepEqual((await target.get(`${approvals}/${completed.id}`)).approval, completed)

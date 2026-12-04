@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { MAIL_PROOF_PATH, MAIL_PROOF_PROTOCOL, mailProofSignature } from '../src/modules/operator-auth/mail-proof.mjs'
 import {randomBytes} from 'node:crypto'
 import {run,donor,reviewed} from './harness.mjs'
 import {ownerSigninDigest} from '../src/modules/operator-auth/owner-signin-grant.mjs'
@@ -90,7 +91,7 @@ test('mail off: no sender or key is needed, receipts are refused as mail_off, an
 
 test('hosted owner-mail proof exposes the native sender and rejects unsigned sends', async () => {
  const proof = '/auth/rer-mail-proof'
- const deployment = {AUTH_LOCAL:'false',RER_DEPLOY_VERSION:'0.1.4',RER_DEPLOY_FINGERPRINT:'a'.repeat(64),RER_VERSION:{id:'synthetic-worker-version'}}
+ const deployment = {AUTH_LOCAL:'false',RER_DEPLOY_VERSION:'0.1.3',RER_DEPLOY_FINGERPRINT:'a'.repeat(64),RER_VERSION:{id:'synthetic-worker-version'}}
  let submissions = 0
  await run(async h => {
   const capability = async () => {
@@ -107,4 +108,68 @@ test('hosted owner-mail proof exposes the native sender and rejects unsigned sen
   assert.equal(await capability(),'none')
   assert.equal(submissions,0)
  },{bindings:{...bindings,...deployment},outbound:async()=>{submissions++;return new Response(null,{status:500})}})
+})
+
+test('the production sender requires native confirmation of the current owner mailbox', async () => {
+ const owner = 'owner@example.test'
+ const secret = randomBytes(32).toString('hex')
+ const fingerprint = randomBytes(32).toString('hex')
+ const versionId = 'synthetic-owner-mail-worker'
+ const receipt = '<coffer-owner-mail@recorder.invalid>'
+ const account = '1'.repeat(32)
+ for (const provider of ['rer', 'cloudflare']) {
+  const messages = []
+  await run(async h => {
+   const requestProof = async () => {
+    const input = { nonce: randomBytes(32).toString('base64url'), expiresAt: Date.now() + 45_000 }
+    const signature = await mailProofSignature(secret, { ...input, origin: h.origin, fingerprint, versionId })
+    return () => h.request(MAIL_PROOF_PATH, {
+     method: 'POST', as: '', headers: { 'rer-mail-proof': MAIL_PROOF_PROTOCOL }, body: { ...input, signature },
+    })
+   }
+   const checkUnverified = async () => {
+    const send = await requestProof()
+    const response = await send()
+    assert.equal(response.status, 200)
+    assert.equal((await response.json()).status, 'unverified')
+   }
+   await checkUnverified()
+   assert.equal(messages.length, 0)
+   const requested = await h.request('/auth/magic-link', { method: 'POST', as: '', body: { email: owner } })
+   assert.equal(requested.status, 202)
+   assert.equal(messages.length, 1)
+   await checkUnverified()
+   assert.equal(messages.length, 1, 'Issuing a link does not verify the mailbox')
+   const link = new URL(messages[0].text.match(/https:\/\/[^\s<>]+\/auth\/confirm\?token=[^\s<>]+/)[0])
+   assert.equal(link.origin, h.origin)
+   const confirm = () => h.request(link.pathname, { method: 'POST', as: '', body: { token: link.searchParams.get('token') } })
+   assert.equal((await confirm()).status, 303)
+   assert.equal((await confirm()).status, 400)
+   const send = await requestProof()
+   const accepted = await (await send()).json()
+   assert.deepEqual([accepted.status, accepted.mode, accepted.providerMessageId], ['accepted', provider, receipt])
+   assert.equal((await send()).status, 403)
+   assert.equal(messages.length, 2)
+   assert.equal(messages[1].subject, 'Run Edit Run mail check')
+   const db = await h.mf.getD1Database('DB')
+   await db.prepare("UPDATE oa_operators SET version=version+1 WHERE role='owner'").run()
+   await checkUnverified()
+   assert.equal(messages.length, 2, 'An earlier owner version cannot authorize a send')
+  }, {
+   bindings: {
+    ...bindings, AUTH_LOCAL: 'false', SESSION_SECRET: secret, MAIL_PROVIDER: provider, MAIL_ACCOUNT_ID: account,
+    RER_DEPLOY_VERSION: '0.1.3', RER_DEPLOY_FINGERPRINT: fingerprint, RER_VERSION: { id: versionId },
+   },
+   outbound: async request => {
+    const destination = provider === 'rer' ? relay : `https://api.cloudflare.com/client/v4/accounts/${account}/email/sending/send`
+    assert.equal(request.url, destination)
+    const message = await request.json()
+    assert.deepEqual(message.to, provider === 'rer' ? owner : [owner])
+    messages.push(message)
+    return provider === 'rer'
+     ? Response.json({ messageId: receipt }, { status: 202 })
+     : Response.json({ success: true, errors: [], result: { message_id: receipt, delivered: [owner], queued: [], permanent_bounces: [] } })
+   },
+  })
+ }
 })

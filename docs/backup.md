@@ -15,6 +15,8 @@ A backup holds donors, gifts, consent history, letters, appeals, approvals and t
 
 Agent-door decisions, approval history and retired-reference suppression travel with the backup. Restore expires pending and interrupted approvals so the destination requires a new request. Backup and restore strip approval continuation data, including from older archives. Agent credentials and replay aliases stay with the original installation.
 
+Owner mailbox proof belongs to the installation. After restoring a backup or upgrading to 0.1.3, use the destination's sign-in page and confirm the email link sent to the current owner before checking its managed or Cloudflare mail sender.
+
 ## Restore a local backup
 
 1. Get the same Coffer version and start it once so it sets up a fresh owner ([Getting started](/docs/getting-started)).

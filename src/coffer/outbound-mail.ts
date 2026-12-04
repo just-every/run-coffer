@@ -1,5 +1,4 @@
 import type { Bindings } from '../auth.server'
-// @ts-expect-error The shared JavaScript mail sender validates its own inputs.
 import { createMailSender } from '../modules/mail/index.mjs'
 import { sendSendGrid, SendGridSendError } from '../modules/mail/src/sendgrid-email/index.mjs'
 
@@ -18,10 +17,11 @@ export function donorMailUnavailable(env?: Bindings): string | null {
 }
 
 /** With mail off every send is refused at once, so each flow records why nothing was delivered. */
-const mailOff = { send: async () => ({ status: 'rejected', provider: 'none', providerMessageId: null, code: 'mail_off' }) }
+const mailOff = { send: async () => ({ status: 'rejected', provider: 'none', providerMessageId: null, code: 'mail_off' } as const) }
 
 function sender(env: Bindings) {
  if (env.MAIL_PROVIDER === 'none') return mailOff
+ if (!env.MAIL_PROVIDER) throw new Error('invalid_provider')
  return createMailSender({ provider: env.MAIL_PROVIDER, mode: 'production', apiKey: env.MAIL_API_KEY,
   ...(env.MAIL_PROVIDER === 'rer' ? { relayUrl: env.MAIL_RELAY_URL } : {}),
   ...(env.MAIL_PROVIDER === 'cloudflare' ? { accountId: env.MAIL_ACCOUNT_ID } : {}) })
@@ -30,13 +30,22 @@ function sender(env: Bindings) {
 /** One attempt, with the durable attempt ID also binding a Managed relay message. */
 export async function sendDonorMail(env: Bindings, message: Message): Promise<{ providerMessageId: string | null }> {
  if (env.MAIL_PROVIDER === 'sendgrid') return sendSendGrid({ apiKey: env.MAIL_API_KEY!, message })
- const { customArgs: _customArgs, ...content } = message
+ const { customArgs: _customArgs, to, html, attachments, ...content } = message
  let result
  try {
-  result = await sender(env).send({ ...content, ...(content.attachments ? {attachments:content.attachments.map((a: {filename:string;type?:string;content:string})=>({filename:a.filename,contentType:a.type,content:Uint8Array.from(atob(a.content),c=>c.charCodeAt(0))}))} : {}), ...(env.MAIL_PROVIDER === 'rer' ? { messageKey: message.deliveryId } : {}) })
+  if (html === null) throw new Error('invalid_body')
+  result = await sender(env).send({
+   ...content, to: [...to], html,
+   ...(attachments ? { attachments: attachments.map(attachment => {
+    if (!attachment.type) throw new Error('invalid_attachment_content_type')
+    return { filename: attachment.filename, contentType: attachment.type, content: Uint8Array.from(atob(attachment.content), c => c.charCodeAt(0)) }
+   }) } : {}),
+   ...(env.MAIL_PROVIDER === 'rer' ? { messageKey: message.deliveryId } : {}),
+  })
  } catch {
   throw new SendGridSendError('ambiguous', 'Mail submission could not be confirmed. Check the provider before any retry.')
  }
  if (result.status === 'accepted') return { providerMessageId: result.providerMessageId }
- throw new SendGridSendError(result.status === 'uncertain' ? 'ambiguous' : result.status, 'Mail submission was not confirmed.')
+ const outcome = result.status === 'rejected' || result.status === 'rate_limited' ? result.status : 'ambiguous'
+ throw new SendGridSendError(outcome, 'Mail submission was not confirmed.')
 }

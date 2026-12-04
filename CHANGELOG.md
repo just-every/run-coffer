@@ -1,17 +1,13 @@
 # Changelog
 
-## 0.1.4 — 2026-12-04
+## 0.1.3 — 2026-12-04
 
-- Run on rer 0.2.191 with inherited Base agent instructions for setup, adaptation, verification and updates. Use `rer smoke` to check the deployed owner's mail sender.
+- Run on rer 0.2.193 with Base agent instructions for setup, verification and updates. After an upgrade or restore, confirm the current owner's sign-in email before checking managed relay or Cloudflare mail with `rer smoke`.
 - Set up from private company answers to open a named workspace and publish the nonprofit's mission and contact details on its giving page.
+- Use the setup name in browser titles and staff adjustment emails. Wrap long names in the signed-in navigation.
 - Read the published giving profile through Base's `/mcp` door. Move existing donor and preparation clients that used `/mcp` to `/api/coffer/mcp`.
 - Owner backups keep approval history, decision evidence and retired-reference suppression. Backups and restores remove invocation continuation data, and restored in-flight approvals expire.
-- Apply the seven forward migrations listed in `RELEASE.json` when upgrading from v0.1.2. Rehearse on restored data first.
-
-## 0.1.3 — 2026-12-01
-
-- Use the setup name in browser titles and staff adjustment emails. Wrap long names in the signed-in navigation.
-- Pin rer 0.2.161 (from 0.2.134): `rer setup` then `rer deploy` publishes the setup name with no commit step.
+- Apply the nine forward migrations listed in `RELEASE.json` when upgrading from v0.1.2. Rehearse on restored data first.
 
 ## 0.1.2 — 2026-11-30
 

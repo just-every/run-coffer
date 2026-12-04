@@ -1228,6 +1228,18 @@
       "name": "core-0201_coffer_archive_approvals.sql",
       "sha256": "52a4ad5835eb2f1fbf0a1ac32f7af99ccda36e7ca1ba01cf43324ea36b67ca7f",
       "sql": "-- Base leaves triggers on its excluded state table in place while it restores.\n-- Scrub historical archives in the same transaction that publishes the rows.\n-- Keep these invocation fields aligned with src/coffer/archive-policy.mjs.\nCREATE TRIGGER cf_archive_approval_evidence\nAFTER UPDATE OF applying ON rer_portability_state\nWHEN OLD.applying = 1 AND NEW.applying = 0 AND NEW.import_job IS NULL\n AND EXISTS (SELECT 1 FROM rer_portability_jobs WHERE id = OLD.import_job AND kind = 'import' AND phase = 'complete')\nBEGIN\n  UPDATE agent_door_approvals\n  SET saved = json_remove(saved, '$.args', '$.digest', '$.key', '$.claimKey', '$.expected_revision',\n    '$.result.requestState', '$.principal.nativeProof', '$.principal.operationId',\n    '$.principal.idempotencyKey', '$.principal.continuationItemId'),\n    result = json_remove(result, '$.requestState');\n  -- Keep the part checksums for retry receipts and discard the verified raw bytes.\n  DELETE FROM rer_portability_segments WHERE job = OLD.import_job;\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0202_owner_mailboxes.sql",
+      "sha256": "5f3c2150c47fe1388a4682a4ad690d4849e86efcaad50e06415558ed3e4da3f9",
+      "sql": "-- A verified mailbox belongs to this installation's original active owner.\n-- Existing installations record proof on the next verified sign-in.\nCREATE TABLE oa_owner_mailboxes (\n operator_id TEXT PRIMARY KEY REFERENCES oa_operators(id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL,\n email TEXT NOT NULL\n);\nCREATE TRIGGER oa_owner_mailbox_address_changed AFTER UPDATE OF email ON oa_operators\n WHEN NEW.email<>OLD.email\n BEGIN DELETE FROM oa_owner_mailboxes WHERE operator_id=NEW.id; END;\nCREATE VIEW oa_mail_proof_owner AS\n SELECT o.id,o.version,o.email FROM oa_bootstrap b JOIN oa_operators o ON o.id=b.claim_id\n WHERE o.role='owner' AND o.status='active';\n"
+    },
+    {
+      "binding": "DB",
+      "name": "core-0203_local_mail_authority.sql",
+      "sha256": "06c952e8b55cfed24e12ed1bb8f6652e5544dec0c4bc2175ddaa87a94dc68f8f",
+      "sql": "-- Installation-local proof of the current owner mailbox. Never backfill\n-- this table from a consumed claim or grant ledger. Apply after owner-mailboxes.\nCREATE TABLE IF NOT EXISTS oa_local_mail_authority (\n operator_id TEXT PRIMARY KEY REFERENCES oa_owner_mailboxes(operator_id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -1248,10 +1260,12 @@
   },
   "secretNames": [
     "SESSION_SECRET",
+    "INSTALLATION_KEY",
     "SETUP_TOKEN",
     "MAIL_API_KEY"
   ],
   "optionalSecretNames": [
+    "INSTALLATION_KEY_PREVIOUS",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
     "MAIL_EVENT_PUBLIC_KEY",
