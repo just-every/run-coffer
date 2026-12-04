@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "parent": null,
   "edition": "just-every/run-coffer",
-  "manifest": "81a0db748dafc18694250469740cddf474d6d1c7d18aa1629b17013a01f5a3cd",
+  "manifest": "6e3c3f8bf34f250ad80d5c049d59f6d3a560ca4a136236b4b02dd38df8dede45",
   "toolchain": {
     "id": "runeditrun/edition-authoring",
     "version": "1.1.0",
-    "sha256": "3f7b56f3ae1e70588fb35c49e75b639c2360ceed550182b9caf8adc33021abb8"
+    "sha256": "eeaeb64d043d70fb652a540bd58961e125025d9adaafa693453749ef70c3107b"
   },
   "components": [
     {
@@ -283,7 +283,6 @@
       "source": {
         "kind": "local",
         "paths": [
-          "VERIFY-WORKFLOW.md",
           "scripts/delivery/base/capabilities.mjs",
           "scripts/delivery/base/payloads.mjs",
           "scripts/delivery/base/sql-statements.mjs",
@@ -305,7 +304,6 @@
           "path": ".",
           "paths": [
             "edition-authoring/adopt.mjs",
-            "export/VERIFY-WORKFLOW.md",
             "export/verify-ci.mjs",
             "foundation/runtime/rejected-response.ts",
             "modules/delivery-producer/capabilities.mjs",
@@ -322,10 +320,6 @@
           ]
         },
         "mappings": [
-          {
-            "path": "VERIFY-WORKFLOW.md",
-            "originPath": "export/VERIFY-WORKFLOW.md"
-          },
           {
             "path": "scripts/delivery/base/capabilities.mjs",
             "originPath": "modules/delivery-producer/capabilities.mjs"
@@ -385,9 +379,9 @@
         ]
       },
       "baseline": {
-        "key": "5081d1a986795fcf2d3c5e31673c35aa2b3761e0ee05a3e67923553fc757b321",
-        "digest": "0dddea56abcf423afd3139a3b4c42e892fa4fa4d21c3f8c8436395bf04a31305",
-        "sha256": "77cee6accad0cf690315785211a8dcfa0430c1d374158c0e2513f27b41b48608"
+        "key": "e130ddc3fd17054cf5e887ad5dc51dac7e2671700a64d9d7635b7e50b6a0b4fe",
+        "digest": "f784a7f519902673f88adff6984dcb13a22537aea66e7fe9ede35e1953c83eb0",
+        "sha256": "cf7d07d6c5b3f68b4cf6fba382e52cfc15cc28a4afc3dbb012773214f35aab6e"
       }
     },
     {
@@ -563,15 +557,15 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "efb69f186d1bda8cf5ee2b73eb6d99d6ef0858019a7f31b645b60963eecfc934",
+      "sha256": "8c3af9913a218825772b87de07699bafb9a24c847f1b195cb097aedd7401557f",
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "bab9e21a140d4bc039de43e238dae3d59c01608fadf6471023782340c1f3fbc4",
+      "sha256": "706567da3f048bbead8339a43bc8534ba0edf81c6ad2ac56d5156229838cce09",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "023da46945c68c242ad0baac1bcc0b303a6e4417faeabc29c8ba2849e8038ff6",
+      "sha256": "ef770675d92ea8c49b263fac201db3b81156ca97d7b1a57d0c51fc91e1b1b93f",
       "executable": false
     },
     "CONTRACT.md": {
@@ -807,7 +801,7 @@
       "executable": false
     },
     "edition.json": {
-      "sha256": "81a0db748dafc18694250469740cddf474d6d1c7d18aa1629b17013a01f5a3cd",
+      "sha256": "6e3c3f8bf34f250ad80d5c049d59f6d3a560ca4a136236b4b02dd38df8dede45",
       "executable": false
     },
     "HOMEPAGE-VARIANTS.md": {
@@ -1683,7 +1677,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "6243b630f6fa67890acc45486b73aee270a4e8e9e35dfa844713cfa075241f90",
+      "sha256": "1315f872ba0d463d6fbe3f89603f6c727848659471ec215dbb1dcbe2e57ddc97",
       "executable": false
     },
     "packaging.json": {
@@ -2075,7 +2069,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "f0696a6194a8323fecdde55179d0e2c6e38c91b880d794a1c6312443eb3f5e19",
+      "sha256": "9df87b93d9e5cfe0ad2359747da0c3b28ac0e6fc4359f5b61b871b37ddbf522f",
       "executable": false
     },
     "rer-project.json": {
@@ -2084,10 +2078,6 @@
     },
     "rer-setup.json": {
       "sha256": "ecb7f28220a677c2270e04c9c9d75ae4db47728e962b7af4d4a4676c40c6a64e",
-      "executable": false
-    },
-    "RULINGS.md": {
-      "sha256": "09bb3c4f0e6b2e48b31e6f43acd1c6f207e45e787da4c1899664d3059359a408",
       "executable": false
     },
     "RUN-LOCALLY.md": {
@@ -2815,7 +2805,7 @@
       "executable": false
     },
     "scripts/edition-authoring/workflow-copies.mjs": {
-      "sha256": "be15199b125ca10e19991469f65efe49e441d8e518df234b4f47ebb1d3727ec7",
+      "sha256": "f4cc855b2062e34de19aa56fdfa6c9e685b9bbc8aed51458f7cef605765ad930",
       "executable": false
     },
     "scripts/edition-authoring/workflow-scripts.mjs": {
@@ -2903,7 +2893,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "9b390c0baaed78c0f5ebe1af89f52a4700db70bb9bd93938386fc488a1697f56",
+      "sha256": "9f77660d15aa41534abdbfc2ebf706c2422d22584d341000db45ecbe338164d8",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -9000,10 +8990,6 @@
     },
     "verification.json": {
       "sha256": "ac60934e8e8c6cfe7902cf969dcd4d3961ab0c5b7d1440924fa83dc1a56cd34e",
-      "executable": false
-    },
-    "VERIFY-WORKFLOW.md": {
-      "sha256": "c30eb8e81001b68f4cfa7d197c1fbfb3b2d14ebebb8cff6860c2bb0f4bf7e48c",
       "executable": false
     },
     "vite.config.ts": {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4 — 2026-12-04
+
+- Run on rer 0.2.190 with inherited Base agent instructions for setup, adaptation, verification and updates.
+- Set up from private company answers to open a named workspace and publish the nonprofit's mission and contact details on its giving page.
+- Read the published giving profile through Base's `/mcp` door. Move existing donor and preparation clients that used `/mcp` to `/api/coffer/mcp`.
+- Apply the six forward migrations listed in `RELEASE.json` when upgrading from v0.1.2. Rehearse on restored data first.
+
 ## 0.1.3 — 2026-12-01
 
 - Use the setup name in browser titles and staff adjustment emails. Wrap long names in the signed-in navigation.

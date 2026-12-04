@@ -258,7 +258,6 @@
       "source": {
         "kind": "local",
         "paths": [
-          "VERIFY-WORKFLOW.md",
           "scripts/delivery/base/capabilities.mjs",
           "scripts/delivery/base/payloads.mjs",
           "scripts/delivery/base/sql-statements.mjs",
@@ -280,7 +279,6 @@
           "path": ".",
           "paths": [
             "edition-authoring/adopt.mjs",
-            "export/VERIFY-WORKFLOW.md",
             "export/verify-ci.mjs",
             "foundation/runtime/rejected-response.ts",
             "modules/delivery-producer/capabilities.mjs",
@@ -297,10 +295,6 @@
           ]
         },
         "mappings": [
-          {
-            "path": "VERIFY-WORKFLOW.md",
-            "originPath": "export/VERIFY-WORKFLOW.md"
-          },
           {
             "path": "scripts/delivery/base/capabilities.mjs",
             "originPath": "modules/delivery-producer/capabilities.mjs"

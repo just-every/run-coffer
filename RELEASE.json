@@ -1,10 +1,17 @@
 {
-  "version": "0.1.3",
-  "date": "2026-12-01",
-  "publicReleaseNotes": "Use the setup name in browser titles and staff adjustment emails. Long names wrap in the signed-in navigation.",
+  "version": "0.1.4",
+  "date": "2026-12-04",
+  "publicReleaseNotes": "Start with rer 0.2.190 and inherited Base agent instructions. Company answers create a named workspace and a published giving page. The Base agent door reads the published profile at /mcp. Existing donor and preparation clients that used /mcp must use /api/coffer/mcp.",
   "extensionPointChanges": [],
-  "migrations": [],
-  "breaking": false,
-  "agentUpdateInstructions": "Preserve src/branding.json when updating to the tagged source, then rebuild. No database migrations are required.",
+  "migrations": [
+    "migrations/core/0195_coffer_membership_reminder_submission.sql",
+    "migrations/core/0196_coffer_giving_profile.sql",
+    "migrations/core/0197_base_agent_door.sql",
+    "migrations/core/0198_business_settings.sql",
+    "migrations/core/0199_business_people.sql",
+    "migrations/core/0200_business_retired.sql"
+  ],
+  "breaking": true,
+  "agentUpdateInstructions": "Back up first. Preserve company branding, first-run content, private settings, customizations and the applied migration ledger. Rehearse the listed migrations on a restore before updating the live installation. Point existing donor and preparation clients at /api/coffer/mcp and verify owner sign-in and agent grants after updating.",
   "previousVersion": "0.1.2"
 }

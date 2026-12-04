@@ -2654,7 +2654,16 @@
       },
       "originFiles": [
         "edition-authoring/workflow-copies.mjs"
-      ]
+      ],
+      "adapted": {
+        "scripts/edition-authoring/workflow-copies.mjs": "114ef7a61f080da053af783c5fbe06f625d692cc"
+      },
+      "acknowledged": {
+        "scripts/edition-authoring/workflow-copies.mjs": {
+          "sha256": "f4cc855b2062e34de19aa56fdfa6c9e685b9bbc8aed51458f7cef605765ad930",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/edition-authoring/workflow-scripts.mjs",
