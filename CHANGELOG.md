@@ -2,7 +2,7 @@
 
 ## 0.1.5 — 2026-12-12
 
-Adopts rer 0.2.243 and its Agent Door source baseline. Stripe move-in verification checks all eight customer IDs across 16 gifts and selects the intended donor by native ID when names match. The backup guide explains how to recover after donor erasure.
+Adopts rer 0.2.245 and its Agent Door source baseline. Stripe move-in verification checks all eight customer IDs across 16 gifts and selects the intended donor by native ID when names match. The backup guide explains how to recover after donor erasure.
 
 Back up before updating. Upgrades from 0.1.3 require migrations 0204 and 0205. Apply only missing migrations in order. Preserve private settings and the migration ledger. Confirm native owner sign-in and, for Business-paired installations, signed owner verification. Recover from a post-erasure backup and preserve any unexpired access denials. A later erasure journal makes Coffer refuse a backup that predates the erasure.
 
