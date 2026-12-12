@@ -13,10 +13,27 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
  try {
   const context=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true})
   const page=await context.newPage()
+  const {origin}=new URL(openUrl)
+  assert.equal((await context.request.get(origin+'/auth/session')).status(),401)
+  assert.equal((await context.request.get(origin+'/auth/dev/enter?as=owner',{maxRedirects:0})).status(),404)
+  assert.equal((await context.request.post(origin+'/__dev/key',{data:{key:'invalid'}})).status(),404)
+  const exchanges=[]
+  page.on('response',response=>{
+   const path=new URL(response.url()).pathname
+   if(path==='/__dev/key'||path==='/auth/dev/enter')exchanges.push([path,response.status()])
+  })
   await page.goto(openUrl)
   await page.waitForURL(url=>['/setup','/app'].includes(url.pathname))
   if(new URL(page.url()).pathname==='/setup') {await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup'}).click()}
   await page.waitForURL('**/app')
+  assert.ok(exchanges.some(([path,code])=>path==='/__dev/key'&&code===204))
+  assert.ok(exchanges.some(([path,code])=>path==='/auth/dev/enter'&&code===303))
+  const session=await context.request.get(origin+'/auth/session')
+  assert.equal(session.status(),200)
+  const {operator}=await session.json()
+  assert.equal(operator.role,'owner')
+  assert.equal(operator.status,'active')
+  console.log('Native Open admitted the active owner and refused anonymous and invalid entry.')
   const shot=async name=>{
    stage=name
    for(const width of [1440,390]) {
@@ -116,6 +133,7 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
   await go('Donors');await page.getByRole('link',{name:'Samuel Ortiz'}).click();await page.waitForLoadState('domcontentloaded')
   await page.getByLabel('Type ERASE to confirm',{exact:true}).fill('ERASE');await click('Erase donor')
   await page.getByText(/This donor was erased on/).waitFor();await shot('14-donor-erased')
+  console.log('Fresh clone completed donor reconciliation, consent, letters, appeals, access and erasure at 1440 and 390.')
   return {origin:new URL(page.url()).origin}
  } catch(error) {error.message=`Browser journey failed at ${stage}: ${error.message}`;throw error}
  finally{await browser.close()}

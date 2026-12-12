@@ -561,11 +561,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "9d43b65f618d9233b01294c9e3f4df22f1f07874075ed3ba99684e180ae3d08b",
+      "sha256": "441dc7b70518e2c5e2a275b51b95dcfc59f227f1ec1ec755ef71f507a0af54ad",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "2c46eb5614a9ad4a5d50a5a13a578d326a3ed0a0a1696455b03560762946fe27",
+      "sha256": "cd870505defa428287e031fef72c6f109ff9c6fb1e6af7baca1aca2f40e8f56a",
       "executable": false
     },
     "CONTRACT.md": {
@@ -1697,7 +1697,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "81e643b3ea91e620fc6ae67f41a48d7a92045a58ed1134f0b0fb9250a9eb28ba",
+      "sha256": "0057f39ddc22e85d50a0d81f5992674f7b643b6bd68c7682422be562a4094e88",
       "executable": false
     },
     "packaging.json": {
@@ -1705,7 +1705,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "c027d0beac5d08b50e922e2e412df8ddcb305c8490c5f7f220c98450d5af509f",
+      "sha256": "bb6ab7c688063832ef52b200ad18e78e24ebee468e9182cfe2d732df6c513a99",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -2089,7 +2089,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "fa73f4f5eb54e38897338d717010b09100dd1759115e94a65f79fa31e1de3029",
+      "sha256": "90c963b80817a37ed783afc1da4210f4c3bc2c65e455b96bd76e4f3eef15a078",
       "executable": false
     },
     "rer-project.json": {
@@ -8001,7 +8001,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "356e05932ed9c537d6279b8e5965497d436f1b3b9e1076732abf9f9be4fda403",
+      "sha256": "f9eef72f29cd020740df22e62ea9a9b05678e7983ba143c6091c097216415556",
       "executable": false
     },
     "tests/browser-worker.mjs": {
@@ -8604,6 +8604,10 @@
       "sha256": "3891980309d2f0d39290d6259a4ad86f3a3392a682320db82ae4b7d09bacda4d",
       "executable": false
     },
+    "tests/owner-admission.mjs": {
+      "sha256": "5462e0a0196993f073cea4e57d64da6c154afd81275185d5f799fe12d82b1ab3",
+      "executable": false
+    },
     "tests/pantry-sandbox-journey.mjs": {
       "sha256": "91f45f03920ffe0a1cc861ac00260d77a4d81073bd63ab7e08a6ff050265b1bb",
       "executable": false
@@ -8718,6 +8722,10 @@
     },
     "tests/print-formats-journey.mjs": {
       "sha256": "e42021e5acca461125e35484e2d6425f6ee62e9d57eb7e6fd401ba762037417e",
+      "executable": false
+    },
+    "tests/published-upgrade.mjs": {
+      "sha256": "ca6ec1b37a68e1c3442e5e059923dc477878128bd2344dd3ef33c1f4494d08c5",
       "executable": false
     },
     "tests/quickbooks/browser.mjs": {
@@ -9117,7 +9125,7 @@
       "executable": false
     },
     "verification.json": {
-      "sha256": "ac60934e8e8c6cfe7902cf969dcd4d3961ab0c5b7d1440924fa83dc1a56cd34e",
+      "sha256": "912deab3773664c587cb99486af4982da7581a181b9f60a8baf2f6f77f4afa7c",
       "executable": false
     },
     "vite.config.ts": {

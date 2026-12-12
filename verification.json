@@ -37,7 +37,8 @@
       "commands": [
         "pnpm run build",
         "pnpm exec rer build --site",
-        "pnpm run test:runtime"
+        "pnpm run test:runtime",
+        "node tests/owner-admission.mjs"
       ]
     },
     {
@@ -277,6 +278,14 @@
     }
   ],
   "nightly": [
+    {
+      "name": "published-upgrade",
+      "browser": false,
+      "hosted": false,
+      "commands": [
+        "node tests/published-upgrade.mjs"
+      ]
+    },
     {
       "name": "clone-journey",
       "browser": true,
