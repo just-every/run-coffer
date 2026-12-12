@@ -1697,15 +1697,19 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "c0f9a6a71327ca66fdb89966a65ac7eb9b4bb888c17035559da4329c5f3c1a6f",
+      "sha256": "d268a7f0693b70ec8ae5b72b864021021cae1e18cc744246fb50e0fcc3f7a2fc",
       "executable": false
     },
     "packaging.json": {
       "sha256": "00812d8ddd8543a2d7ea7d41726a321bfa00fc7d9c75014bca76915ae4ead385",
       "executable": false
     },
+    "patches/miniflare@5.20260907.0-alpha.patch": {
+      "sha256": "9751f9c5ed79171ed70eb94667e6bb26ba08a0d5392f86d09a6ae7ad4819ddeb",
+      "executable": false
+    },
     "pnpm-lock.yaml": {
-      "sha256": "d9309e82bc7cebd31ff1af7f408d5498f0c50aea21ff9209a8ed3d119cb003a0",
+      "sha256": "bfdb1f676aa815cd16488faa9a874ea9805bf920a792efecc28ea0eedf56dc52",
       "executable": false
     },
     "public/apple-touch-icon.png": {
