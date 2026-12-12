@@ -853,7 +853,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "3101330f44d9a83f1112eb4207428290616e2d8e01db5b1f2cb10dcdfc4b330a",
+      "sha256": "eaa48943c99c9d2a57b583e3e83869abaccaed03feb88e1fa6b50e1ee7ac65b4",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -2093,7 +2093,7 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "9acb147a7193827fc5c65960ea39c997f2186ac9137246013d987b71646fd4b6",
+      "sha256": "6c487ee264ce935634da52a49f209b8f52dc25429af6dc1b08e9a3704c894c39",
       "executable": false
     },
     "rer-setup.json": {
