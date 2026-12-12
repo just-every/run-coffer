@@ -84,8 +84,14 @@ Hosted backup and restore operate on the authenticated Coffer portability archiv
 
 When someone asks you to erase their data, the owner opens their page, types `ERASE` under **Erase this donor** and presses **Erase donor**. Their name, contact details, consent evidence, letter text, gift notes and the Stripe pages that mention them are removed, and a later move-in will not bring them back. Their gift amounts and dates stay as anonymous ledger lines, because they are your organization's financial record.
 
-Afterwards, download a fresh backup. If you ever restore an older backup, pass the newer one as the journal so the erased person does not come back:
+After erasure, download a fresh backup and use it for recovery. To verify that an older archive is fenced, run import in an empty installation with the newer backup as its journal. The command returns `erasure_epoch` for an archive made before the erasure checkpoint.
 
 ```sh
 rer import --input exports/older.rer --journal exports/after-erasure.rer --yes
+```
+
+Use the post-erasure backup as the input when you restore into the empty installation.
+
+```sh
+rer import --input exports/after-erasure.rer --yes
 ```

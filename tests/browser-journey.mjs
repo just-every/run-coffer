@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {chromium} from '@playwright/test'
-import {mkdir} from 'node:fs/promises'
+import {mkdir,readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 
 // A development lead's first week, through the real pages: review the letter
@@ -46,10 +46,14 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
   const review=page.locator('section').filter({has:page.getByRole('heading',{name:'Gifts to add',exact:true})})
   await review.waitFor()
   // Saved uploads retain the fully refunded charge as a zero-net gift. The
-  // fixture has 16 matched USD gifts, including that charge, and seven donors.
+  // fixture has 16 matched USD gifts, including that charge, and eight Stripe customers.
   assert.equal(await review.locator('tbody tr').count(),16)
   const donorReview=page.locator('section').filter({has:page.getByRole('heading',{name:'Donors to add',exact:true})})
-  assert.equal(await donorReview.locator('li').count(),7)
+  const donorList=donorReview.getByRole('list')
+  assert.equal(await donorReview.getByText('Review 8 donors',{exact:true}).count(),1)
+  assert.equal(await donorList.count(),1)
+  assert.equal(await donorList.getByRole('listitem').count(),8)
+  assert.equal(await donorList.getByText('Maya Okafor',{exact:true}).count(),2)
   const cents=value=>Math.round(Number(value.replace(/[$,]/g,''))*100)
   const netCells=await review.locator('tbody tr td:nth-child(5)').allTextContents()
   assert.equal(netCells.reduce((total,value)=>total+cents(value),0),1387500)
@@ -67,10 +71,17 @@ export async function browserJourney(openUrl,{directory='.cache/browser',fixture
   const journal=await journalResponse.json()
   assert.equal(journal.job.state,'completed')
   assert.deepEqual(journal.totals,{expectedCount:16,expectedCents:1387500,actualCount:16,actualCents:1387500,matches:true})
+  const {data:customers}=JSON.parse(await readFile(join(fixtures,'customers.json'),'utf8'))
+  const donors=journal.plan.entries.flatMap(entry=>entry.effects).filter(effect=>effect.targetKind==='donor').map(effect=>effect.value)
+  assert.deepEqual(donors.map(donor=>donor.sourceRef).sort(),customers.map(customer=>customer.id).sort())
+  assert.equal(new Set(donors.map(donor=>donor.id)).size,8)
 
   stage='consent'
-  await go('Donors');await page.getByText('7 donors').waitFor()
-  for(const name of ['Maya Okafor','Daniel Reyes','Priya Shah'])await page.getByLabel(`Select ${name}`,{exact:true}).check()
+  await go('Donors');await page.getByRole('heading',{name:'8 donors',exact:true}).waitFor()
+  // The two Mayas share a name and email; select the original customer by native donor ID.
+  const maya=donors.find(donor=>donor.sourceRef==='cus_RbLp0001')
+  await page.getByLabel('Select Maya Okafor',{exact:true}).and(page.locator(`input[value="${maya.id}"]`)).check()
+  for(const name of ['Daniel Reyes','Priya Shah'])await page.getByLabel(`Select ${name}`,{exact:true}).check()
   await page.getByLabel('Evidence',{exact:true}).fill('Ticked “Keep me posted by email” on the 2026 gala RSVP card (office file)')
   await click('Record consent');await page.getByText('Consent recorded for 3 donors.').waitFor();await shot('05-donors')
 

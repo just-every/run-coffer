@@ -561,11 +561,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "46870da7cb7d5a80f11f38b2115545b14e29bd85b0fb7a788c92d3d6aece8454",
+      "sha256": "9d43b65f618d9233b01294c9e3f4df22f1f07874075ed3ba99684e180ae3d08b",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "867f19e112e9928f96606d47fa2438ede614181ba0c8fdb3a0a29b2d5e1468ab",
+      "sha256": "2c46eb5614a9ad4a5d50a5a13a578d326a3ed0a0a1696455b03560762946fe27",
       "executable": false
     },
     "CONTRACT.md": {
@@ -597,7 +597,7 @@
       "executable": false
     },
     "docs/backup.md": {
-      "sha256": "3c2cfbb16caf35fa6b58059f8a518ecea423521647fccc2ca22754ff21e819df",
+      "sha256": "4ff4d3f187834507e8f1b112a8c3ddae0a3765830695ab8824e930674d2d867a",
       "executable": false
     },
     "docs/base/operator-auth/README.md": {
@@ -1697,7 +1697,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "d4af3a66f207d7f931b2bafdddf38d977fa73896ce91e65f3e8ffd47ee2ebe22",
+      "sha256": "81e643b3ea91e620fc6ae67f41a48d7a92045a58ed1134f0b0fb9250a9eb28ba",
       "executable": false
     },
     "packaging.json": {
@@ -1705,7 +1705,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "1960db02323626f8fea97230e63222a0a8812c0fa670761e7cdd9b3e34ca8100",
+      "sha256": "c027d0beac5d08b50e922e2e412df8ddcb305c8490c5f7f220c98450d5af509f",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -2089,7 +2089,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "5bf21acf34b166cc7fa1e5d4d9678296583a6ea1daa7a711e968cca22ddc4b7c",
+      "sha256": "fa73f4f5eb54e38897338d717010b09100dd1759115e94a65f79fa31e1de3029",
       "executable": false
     },
     "rer-project.json": {
@@ -2921,7 +2921,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "9f77660d15aa41534abdbfc2ebf706c2422d22584d341000db45ecbe338164d8",
+      "sha256": "fdce16992c52b3934752f94c54997b6321130fb36e4237432db2575dd2952c4d",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -5197,7 +5197,7 @@
       "executable": false
     },
     "src/coffer/ui/more.ts": {
-      "sha256": "90d630656b83772ef9d743c1382ad48e8ea523481765c771cd9162f755b22c86",
+      "sha256": "b92f24cb58fd6f150644d8ed95c9c5317c8bc84ed2b08f0ed887d314aba3f58b",
       "executable": false
     },
     "src/coffer/ui/move-in-checklist.ts": {
@@ -8001,7 +8001,7 @@
       "executable": false
     },
     "tests/browser-journey.mjs": {
-      "sha256": "eae02328b4369001c5dc7e11451b8eb0fa9aac62287f26999a116a9ddec95912",
+      "sha256": "356e05932ed9c537d6279b8e5965497d436f1b3b9e1076732abf9f9be4fda403",
       "executable": false
     },
     "tests/browser-worker.mjs": {

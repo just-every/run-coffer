@@ -1,13 +1,13 @@
 {
-  "version": "0.1.4",
+  "version": "0.1.5",
   "date": "2026-12-12",
-  "publicReleaseNotes": "Business can verify the active Coffer owner with a signed request and revoke one agent access token without interrupting other sessions. Backups carry access denials and exclude installer grants. Uses rer 0.2.241.",
+  "publicReleaseNotes": "Business can verify the active owner and revoke individual agent tokens. Backups preserve access denials and exclude installer grants. Coffer now explains which backup to use after donor erasure. Uses rer 0.2.242.",
   "extensionPointChanges": [],
   "migrations": [
     "migrations/core/0204_agent_installer_grants.sql",
     "migrations/core/0205_agent_access_revocations.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Back up first and rehearse the listed migrations on a restored copy. Preserve private settings, customizations and the migration ledger. Verify owner sign-in and Business access. For backups older than a revocation, keep Business access disabled until all missing denials expire or are reapplied.",
+  "agentUpdateInstructions": "Back up first and rehearse the listed migrations on a restored copy. Preserve private settings, customizations and the migration ledger. Verify owner sign-in and Business access. For backups older than a revocation, keep Business access disabled until all missing denials expire or are reapplied. After an erasure, restore from a backup taken after the erasure.",
   "previousVersion": "0.1.3"
 }
