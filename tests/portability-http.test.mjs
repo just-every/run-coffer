@@ -92,6 +92,8 @@ const migrationsAfterLegacyApprovals = [
  '0201_coffer_archive_approvals.sql',
  '0202_owner_mailboxes.sql',
  '0203_local_mail_authority.sql',
+ '0204_agent_installer_grants.sql',
+ '0205_agent_access_revocations.sql',
 ]
 const localMailAuthorityTables = ['oa_owner_mailboxes', 'oa_local_mail_authority']
 
@@ -101,9 +103,11 @@ async function withLegacyApprovalRows(lines, rows) {
  const manifest = structuredClone(lines[0])
  assert.deepEqual(manifest.migrations.splice(-migrationsAfterLegacyApprovals.length), migrationsAfterLegacyApprovals)
  assert.deepEqual(manifest.migrationLedger.entries.splice(-migrationsAfterLegacyApprovals.length).map(entry => entry.name), migrationsAfterLegacyApprovals)
- const laterObjects = new Set(['cf_archive_approval_evidence', 'oa_mail_proof_owner', 'oa_owner_mailbox_address_changed'])
+ const laterObjects = new Set(['cf_archive_approval_evidence', 'oa_mail_proof_owner', 'oa_owner_mailbox_address_changed',
+  'agent_door_installer_grants_agent', 'agent_door_access_revocations_expiry'])
+ manifest.tables = manifest.tables.filter(table => table.name !== 'agent_door_access_revocations')
  manifest.schemaObjects = manifest.schemaObjects.filter(object => !laterObjects.has(object.name))
- manifest.excludedTables = manifest.excludedTables.filter(name => !localMailAuthorityTables.includes(name))
+ manifest.excludedTables = manifest.excludedTables.filter(name => name !== 'agent_door_installer_grants' && !localMailAuthorityTables.includes(name))
  const objects = [...manifest.tables.map(({name, sql}) => ({name, sql, type: 'table', tbl_name: name})),
   ...manifest.schemaObjects.map(({table, ...object}) => ({...object, tbl_name: table}))]
  manifest.schema = await inventorySchemaIdentity({objects, kinds: []}, policy(archivePolicy))
@@ -203,7 +207,7 @@ test('owner backup and restore retain agent decisions, approval history and supp
    .filter(item => item.table === 'agent_door_approvals').map(item => item.row))
   const tables = lines[0].tables.map(table => table.name)
   for (const name of ['agent_door_audit', 'agent_door_approvals', 'agent_door_retired_refs']) assert.ok(tables.includes(name), name)
-  for (const name of ['cf_agent_keys', 'agent_door_state', 'agent_door_agents', 'agent_door_calls', 'agent_door_replay_aliases', 'oa_sessions', ...localMailAuthorityTables]) assert.ok(!tables.includes(name), name)
+  for (const name of ['cf_agent_keys', 'agent_door_installer_grants', 'agent_door_state', 'agent_door_agents', 'agent_door_calls', 'agent_door_replay_aliases', 'oa_sessions', ...localMailAuthorityTables]) assert.ok(!tables.includes(name), name)
   assert.equal((await source.get(`${approvals}/${pending.view.id}`)).approval.state, 'pending')
 
   const legacy = await withLegacyApprovalRows(lines, originalRows)

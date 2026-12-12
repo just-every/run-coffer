@@ -1,3 +1,4 @@
+import { ACCESS_REVOCATION_PATH } from '../../modules/agent-access-revocation/index.ts'
 import surface from '../../../agent-surface.json'
 import { operatorAuth, runtimeBindings, type Bindings } from '../../auth.server'
 import { admitted } from '../../base/setup-state'
@@ -8,7 +9,7 @@ import { one } from '../db'
 import { givingProfileTool, givingTools } from './giving'
 
 const routes = new Set([
- '/mcp', '/agents', '/api/rer/agent-policy', '/api/rer/agent-decisions',
+ ACCESS_REVOCATION_PATH, '/mcp', '/agents', '/api/rer/agent-policy', '/api/rer/agent-decisions',
  '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp',
 ])
 

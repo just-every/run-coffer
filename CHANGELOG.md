@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 — 2026-12-12
+
+Business can verify the active Coffer owner with a signed request and revoke one agent access token without interrupting other sessions. Backups carry access denials and exclude installer grants. Uses rer 0.2.241.
+
+Back up first and rehearse the listed migrations on a restored copy. Preserve private settings, customizations and the migration ledger. Verify owner sign-in and Business access. For backups older than a revocation, keep Business access disabled until all missing denials expire or are reapplied.
+
 ## 0.1.3 — 2026-12-04
 
 - Run on rer 0.2.193 with Base agent instructions for setup, verification and updates. After an upgrade or restore, confirm the current owner's sign-in email before checking managed relay or Cloudflare mail with `rer smoke`.

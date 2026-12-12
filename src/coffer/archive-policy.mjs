@@ -21,6 +21,7 @@ export default {
  // Their installation binding and current approver versions prevent approval reuse after restore.
  // Calendar authorization and donor booking links must be re-approved after restore.
  excludeTables:[
+  'agent_door_installer_grants',
   'bs_settings','bs_overrides','bs_logo','bs_team','bs_audit','bs_assert','bs_retired',
   'agent_door_state','agent_door_agents','agent_door_calls',
   'agent_door_reviews','agent_door_events','agent_door_usage','agent_door_relay','agent_door_replay_aliases',
