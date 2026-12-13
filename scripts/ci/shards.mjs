@@ -110,7 +110,8 @@ export function shardUnits(shard) {
  const firstTest = shard.commands.findIndex(command => /\bnode --test\b/.test(expand(command)));
  const setup = firstTest > 0 ? shard.commands.slice(0, firstTest) : [];
  return shard.commands.slice(setup.length).flatMap(command => split(command, shard))
-  .map(unit => ({ ...unit, prerequisites: setup, exclusive: unit.label.includes(': CAMP-004:') }));
+  // The package journey can exceed its 300s budget alongside the gala browser.
+  .map(unit => ({ ...unit, prerequisites: setup, exclusive: /: (?:CAMP-004:|CAMP-002: table and sponsorship packages)/.test(unit.label) }));
 }
 const prerequisiteSeconds = commands => commands.reduce((total, command) => total + weight(estimates[command] ?? 30), 0);
 export async function schedule(tier) {

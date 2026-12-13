@@ -2129,7 +2129,7 @@
       "executable": false
     },
     "scripts/ci/shards.mjs": {
-      "sha256": "39a05a6f62c9525ad9b076ac1338419e2e3f9de95b0febedba750456bfbd4979",
+      "sha256": "a9448c7118c6e049386c33d67928502f7f544617b81258770dd5ae573c83666f",
       "executable": false
     },
     "scripts/ci/shards.test.mjs": {
