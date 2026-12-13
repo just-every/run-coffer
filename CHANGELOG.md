@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6 — 2026-12-13
+
+Business can verify the active Coffer owner and revoke individual agent tokens. Backups retain access denials and exclude installer grants. The Benevity browser check now waits for all fund and campaign mappings and confirms that a repeat upload opens the original review.
+
+Back up before upgrading from 0.1.3. Apply missing migrations 0204 and 0205 in order. Keep private settings and the migration ledger, then verify native sign-in and Business owner access. After donor erasure, restore only from a post-erasure backup. Keep Business access disabled until any missing revocations are restored or expire.
+
 ## 0.1.5 — 2026-12-12
 
 Adopts rer 0.2.245 and its Agent Door source baseline. Stripe move-in verification checks all eight customer IDs across 16 gifts and selects the intended donor by native ID when names match. The backup guide explains how to recover after donor erasure.

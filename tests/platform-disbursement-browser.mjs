@@ -27,8 +27,20 @@ export async function platformDisbursementBrowser(h,input){
    for(const [key,value] of Object.entries(input.upload.controls))await page.locator('[name="'+key+'"]').fill(value)
    await page.getByRole('button',{name:'Review provenance mapping',exact:true}).click()
    await page.getByRole('heading',{name:'Map source provenance',exact:true}).waitFor()
-   for(const kind of ['fund','campaign'])for(let i=0;await page.locator('[name="'+kind+'Source_'+i+'"]').count();i++){const label=await page.locator('[name="'+kind+'Source_'+i+'"]').inputValue();await page.locator('[name="'+kind+'Target_'+i+'"]').selectOption(input.upload[kind+'Map'][label])}
+   // The heading can arrive before the required provenance fields.
+   await page.waitForLoadState('domcontentloaded')
+   for(const kind of ['fund','campaign']){
+    const targets=input.upload[kind+'Map']
+    const sources=page.locator('[name^="'+kind+'Source_"]')
+    assert.equal(await sources.count(),Object.keys(targets).length)
+    for(const [i,source] of (await sources.all()).entries()){
+     const label=await source.inputValue()
+     assert.ok(Object.hasOwn(targets,label))
+     await page.locator('[name="'+kind+'Target_'+i+'"]').selectOption({value:targets[label]})
+    }
+   }
    await page.getByRole('button',{name:'Preview disbursement',exact:true}).click()
+   await page.waitForURL(origin+'/app/payouts/platforms/benevity/'+input.preview.id)
    await page.getByRole('heading',{name:'Disbursement preview',exact:true}).waitFor()
    assert.match(await page.locator('main').innerText(),/\$4\.45/);await capture('populated-preview')
    await page.goto(origin+'/app/payouts/donor-matches/'+input.sourceId)

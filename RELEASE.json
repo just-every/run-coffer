@@ -1,6 +1,6 @@
 {
-  "version": "0.1.5",
-  "date": "2026-12-12",
+  "version": "0.1.6",
+  "date": "2026-12-13",
   "publicReleaseNotes": "Business can verify the active owner and revoke individual agent tokens. Backups preserve access denials and exclude installer grants. Coffer now explains which backup to use after donor erasure. Uses rer 0.2.245.",
   "extensionPointChanges": [],
   "migrations": [
