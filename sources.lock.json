@@ -629,7 +629,7 @@
       "executable": false
     },
     "docs/CSV-EXPORTS.md": {
-      "sha256": "fe8b5843460ed79a90c52ba22a2467ac10d173e51532c0382cab5ed5e3fa5451",
+      "sha256": "e92b16c2daf28b4862d1783067dbd22a63a83aa75afa6400951a36036eec20bf",
       "executable": false
     },
     "docs/CUSTOM-FIELDS.md": {
@@ -701,7 +701,7 @@
       "executable": false
     },
     "docs/gifts.md": {
-      "sha256": "cf7b7d345680fa36900d3f1f2629bd6ea1fa07f1e93bfbc74af39cb811af497c",
+      "sha256": "f1c7e5ce15831bea5ea69cd0d484ef1aca000c8260c42af268d7c86ed6cac6d8",
       "executable": false
     },
     "docs/hosting.md": {
@@ -5273,7 +5273,7 @@
       "executable": false
     },
     "src/coffer/ui/report-builder.ts": {
-      "sha256": "2511ebc06eacf94bca55cfde29dc3ad84d3aaacb69501f7e1d55156333eae549",
+      "sha256": "597424abbcf4edb2cdec416a9228f6fb9155ccf7fd7880d000f58c02397f9482",
       "executable": false
     },
     "src/coffer/ui/report-exports.ts": {

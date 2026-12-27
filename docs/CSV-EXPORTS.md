@@ -207,9 +207,10 @@ installation whose matching custom fields have already been defined.
 ### Reconcile a saved gifts report
 
 In **More → Report builder**, check the saved period, filters and version.
-**From** and **Through** include both endpoints. Ledger date (`received_on`
-in filters and groups), ledger month (`YYYY-MM`) and allocation fund select
-entries first. An **amount cents** filter then compares the sum for each
+**From** and **Through** include both endpoints. Ledger date (`YYYY-MM-DD`),
+ledger month (`YYYY-MM`) and allocation fund select entries first. In filters
+and groups, `received_on` means **ledger date**. A day filter still applies
+inside a selected month. An **amount cents** filter then compares the sum for each
 original gift. For example, **Less than** `0` selects negative period balances.
 **Equals** `0` can return a gift whose entries cancel. A gift with no selected
 entries has no row.
@@ -222,9 +223,12 @@ and download time. A later download reads the live records again.
 - `id` and `received_on` identify the original gift and its original date.
   The builder's `month` column lists its selected ledger months in order,
   separated by commas in one cell. Earlier saved reports keep their columns.
-  Include **month** to carry this context into CSV and Excel. For an exact
-  reversal date, include **received on** and read **Original gifts** on screen.
-  A single download row can represent several entries.
+  A single download row can represent several entries. The original date
+  and ledger month alone cannot establish the day of a later correction.
+  In **Saved reports**, look for **ID** and **exact dates** with the same
+  period and filters. Under **Original gifts**, find the full ID and read
+  the reversal or adjustment date below **original gift date**. If the
+  matching detail is unavailable, leave the day unresolved.
 - `amount_cents` sums the selected entries. Sum it once per row to check the
   report total. The amounts by fund and ledger month add to the same figure.
   A split or a later reversal can put one gift in several groups. Compare

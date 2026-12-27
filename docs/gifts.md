@@ -25,9 +25,21 @@ An owner or admin opens **Reverse this gift** under the gift, gives a reason (fo
 
 ## Read a gift report across years
 
-Open **More → Report builder** and choose a saved gifts report. Check **From**,
-**Through** and **Record filters**. Both dates count. The period follows each
-ledger entry, so a reversal can bring an older gift into the report.
+Open **More → Report builder → Saved reports**. Compare the date range and
+any ledger month or day filters. **From** and **Through** include both days.
+All filters apply together. A reversal can bring an older gift into the
+period because it has its own ledger date.
+
+A month alone cannot tell you the day. Choose a report showing **ID** and
+**exact dates** for the same filters. Follow **Original gifts** and match
+the full ID, even when two rows look alike. Under **original gift date**,
+the date in bold belongs to the original. The lines below it show the
+selected entries, including the day of a reversal or adjustment. Without
+the ID or dates, look for another saved report before matching rows.
+
+To return after a narrower comparison, bookmark the first report before
+switching. Reopening it reads live records. Check the version, **As of**
+time, filters and IDs again. Even the same version can show different rows.
 
 For example, a $100 gift arrived on May 1, 2025. Its reversal is dated
 February 1, 2026. The only new gift in 2026 is $47 on September 12.
@@ -39,7 +51,7 @@ February 1, 2026. The only new gift in 2026 is $47 on September 12.
 | Both years or the same donor's lifetime | All three entries | $47.00 |
 
 The 2026 report counts **two original gifts**. Under **Original gifts**, the
-May 2025 date identifies the first gift. The February 2026 reversal explains
+first gift keeps its May 2025 date. The February 2026 reversal explains
 its negative amount. The 2025 total stays unchanged. In **Donors**, compare
 the yearly figure on the donor's page with the report for that year and the
 same records. The donor list shows lifetime giving.
