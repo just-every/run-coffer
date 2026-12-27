@@ -53,7 +53,7 @@ export async function builderBrowser(h,{id,member,headers},directory){
  })
 }
 
-export async function periodBalanceBrowser(h,{includedId,excludedId,giftId,headers},directory){
+export async function periodBalanceBrowser(h,{includedId,excludedId,reversalId,giftId,headers},directory){
  await mkdir(directory,{recursive:true})
  await withBrowserWorker(h,async(context,origin)=>{
   await context.setExtraHTTPHeaders(headers)
@@ -63,12 +63,19 @@ export async function periodBalanceBrowser(h,{includedId,excludedId,giftId,heade
    await page.goto(origin+'/app/reports/builder?id='+includedId)
    await page.locator('td[data-label="id"]').filter({hasText:giftId}).waitFor()
    assert.ok(await page.getByText('10000',{exact:true}).first().isVisible())
+   assert.equal(await page.getByText(/Reversal on 2026-02-01/).count(),0)
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    await page.screenshot({path:`${directory}/builder-period-included-${width}.png`,fullPage:true})
    await page.goto(origin+'/app/reports/builder?id='+excludedId)
    assert.equal(await page.locator('td[data-label="id"]').filter({hasText:giftId}).count(),0)
    assert.ok(await page.getByText('No matching records.',{exact:true}).first().isVisible())
    await page.screenshot({path:`${directory}/builder-period-excluded-${width}.png`,fullPage:true})
+   await page.goto(origin+'/app/reports/builder?id='+reversalId)
+   const detail=page.getByRole('row').filter({hasText:giftId})
+   assert.match(await detail.innerText(),/2025-05-01\s+Reversal on 2026-02-01/)
+   assert.ok(await detail.getByText('2026-02',{exact:true}).isVisible())
+   assert.ok(await detail.getByText('-10000',{exact:true}).isVisible())
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   }
   await page.close()
  })

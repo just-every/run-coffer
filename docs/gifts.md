@@ -23,6 +23,32 @@ Open **Record a pledge** on the donor's page with the amount, the date pledged, 
 
 An owner or admin opens **Reverse this gift** under the gift, gives a reason (for example "Refunded to donor") and presses **Reverse gift**. Coffer adds a matching negative line with the reason. Totals, the year figures and letters follow the ledger. A gift can be reversed once, and not while it sits in a letter batch that is prepared or approved.
 
+## Read a gift report across years
+
+Open **More → Report builder** and choose a saved gifts report. Check **From**,
+**Through** and **Record filters**. Both dates count. The period follows each
+ledger entry, so a reversal can bring an older gift into the report.
+
+For example, a $100 gift arrived on May 1, 2025. Its reversal is dated
+February 1, 2026. The only new gift in 2026 is $47 on September 12.
+
+| View | Entries included | Total |
+| --- | --- | ---: |
+| 2025 | Original gift | $100.00 |
+| 2026 | Reversal and new gift | −$53.00 |
+| Both years or the same donor's lifetime | All three entries | $47.00 |
+
+The 2026 report counts **two original gifts**. Under **Original gifts**, the
+May 2025 date identifies the first gift. The February 2026 reversal explains
+its negative amount. The 2025 total stays unchanged. In **Donors**, compare
+the yearly figure on the donor's page with the report for that year and the
+same records. The donor list shows lifetime giving.
+
+To check a download, include **id**, **received on**, **month** and **amount
+cents**. Match rows by ID, even when two amounts are identical. Sum the signed
+cents once per row. In this example the 2026 rows are `-10000` and `4700`.
+Selecting both years leaves the first gift on one row with zero cents.
+
 ## Goods or services not answered
 
 Gifts moved in from Stripe without the **These charges were donations** box show **Goods/services not answered**. An owner or admin opens **Answer goods or services** under the gift and saves the answer; until then that gift's letter waits.

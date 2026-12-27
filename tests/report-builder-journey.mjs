@@ -112,15 +112,25 @@ export async function reportBuilderJourney(){
   const d=await donor(h,'Period balance donor',{email:null})
   const gift=await h.command('gift.record',{donorId:d.id,amount:'100',receivedOn:'2025-05-01',fund:'Library',method:'check',goods:'none'},options)
   await h.command('gift.reverse',{giftId:gift.id,reason:'Reversed in the following year',reversedOn:'2026-02-01'},options)
-  let includedId,excludedId
-  for(const [from,through,field,value,cents] of [
-   ['2025-01-01','2025-12-31','amount_cents',10000,10000],
+  await periodBalanceReports(h,gift)
+ })
+}
+
+// The same reading and download checks can run against an existing ledger.
+export async function periodBalanceReports(h,gift){
+  let includedId,excludedId,reversalId
+  for(const [from,through,field,value,cents,months,operator='eq'] of [
+   ['2025-01-01','2025-12-31','amount_cents',10000,10000,'2025-05'],
    ['2025-01-01','2025-12-31','amount_cents',0,null],
-   ['2026-01-01','2026-12-31','amount_cents',-10000,-10000],
-   ['2025-01-01','2026-12-31','amount_cents',0,0],
-   ['2025-01-01','2025-12-31','adjustment_cents',0,10000],
+   ['2026-01-01','2026-12-31','amount_cents',-10000,-10000,'2026-02'],
+   ['2025-01-01','2026-12-31','amount_cents',0,0,'2025-05, 2026-02'],
+   ['2025-01-01','2025-12-31','adjustment_cents',0,10000,'2025-05'],
+   ['2025-05-01','2026-02-01','month','2026-02',-10000,'2026-02'],
+   ['2026-02-01','2026-02-01','allocations','-10000',-10000,'2026-02','contains'],
   ]){
-   const saved=await h.command('report.save',{name:'Period giving '+from+' '+field+' '+value,definition:{...definition,from,through,filters:[{field,operator:'eq',value}]}},options)
+   const columns=[...definition.columns,'month','adjustment_cents']
+   const name=field==='month'?'Giving across years':'Period giving '+from+' '+field+' '+value
+   const saved=await h.command('report.save',{name,definition:{...definition,columns,from,through,filters:[{field,operator,value}]}},options)
    const path='/api/coffer/reports/builder?id='+saved.id,data=await h.get(path,options)
    assert.deepEqual(data.rows.map(r=>[r.id,r.amount_cents]),cents===null?[]:[[gift.id,cents]],'Filters must match the displayed period balance')
    assert.equal(data.totals.amount_cents,cents??0)
@@ -128,16 +138,32 @@ export async function reportBuilderJourney(){
    const file=await h.request(path+'&download=csv',options);assert.equal(file.status,200)
    const csv=parseCsv(await file.text());assert.equal(csv.length,cents===null?1:2)
    if(cents!==null)assert.equal(Number(csv[1][3]),cents)
+   if(cents!==null){
+    const row=data.rows[0]
+    assert.deepEqual([row.received_on,row.month,row.adjustment_cents],['2025-05-01',months,cents-10000])
+    assert.deepEqual(csv[1],columns.map(key=>String(row[key])))
+   }
    const excel=await h.request(path+'&download=xlsx',options);assert.equal(excel.status,200)
    const sheet=(await readXlsxFile(Buffer.from(await excel.arrayBuffer())))[0].data
    assert.deepEqual(sheet.map(r=>r.map(v=>String(v??''))),csv)
    const records=await h.request('/api/coffer/exports/gifts.csv?report=builder&id='+saved.id,options);assert.equal(records.status,200)
    const raw=parseCsv(await records.text());assert.equal(raw.length,csv.length)
    if(cents!==null)assert.equal(Number(raw[1][raw[0].indexOf('amount_cents')]),cents)
+   if(field==='month')reversalId=saved.id
    if(from==='2025-01-01'&&through==='2025-12-31'&&field==='amount_cents'){
     if(cents===null)excludedId=saved.id;else includedId=saved.id
    }
   }
-  await periodBalanceBrowser(h,{includedId,excludedId,giftId:gift.id,headers},process.env.COFFER_REPORT_BUILDER_BROWSER||'.cache/report-builder')
- })
+  await periodBalanceBrowser(h,{includedId,excludedId,reversalId,giftId:gift.id,headers},process.env.COFFER_REPORT_BUILDER_BROWSER||'.cache/report-builder')
+
+  // Clear the month filter on the saved report. Both months belong to the
+  // same zero-balance gift, even though each month has a nonzero total.
+  const path='/api/coffer/reports/builder?id='+reversalId,prior=await h.get(path,options)
+  await h.command('report.save',{reportId:prior.id,version:prior.version,name:prior.name,
+   definition:{...prior.definition,filters:[],groupBy:['amount_cents','month']}},options)
+  const reopened=await h.get(path,options)
+  assert.deepEqual([reopened.name,reopened.version,reopened.count,reopened.totals.amount_cents],[prior.name,2,1,0])
+  assert.deepEqual(reopened.groups.map(g=>[g.month,g['group_by.amount_cents'],g.amount_cents]).sort(),[
+   ['2025-05',0,10000],['2026-02',0,-10000],
+  ])
 }

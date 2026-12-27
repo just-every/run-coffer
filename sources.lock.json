@@ -629,7 +629,7 @@
       "executable": false
     },
     "docs/CSV-EXPORTS.md": {
-      "sha256": "8d32b064356f9cf96aa8ef3f835d1070cacf724458f5a28fd30638b5accfaa4b",
+      "sha256": "fe8b5843460ed79a90c52ba22a2467ac10d173e51532c0382cab5ed5e3fa5451",
       "executable": false
     },
     "docs/CUSTOM-FIELDS.md": {
@@ -701,7 +701,7 @@
       "executable": false
     },
     "docs/gifts.md": {
-      "sha256": "1a1ebe8b83069f5fd20d178a6812a1dbd80399aa9d2d984d9e4546b3a22eada0",
+      "sha256": "cf7b7d345680fa36900d3f1f2629bd6ea1fa07f1e93bfbc74af39cb811af497c",
       "executable": false
     },
     "docs/hosting.md": {
@@ -4809,7 +4809,7 @@
       "executable": false
     },
     "src/coffer/report-builder-selection.ts": {
-      "sha256": "c3966f614067c833a6f37da287dd681c359a5ee06835643cafe09d916db4aedf",
+      "sha256": "02054a3aaffc13d307ca5e9a5e2565854931d2a2b505775c446dac4d496cfad3",
       "executable": false
     },
     "src/coffer/report-builder/choice-renames.ts": {
@@ -4829,7 +4829,7 @@
       "executable": false
     },
     "src/coffer/report-builder/read.ts": {
-      "sha256": "5a044cf29b09408a51ca9dcd7b3b1a52268d640639f949ab7e5e49bfcbd3bbcf",
+      "sha256": "3ad5182fb95edd44c3435f0efd6814ab881a8e912a600e76f9bfe33e2a7291f0",
       "executable": false
     },
     "src/coffer/report-builder/store.ts": {
@@ -5273,7 +5273,7 @@
       "executable": false
     },
     "src/coffer/ui/report-builder.ts": {
-      "sha256": "71d68801413fb3a0ac75874d4f480b97a5453f2d60b890eabbb64dbdb69709bd",
+      "sha256": "2511ebc06eacf94bca55cfde29dc3ad84d3aaacb69501f7e1d55156333eae549",
       "executable": false
     },
     "src/coffer/ui/report-exports.ts": {
@@ -8849,11 +8849,11 @@
       "executable": false
     },
     "tests/report-builder-browser.mjs": {
-      "sha256": "46a743376d20d0d5f0e146c400a674389b86a4bd05c5878894846a13b7544803",
+      "sha256": "cd10ed1ddc33e9703fe8f2454da36ee218673c3d423d4f4ac433df2ce5c25fe9",
       "executable": false
     },
     "tests/report-builder-journey.mjs": {
-      "sha256": "888fe9a66c76701727efcf033b9b8c5f79da09a7ded7eef962876a5a80f66545",
+      "sha256": "181d6c87dc62b30fcc127d138ec6dc15653493ca3d09a1d8781c671bf285d442",
       "executable": false
     },
     "tests/report-schedules-browser.mjs": {

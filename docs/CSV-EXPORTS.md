@@ -204,6 +204,41 @@ numeric and spreadsheet text cannot become a formula. JSON definitions contain
 field selectors rather than captured result rows and can be imported into another
 installation whose matching custom fields have already been defined.
 
+### Reconcile a saved gifts report
+
+In **More → Report builder**, check the saved period, filters and version.
+**From** and **Through** include both endpoints. Ledger date (`received_on`
+in filters and groups), ledger month (`YYYY-MM`) and allocation fund select
+entries first. An **amount cents** filter then compares the sum for each
+original gift. For example, **Less than** `0` selects negative period balances.
+**Equals** `0` can return a gift whose entries cancel. A gift with no selected
+entries has no row.
+
+**Download CSV** and **Download Excel** use the chosen columns. **gifts CSV**
+uses the same selection with the standard gift columns. Keep the original
+builder CSV or Excel filename. It identifies the report version, date range
+and download time. A later download reads the live records again.
+
+- `id` and `received_on` identify the original gift and its original date.
+  The builder's `month` column lists its selected ledger months in order,
+  separated by commas in one cell. Earlier saved reports keep their columns.
+  Include **month** to carry this context into CSV and Excel. For an exact
+  reversal date, include **received on** and read **Original gifts** on screen.
+  A single download row can represent several entries.
+- `amount_cents` sums the selected entries. Sum it once per row to check the
+  report total. The amounts by fund and ledger month add to the same figure.
+  A split or a later reversal can put one gift in several groups. Compare
+  the overall count with distinct gift IDs. Gross and adjustment values also
+  belong to the original record and can repeat across groups.
+- `allocations` contains the selected amounts by fund and campaign. If one
+  fund remains, `fund` names it. With several funds, use the allocations for
+  the breakdown. A gift appears once in the file either way.
+- For a $100 gift reversed in a later year, that later year's `amount_cents`
+  is `-10000`. Its `gross_cents` remains `10000`, so `adjustment_cents` is
+  `-20000` (period amount minus original gross). This difference does not
+  represent another ledger entry. The list export includes the original
+  and its reversal and shows `0` in `amount_cents`.
+
 Owners and admins export, explicitly share with an active member, and approve
 scheduled disclosures. Shared members read the current report without export or
 editing rights. Definition edits clear member sharing and pause existing
