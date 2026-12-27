@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.7 — 2026-12-27
+
+Adjustments appear in their actual reporting month. Allocation filters include matching reversals, and grouped reports retain each gift’s selected amount separately from the group total.
+
+Keep rer 0.2.245 and existing installation settings. No new migrations.
+
+Reports from v0.1.6 or earlier: a gift reversed or corrected in another month is listed under the month of the original gift. Download any such gifts report again after updating and compare `amount_cents` by the original `id`. The ledger itself does not change.
+
+To go back, serve v0.1.6 again on the same data and settings. Gifts, adjustments and saved reports stay, but reports show the wrong month for those adjustments again. Do not use gifts reports downloaded on v0.1.6 for reconciliation.
+
 ## 0.1.6 — 2026-12-13
 
 Business can verify the active Coffer owner and revoke individual agent tokens. Backups retain access denials and exclude installer grants. The Benevity browser check now waits for all fund and campaign mappings and confirms that a repeat upload opens the original review.

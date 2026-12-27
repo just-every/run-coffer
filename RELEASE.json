@@ -1,13 +1,11 @@
 {
-  "version": "0.1.6",
-  "date": "2026-12-13",
-  "publicReleaseNotes": "Business can verify the active owner and revoke individual agent tokens. Backups preserve access denials and exclude installer grants. Coffer now explains which backup to use after donor erasure. Uses rer 0.2.245.",
+  "version": "0.1.7",
+  "previousVersion": "0.1.6",
+  "date": "2026-12-27",
+  "publicReleaseNotes": "Adjustments appear in their actual reporting month. Allocation filters include matching reversals, and grouped reports retain each gift’s selected amount separately from the group total.",
+  "contractChanges": {},
   "extensionPointChanges": [],
-  "migrations": [
-    "migrations/core/0204_agent_installer_grants.sql",
-    "migrations/core/0205_agent_access_revocations.sql"
-  ],
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up first and rehearse the listed migrations on a restored copy. Preserve private settings, customizations and the migration ledger. Verify owner sign-in and Business access. For backups older than a revocation, keep Business access disabled until all missing denials expire or are reapplied. After an erasure, restore from a backup taken after the erasure.",
-  "previousVersion": "0.1.3"
+  "agentUpdateInstructions": "Retain a recoverable v0.1.6 snapshot, local settings and installation changes. Keep rer 0.2.245 and the existing migration ledger. For the fictional gift in the gifts guide, compare the original year, the reversal year and lifetime. Reconcile screen totals and downloaded amount_cents by original ID. Keep existing saved report columns. The previous release restores the old month defect. Reports from v0.1.6 or earlier: a gift reversed or corrected in another month is listed under the month of the original gift. Download any such gifts report again after updating and compare `amount_cents` by the original `id`. The ledger itself does not change.\n\nTo go back, serve v0.1.6 again on the same data and settings. Gifts, adjustments and saved reports stay, but reports show the wrong month for those adjustments again. Do not use gifts reports downloaded on v0.1.6 for reconciliation."
 }
