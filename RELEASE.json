@@ -1,11 +1,11 @@
 {
-  "version": "0.1.7",
-  "previousVersion": "0.1.6",
+  "version": "0.1.8",
+  "previousVersion": "0.1.7",
   "date": "2026-12-27",
-  "publicReleaseNotes": "Adjustments appear in their actual reporting month. Allocation filters include matching reversals, and grouped reports retain each gift’s selected amount separately from the group total.",
+  "publicReleaseNotes": "Saved gift reports show their date range, any ledger date or month filter and thank-you dates, and whether they include gift IDs and exact dates, so reports with the same name can be told apart. The open report links between its filters, Original gifts and Saved reports, also on narrow screens. Dates no longer break across lines. A ledger month alone cannot tell you the day of a reversal or adjustment. Look for a report with the same filters that shows ID and exact dates. If there is none, leave the day unresolved. Saved reports read live records, so recheck the version, As of time and filters when you return.",
   "contractChanges": {},
   "extensionPointChanges": [],
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Retain a recoverable v0.1.6 snapshot, local settings and installation changes. Keep rer 0.2.245 and the existing migration ledger. For the fictional gift in the gifts guide, compare the original year, the reversal year and lifetime. Reconcile screen totals and downloaded amount_cents by original ID. Keep existing saved report columns. The previous release restores the old month defect. Reports from v0.1.6 or earlier: a gift reversed or corrected in another month is listed under the month of the original gift. Download any such gifts report again after updating and compare `amount_cents` by the original `id`. The ledger itself does not change.\n\nTo go back, serve v0.1.6 again on the same data and settings. Gifts, adjustments and saved reports stay, but reports show the wrong month for those adjustments again. Do not use gifts reports downloaded on v0.1.6 for reconciliation."
+  "agentUpdateInstructions": "Retain a recoverable v0.1.7 snapshot, local settings and installation changes. Keep rer 0.2.245 and the existing migration ledger. Open Saved reports, compare two gift reports with the same name and different cutoff dates, and follow Original gifts to a full ID. Totals, columns, downloads and saved definitions are unchanged. To go back, serve v0.1.7 again on the same data and settings. Gifts, adjustments, saved reports, totals and downloads stay the same. Saved reports then show only the main date range, so open each report to check its other date filters."
 }

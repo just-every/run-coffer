@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.8 — 2026-12-27
+
+Saved gift reports show their date range, any ledger date or month filter and thank-you dates, and whether they include gift IDs and exact dates, so reports with the same name can be told apart. The open report links between its filters, Original gifts and Saved reports, also on narrow screens. Dates no longer break across lines.
+
+A ledger month alone cannot tell you the day of a reversal or adjustment. Look for a report with the same filters that shows ID and exact dates. If there is none, leave the day unresolved. Saved reports read live records, so recheck the version, As of time and filters when you return.
+
+Keep rer 0.2.245 and existing installation settings. No new migrations.
+
+To go back, serve v0.1.7 again on the same data and settings. Gifts, adjustments, saved reports, totals and downloads stay the same. Saved reports then show only the main date range, so open each report to check its other date filters.
+
 ## 0.1.7 — 2026-12-27
 
 Adjustments appear in their actual reporting month. Allocation filters include matching reversals, and grouped reports retain each gift’s selected amount separately from the group total.
